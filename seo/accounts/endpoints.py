@@ -100,6 +100,12 @@ ENDPOINTS: dict[str, tuple[str, str, str]] = {
     "auth_api.logout": ("*", "self", "free"),
     "auth_api.me": ("*", "read", "free"),
     "auth_api.boot": ("*", "read", "free"),  # the phone app's /boot.js as JSON
+    # Push notifications: each person's own phones and choices (seo/notifications/push.py checks access when sending).
+    "push_api.key": ("*", "read", "free"),
+    "push_api.subscribe": ("*", "self", "free"),
+    "push_api.unsubscribe": ("*", "self", "free"),
+    "push_api.prefs": ("*", "read", "free"),
+    "push_api.save_prefs": ("*", "self", "free"),
     "auth_api.change_password": ("*", "self", "free"),
     "auth_api.team": ("*", "read", "free"),  # names only for anyone who isn't an admin (task assignees)
     "auth_api.create_user": ("*", "admin", ""),

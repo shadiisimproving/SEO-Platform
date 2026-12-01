@@ -38,6 +38,7 @@ def create_app(engine: Engine | None = None, url_allowed: Callable[[str], bool] 
     from seo.web.search_api import search_api
     from seo.web.insights_api import insights_api
     from seo.web.notifications_api import notifications_api
+    from seo.web.push_api import push_api
     from seo.web.exports_api import exports_api
     from seo.web.ai_brand_api import ai_brand_api
     from seo.web.content_api import content_api
@@ -64,6 +65,7 @@ def create_app(engine: Engine | None = None, url_allowed: Callable[[str], bool] 
     app.register_blueprint(search_api)
     app.register_blueprint(insights_api)
     app.register_blueprint(notifications_api)
+    app.register_blueprint(push_api)
     app.register_blueprint(exports_api)
     app.register_blueprint(ai_brand_api)
     app.register_blueprint(content_api)

@@ -43,6 +43,8 @@ def main(argv: list[str] | None = None) -> int:
     social = commands.add_parser("social-due", help="read each Social site's feeds and newsletters, then ask Grok for X trends and posts to comment on")
     social.add_argument("--no-grok", action="store_true", help="feeds and newsletters only")
     social.add_argument("--test-db", action="store_true", help=argparse.SUPPRESS)
+    pushes = commands.add_parser("push-due", help="push to phones the bell notifications and alerts made since the last run")
+    pushes.add_argument("--test-db", action="store_true", help=argparse.SUPPRESS)
     collect = commands.add_parser("collect-due", help="queue each site's data sources that are due, this month's authority scores, and today's DuckDuckGo positions")
     collect.add_argument("--test-db", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
@@ -55,6 +57,13 @@ def main(argv: list[str] | None = None) -> int:
             rss, mail, grok = done["rss"], done["mail"], done["grok"]
             print(f"social-due: site {done['site_id']}: {rss['added']} from feeds, {mail.get('added', 0)} from newsletters, "
                   f"grok {grok.get('error') or grok.get('targets', 0) if not grok.get('skipped') else 'off'}")
+        return 0
+    if args.command == "push-due":
+        from seo.notifications import push
+
+        done = push.deliver_due(engine)
+        if done["messages"]:
+            print(f"push-due: {done['messages']} new, sent {done['sent']}, failed {done['failed']}, phones gone {done['gone']}")
         return 0
     if args.command == "collect-due":
         queued = collector_jobs.enqueue_due(engine)

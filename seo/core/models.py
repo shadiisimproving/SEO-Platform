@@ -892,6 +892,45 @@ class Notification(Base):
     read_at: Mapped[datetime | None] = mapped_column(Stamp, nullable=True)
 
 
+class PushSubscription(Base):
+    """A phone that gets push notifications: the iPhone home-screen app (Web Push: endpoint + keys) or the Android app
+    (Firebase: its token in endpoint). One row per phone and person; a phone that stops answering is removed."""
+
+    __tablename__ = "push_subscriptions"
+    __table_args__ = (UniqueConstraint("endpoint_hash", name="uq_push_subscriptions_endpoint"), Index("ix_push_subscriptions_user", "user_id"))
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(10))  # web or android
+    endpoint_hash: Mapped[str] = mapped_column(String(64))  # sha256 of endpoint
+    endpoint: Mapped[str] = mapped_column(Text)
+    p256dh: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    auth: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    failures: Mapped[int] = mapped_column(Integer, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(Stamp, server_default=NOW3)
+    last_ok_at: Mapped[datetime | None] = mapped_column(Stamp, nullable=True)
+
+
+class PushPref(Base):
+    """What one person wants pushed to their phone: kinds switched off, and sites left out. Nothing saved = everything on."""
+
+    __tablename__ = "push_prefs"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    prefs: Mapped[dict] = mapped_column(JSON)
+    updated_at: Mapped[datetime] = mapped_column(Stamp, server_default=NOW3)
+
+
+class PushMark(Base):
+    """How far pushing got: rows created (or, for the day's new searches, refreshed) after last_at are pushed next time.
+    New searches update one notification through the day, so a time mark, not an id, catches the later ones."""
+
+    __tablename__ = "push_marks"
+
+    source: Mapped[str] = mapped_column(String(20), primary_key=True)  # notifications or alerts
+    last_at: Mapped[datetime] = mapped_column(Stamp, server_default=NOW3)
+
+
 class NotificationMark(Base):
     """The last Search Console day a check looked at, per site, so each day is looked at once."""
 
