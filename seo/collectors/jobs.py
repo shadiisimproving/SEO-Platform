@@ -6,6 +6,7 @@ partial and tomorrow carries on. A passing outage tries again later.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta
 
 from sqlalchemy import Engine, text
 
@@ -22,9 +23,15 @@ COLLECTORS = {
     "gsc": gsc.collect, "ga4": ga4.collect, "bing": others.collect_bing, "yandex": others.collect_yandex,
     "clarity": others.collect_clarity, "pagespeed": others.collect_pagespeed,
 }
-# Hours before a source is read again. Clarity's limit is counted per UTC day and is checked apart. Search Console goes every
-# hourly cron run (50 minutes, so a run that started a little late isn't skipped): only its spine and not-final days are read.
-EVERY_HOURS = {"gsc": 50 / 60, "ga4": 20, "bing": 20, "yandex": 20, "clarity": 20, "pagespeed": 24 * 7}
+# Hours before a source is read again. Search Console goes every hourly cron run (50 minutes, so a run that started a little
+# late isn't skipped): only its spine and not-final days are read.
+EVERY_HOURS = {"gsc": 50 / 60, "pagespeed": 24 * 7}
+# Google Analytics, Bing, Yandex and Clarity are read three times in the owner's working day (09:00 to 18:00 in Dubai,
+# owner 2026-11-24): by the first cron run after 09:00, 13:00 and 17:00 Dubai time, which is UTC+4 all year. Hours in UTC.
+# Clarity: a pass is 2 of the 10 requests a project allows per UTC day, so three passes are 6, and a pass that failed waits
+# for the next of these hours, never an hourly retry.
+WORK_READS_UTC = (5, 9, 13)
+WORK_SOURCES = ("ga4", "bing", "yandex", "clarity")
 # A source that failed is tried again after this, not after its usual wait. A fixed key (an API switched on, access given)
 # then shows its numbers within the hour, while a broken one costs at most one call an hour.
 RETRY_FAILED_HOURS = 1
@@ -52,7 +59,7 @@ def _rows(engine: Engine, site_id: int | None = None):
         conn.execute(text(f"INSERT IGNORE INTO site_sources (site_id, source) SELECT s.id, 'pagespeed' FROM sites s WHERE s.kind = 'own' {clause}"), values)
         return conn.execute(
             text(
-                f"SELECT ss.*, TIMESTAMPDIFF(MINUTE, ss.last_attempt_at, UTC_TIMESTAMP(3)) AS minutes_since, DATE(ss.last_attempt_at) = UTC_DATE() AS tried_today, "
+                f"SELECT ss.*, UTC_TIMESTAMP(3) AS now_utc, DATE(ss.last_attempt_at) = UTC_DATE() AS tried_today, "
                 f"(ss.source IN ('bing', 'yandex') AND EXISTS (SELECT 1 FROM connections c WHERE c.tool = IF(ss.source = 'bing', 'Bing Webmaster', 'Yandex Webmaster'))) AS has_key "
                 f"FROM site_sources ss JOIN sites s ON s.id = ss.site_id WHERE s.kind = 'own' {clause}"
             ),
@@ -64,14 +71,31 @@ def enqueue_one(engine: Engine, site_id: int, source: str) -> int | None:
     return queue.enqueue(engine, LANE, "collect", {"site_id": site_id, "source": source}, dedupe_key=f"collect|{site_id}|{source}")
 
 
-def enqueue_due(engine: Engine) -> list[tuple[int, str]]:
+def last_work_read(now: datetime) -> datetime:
+    """The start of the newest working-day read hour at or before now (WORK_READS_UTC): yesterday's last one before today's first."""
+    day = now.replace(minute=0, second=0, microsecond=0)
+    starts = [day.replace(hour=hour) for hour in WORK_READS_UTC]
+    past = [start for start in starts if start <= now]
+    return past[-1] if past else starts[-1] - timedelta(days=1)
+
+
+def is_due(row, now: datetime) -> bool:
+    """Is it time to read this source again? Never tried: yes."""
+    tried = row["last_attempt_at"]
+    if tried is None:
+        return True
+    source = row["source"]
+    retry = bool(row["last_error"]) and source != "clarity" and now - tried >= timedelta(hours=RETRY_FAILED_HOURS)
+    if source in WORK_SOURCES:
+        return retry or tried < last_work_read(now)
+    return retry or now - tried >= timedelta(hours=EVERY_HOURS[source])
+
+
+def enqueue_due(engine: Engine, now: datetime | None = None) -> list[tuple[int, str]]:
+    """now: the time to judge by, in UTC without a zone like the database's stamps. Left out, it's the database's clock."""
     queued = []
     for row in _rows(engine):
-        if not ready_to_run(row):
-            continue
-        hours = min(EVERY_HOURS[row["source"]], RETRY_FAILED_HOURS) if row["last_error"] else EVERY_HOURS[row["source"]]
-        fresh = row["minutes_since"] is not None and row["minutes_since"] < hours * 60
-        if fresh or (row["source"] == "clarity" and row["tried_today"]):
+        if not ready_to_run(row) or not is_due(row, now or row["now_utc"]):
             continue
         if enqueue_one(engine, row["site_id"], row["source"]):
             queued.append((row["site_id"], row["source"]))

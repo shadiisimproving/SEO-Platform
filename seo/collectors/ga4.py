@@ -34,6 +34,9 @@ from seo.sources import credentials
 HISTORY_DAYS = 425  # about 14 months: GA4's default retention
 PAGE = 100000
 REREAD_DAYS = 4
+# Hours before those last days are read again. Three reads a working day, four hours apart (jobs.WORK_READS_UTC): each one
+# takes them again, because Google Analytics goes on revising them.
+REREAD_HOURS = 3
 NOT_SET = {"", "(not set)", "(none)"}
 # GA4's campaign for a visit that carried no UTM campaign (expert review 2026-11-17, W3: "(referral)" dropped every referral).
 NO_CAMPAIGN = NOT_SET | {"(referral)", "(organic)", "(direct)"}
@@ -331,7 +334,7 @@ def collect(engine: Engine, site_id: int, budget_seconds: float = 40):
     _skip_empty_days(engine, site_id, newest - timedelta(days=REREAD_DAYS))
     backlog = _backlog(engine, site_id, newest, oldest)
     recent_from = newest - timedelta(days=REREAD_DAYS - 1)
-    pending = common.pending_days(engine, site_id, LAYOUT, newest, oldest, REREAD_DAYS)
+    pending = common.pending_days(engine, site_id, LAYOUT, newest, oldest, REREAD_DAYS, reread_hours=REREAD_HOURS)
     fresh = [day for day in pending if day >= recent_from or day not in backlog]
     old = [day for day in pending if day < recent_from and day in backlog]
     for day in fresh:
