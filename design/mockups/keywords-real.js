@@ -1016,8 +1016,10 @@
     const only = state.engine === "all" ? shownEngines() : ENGINES.filter(([e]) => e === state.engine); // this tab's engine only
     rows.forEach((row) => only.forEach(([e]) => { const a = row.engines[e]?.main?.age_days; if (a !== null && a !== undefined && (newest === null || a < newest)) newest = a; }));
     const refreshAge = K.data.last_refresh ? (Date.now() - new Date(K.data.last_refresh).getTime()) / 864e5 : null;
-    if (refreshAge !== null && (newest === null || refreshAge <= newest + 1 / 1440)) return `${t("Refreshed")} ${esc(UI.fmtStamp(K.data.last_refresh))}`;
+    // The last Refresh speaks for this tab only when it made this tab's newest check (a run takes up to an hour). A
+    // DuckDuckGo-only run must not make two-week-old Google positions read "Refreshed today" (full-app test 2026-11-26).
     if (newest === null) return t("No check yet");
+    if (refreshAge !== null && Math.abs(newest - refreshAge) <= 1 / 24) return `${t("Refreshed")} ${esc(UI.fmtStamp(K.data.last_refresh))}`;
     return `${t("Last check")} ${esc(age(newest))}`;
   }
 

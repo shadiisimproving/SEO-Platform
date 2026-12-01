@@ -799,6 +799,8 @@
   function bodyHtml() {
     if (!T.ready) return UI.skeleton ? UI.skeleton("table", { rows: 6 }) : COMP.loading();
     if (T.failed) return UI.failCard ? UI.failCard(T.failed, { retry: 'id="tk-retry"' }) : COMP.empty(t("That didn't load"), t(T.failed), `<button class="btn" id="tk-retry">${t("Try again")}</button>`);
+    // View only: no "Create one" they can't do (full-app test 2026-11-26).
+    if (!T.tasks.length && window.ACCESS?.limited && !window.ACCESS.canEdit("tasks")) return COMP.empty(t("No tasks yet"), t("Tasks your team adds show here."), "");
     if (!T.tasks.length) return COMP.empty(t("No tasks yet"), t("Create one, or press Create task on a finding."), `<button class="btn btn-main" data-task-new>${icon("plus")}${t("New task")}</button>`, UI.tip("A finding is a ranking drop, a broken link, a failed health check…"));
     const list = visible();
     const hidden = undatedHidden();
@@ -1109,7 +1111,7 @@
     "This week": "Cette semaine", "Month": "Mois", "Dates": "Dates", "Period": "Période", "Previous month": "Mois précédent", "Next month": "Mois suivant", "From": "Du", "To": "Au",
     "Filter": "Filtrer", "View": "Vue", "Board": "Kanban", "Table": "Tableau", "Search": "Rechercher", "All statuses": "Tous les statuts", "All types": "Tous les types", "Everyone": "Tout le monde",
     "task": "tâche", "tasks": "tâches", "No task": "Aucune tâche", "No tasks yet": "Pas encore de tâches",
-    "Create one, or press Create task on a finding.": "Créez-en une, ou appuyez sur Créer une tâche depuis un constat.",
+    "Create one, or press Create task on a finding.": "Créez-en une, ou appuyez sur Créer une tâche depuis un constat.", "Tasks your team adds show here.": "Les tâches ajoutées par votre équipe apparaissent ici.",
     "Change the filters above.": "Changez les filtres ci-dessus.", "Try again": "Réessayer",
     "Carried over from": "Reportée de", "Late": "En retard", "Show all": "Tout afficher",
     "undated task hidden.": "tâche sans échéance masquée.", "undated tasks hidden.": "tâches sans échéance masquées.",

@@ -234,3 +234,26 @@ def test_copilot_card_shows_bing_search_apart_from_copilot(engine, site):
 def test_perplexity_and_copilot_com_count_as_ai():
     domains = set(service.DEFAULT_AI_DOMAINS)
     assert service._is_ai("perplexity", domains) and service._is_ai("copilot.com", domains) and service._is_ai("gemini", domains)
+
+
+def test_a_person_without_the_other_own_site_sees_its_count_not_its_name(engine, site):
+    """A property that records another of the owner's sites: someone given only this site reads "another site in this
+    account", and the Important domains list leaves that site out (full-app test 2026-11-26)."""
+    from flask import Flask, g
+
+    from seo.extras import service as extras
+
+    with engine.begin() as conn:
+        other = conn.execute(text("INSERT INTO sites (host, start_url, kind) VALUES ('sister-shop.example', 'https://sister-shop.example/', 'own')")).lastrowid
+        for host, own, visits in (("mine.example", 1, 255), ("www.sister-shop.example", 0, 310)):
+            conn.execute(text("INSERT INTO ga4_host_daily (site_id, day, host_hash, host, own, sessions) VALUES (:s, :d, :h, :n, :o, :x)"), {"s": site, "d": END, "h": common.digest(host), "n": host, "o": own, "x": visits})
+        for domain in ("sister-shop.example", "rival.example"):
+            conn.execute(text("INSERT INTO moz_metrics (target, important) VALUES (:t, 1)"), {"t": domain})
+    with Flask(__name__).test_request_context():
+        g.user = {"id": 9, "role": "member", "access": {"sites": [site], "sections": {"today": "view", "competitors": "view"}, "spend": False}}
+        assert ga4_checks.other_hosts(engine, site) == [{"host": "another site in this account", "sessions": 310, "share": round(310 / 565, 3)}]
+        assert [d["domain"] for d in extras.list_important(engine)["domains"]] == ["rival.example"]
+        g.user = {"id": 9, "role": "member", "access": {"sites": [site, other], "sections": {"today": "view"}, "spend": False}}
+        g.pop("_access", None)
+        assert ga4_checks.other_hosts(engine, site)[0]["host"] == "www.sister-shop.example"
+    assert sorted(d["domain"] for d in extras.list_important(engine)["domains"]) == ["rival.example", "sister-shop.example"]  # the owner, outside a request

@@ -447,14 +447,20 @@
   }
 
   // ---- Team tab ---------------------------------------------------------------------------------
-  // The menu's sections, in its order and groups (seo/accounts/access.py SECTIONS). Settings isn't one: it stays with admins.
+  // The sections, grouped and named as the menu reads since the new design (new-menu.js AREAS); the keys stay the server's
+  // (seo/accounts/access.py SECTIONS). Settings isn't one: it stays with admins. Google Ads is left out while its screen is
+  // (owner, 2026-11-05): giving it opened nothing. The note says what a section opens elsewhere in the menu, so the owner
+  // knows that Competitors also gives Link gaps (full-app test 2026-11-26).
   const SECTIONS = [
-    ["today", "Today", ""],
-    ["channels", "Channels", "Traffic"], ["conversions", "Conversions", "Traffic"], ["content", "Content", "Traffic"],
-    ["overview", "Overview", "Search"], ["pages", "Pages", "Search"], ["map", "Site map", "Search"], ["insights", "Insights", "Search"], ["keywords", "Keywords", "Search"], ["competitors", "Competitors", "Search"], ["ai", "AI search", "Search"],
-    ["ads", "Google Ads", "Ads"],
-    ["tasks", "Tasks", "Work"], ["notes", "Notes", "Work"], ["social", "Social", "Work"], ["backlinks", "Backlinks", "Work"], ["resources", "Resources", "Work"],
-    ["health", "Site health", "Health"],
+    ["today", "Today", "", "Also shows each site's visits and leads totals."],
+    ["channels", "Channels", "Traffic"], ["conversions", "Leads", "Traffic"],
+    ["overview", "Overview", "Search"], ["insights", "Insights", "Search"],
+    ["keywords", "Positions", "Keywords"],
+    ["pages", "Pages", "Pages"], ["content", "Content", "Pages"], ["map", "Site map", "Pages"], ["health", "Site health", "Pages"],
+    ["competitors", "Competitors", "Competitors", "Also opens Check any keyword and AI Overview watch (Keywords) and Link gaps (Links)."],
+    ["backlinks", "Backlinks", "Links"],
+    ["ai", "AI search", "AI search"],
+    ["tasks", "Tasks", "Work"], ["notes", "Notes", "Work"], ["resources", "Resources", "Work"], ["social", "Social", "Work"],
   ];
   const ownSites = () => window.BOOT.sites || [];
   // Admin, member with full access, or member with chosen access: the server only knows admin and member, plus access.
@@ -467,6 +473,8 @@
     const all = limited() ? Boolean(window.BOOT.every_site) : ownSites().length && ownSites().every((x) => u.access.sites.includes(x.id));
     return [`${num(s)} ${t(s === 1 ? "section" : "sections")}`, all ? t("all sites") : `${num(n)} ${t(n === 1 ? "site" : "sites")}`, t(u.access.spend ? "can spend credits" : "no credits")].join(" · ");
   }
+  // The owner's row, seen by another admin: no buttons the server refuses (seo/accounts/service.py guard_owner).
+  const ownerLocked = (u, me) => u.id === L.team?.owner_id && me !== L.team?.owner_id;
   async function loadTeam() {
     try { L.team = await api("GET", "team"); } catch (err) { L.team = { error: err.message }; }
     if (UI.state.route === "settings" && L.tab === "team" && !UI.$("#panel")) UI.render();
@@ -478,10 +486,10 @@
     const me = window.BOOT.user?.id;
     return `<section class="card"><div class="card-head"><h2>${t("Team")}</h2><span class="end"><button class="btn btn-small btn-main" data-lv-user-new>${icon("plus")}${t("Add a person")}</button></span></div>
       <div class="table-wrap" style="box-shadow:none"><table class="data"><thead><tr><th>${t("Name")}</th><th>${t("Username or email")}</th><th>${t("Access")}</th><th>${t("Status")}</th><th></th></tr></thead><tbody>
-      ${L.team.users.map((u) => `<tr style="cursor:default"><td data-label="${t("Name")}" dir="auto">${esc(u.name)}${u.id === me ? ` <span class="tag">${t("You")}</span>` : ""}</td><td data-label="${t("Username or email")}" class="mono">${esc(u.email)}</td>
-        <td data-label="${t("Access")}"><span class="ax-sum"><span class="ax-sum-t ${u.access && u.role !== "admin" ? "chosen" : ""}" data-ax-summary="${u.id}">${esc(accessSummary(u))}</span><button class="btn btn-small" data-lv-user-access="${u.id}" aria-label="${t("Edit access")}: ${esc(u.name)}">${t("Edit access")}</button></span></td>
+      ${L.team.users.map((u) => `<tr style="cursor:default"><td data-label="${t("Name")}" dir="auto">${esc(u.name)}${u.id === L.team.owner_id ? ` <span class="tag">${t("Owner")}</span>` : ""}${u.id === me ? ` <span class="tag">${t("You")}</span>` : ""}</td><td data-label="${t("Username or email")}" class="mono">${esc(u.email)}</td>
+        <td data-label="${t("Access")}"><span class="ax-sum"><span class="ax-sum-t ${u.access && u.role !== "admin" ? "chosen" : ""}" data-ax-summary="${u.id}">${esc(accessSummary(u))}</span>${ownerLocked(u, me) ? "" : `<button class="btn btn-small" data-lv-user-access="${u.id}" aria-label="${t("Edit access")}: ${esc(u.name)}">${t("Edit access")}</button>`}</span></td>
         <td data-label="${t("Status")}">${u.disabled ? `<span class="status sec">${t("Disabled")}</span>` : u.locked ? status("warn", t("Locked for now")) : u.must_change_password ? `<span class="status sec">${t("Waiting for first login")}</span>` : status("good", t("Active"))}</td>
-        <td data-label="" class="r" style="white-space:nowrap"><button class="btn btn-small" data-lv-user-reset="${u.id}">${t("Reset password")}</button> <button class="btn btn-small btn-ghost" data-lv-user-disable="${u.id}" data-now="${u.disabled ? 1 : 0}">${t(u.disabled ? "Enable" : "Disable")}</button></td></tr>`).join("")}
+        <td data-label="" class="r" style="white-space:nowrap">${ownerLocked(u, me) ? `<span class="small muted">${t("Only the owner changes this account")}</span>` : `<button class="btn btn-small" data-lv-user-reset="${u.id}">${t("Reset password")}</button> <button class="btn btn-small btn-ghost" data-lv-user-disable="${u.id}" data-now="${u.disabled ? 1 : 0}">${t(u.disabled ? "Enable" : "Disable")}</button>`}</td></tr>`).join("")}
       </tbody></table></div></section>`;
   }
   // The role and access choice, the same in Add a person and Edit access. Chosen access opens below its radio.
@@ -490,11 +498,12 @@
     const sites = ownSites(), picked = new Set(a ? a.sites : sites.length === 1 ? [sites[0].id] : []);
     const role = (value, word, hint) => `<label class="opt ax-role"><input type="radio" name="f_role" value="${value}" ${choice === value ? "checked" : ""}><span><span class="ax-role-t">${t(word)}</span><span class="help">${t(hint)}</span></span></label>`;
     let group = null;
-    const rows = SECTIONS.map(([key, label, g]) => {
+    const rows = SECTIONS.map(([key, label, g, note]) => {
       const level = a?.sections[key] || "none";
       const head = g !== group ? ((group = g), g ? `<h3 class="ax-group">${t(g)}</h3>` : "") : "";
       const opt = (value, word) => `<label><input type="radio" name="ax_${key}" value="${value}" ${level === value ? "checked" : ""}><span>${t(word)}</span></label>`;
-      return `${head}<div class="ax-row"><span class="ax-name" id="ax-l-${key}">${key === "ads" ? UI.logo("googleads", 16) : ""}${t(label)}</span><span class="ax-seg" role="radiogroup" aria-labelledby="ax-l-${key}">${opt("none", "No access")}${opt("view", "View")}${opt("edit", "Edit")}</span></div>`;
+      const hint = note ? `<span class="ax-note small muted" id="ax-n-${key}">${t(note)}</span>` : "";
+      return `${head}<div class="ax-row"><span class="ax-name" id="ax-l-${key}">${t(label)}${hint}</span><span class="ax-seg" role="radiogroup" aria-labelledby="ax-l-${key}"${note ? ` aria-describedby="ax-n-${key}"` : ""}>${opt("none", "No access")}${opt("view", "View")}${opt("edit", "Edit")}</span></div>`;
     }).join("");
     return `<fieldset class="scope"><legend>${t("Role")}</legend>
         ${role("admin", "Admin", "Everything, including Settings and the team.")}
@@ -564,7 +573,7 @@
         <div class="error" data-ax-pw-error role="alert" hidden></div>
         <button class="btn btn-main" type="submit">${t("Change password")}</button>
       </form>
-      <div class="ax-account-foot"><button class="btn" data-lv-signout>${icon("log-out")}${t("Sign out")}</button></div></section>`;
+      <div class="ax-account-foot"><button class="btn" data-lv-signout title="${t("Signs you out on every device")}">${icon("log-out")}${t("Sign out everywhere")}</button></div></section>`;
   }
   function showPassword(name, password) {
     UI.openPanel(`${UI.panelHead(t("Temporary password"), esc(name))}
@@ -844,7 +853,7 @@
     "Tell Bing and Yandex about new pages": "Signaler les nouvelles pages à Bing et Yandex", "IndexNow. Google doesn't take part.": "IndexNow. Google n'y participe pas.", "Addresses, one per line": "Adresses, une par ligne", "Send": "Envoyer", "Connect IndexNow first: paste its key, and put the key file on your site.": "Connectez d'abord IndexNow : collez sa clé et placez le fichier de clé sur votre site.", "addresses sent": "adresses envoyées", "Key still being checked.": "Clé en cours de vérification.", "Enter a domain, such as example.com.": "Saisissez un domaine, par exemple example.com.",
     "free requests left today": "requêtes gratuites restantes aujourd'hui",
     "credits left this month": "crédits restants ce mois-ci",
-    "Sign out": "Se déconnecter", "Google connections": "Connexions Google", "To add another, press Add another Google connection below. Each site then picks which one it uses.": "Pour en ajouter une autre, cliquez sur Ajouter une autre connexion Google ci-dessous. Chaque site choisit ensuite laquelle il utilise.", "Add another Google connection": "Ajouter une autre connexion Google",
+    "Sign out": "Se déconnecter", "Sign out everywhere": "Se déconnecter partout", "Owner": "Propriétaire", "Only the owner changes this account": "Seul le propriétaire modifie ce compte", "Only the owner can change the owner's account.": "Seul le propriétaire peut modifier son compte.", "Signs you out on every device": "Vous déconnecte sur tous vos appareils", "Google connections": "Connexions Google", "To add another, press Add another Google connection below. Each site then picks which one it uses.": "Pour en ajouter une autre, cliquez sur Ajouter une autre connexion Google ci-dessous. Chaque site choisit ensuite laquelle il utilise.", "Add another Google connection": "Ajouter une autre connexion Google",
     "Google connection": "Connexion Google", "works": "fonctionne", "property": "propriété", "properties": "propriétés", "It didn't work.": "Ça n'a pas fonctionné.", "Testing…": "Test…", "Works.": "Fonctionne.",
     "It sees no Search Console property yet: add its email there, then test again.": "Elle ne voit encore aucune propriété Search Console : ajoutez-y son e-mail, puis testez à nouveau.",
     "No test: it would spend 1 of Clarity's 10 daily requests. The first pull shows if the token works.": "Pas de test : il consommerait 1 des 10 requêtes quotidiennes de Clarity. La première lecture montre si le jeton fonctionne.",
@@ -865,7 +874,7 @@
     "Wrong current password.": "Mot de passe actuel incorrect.", "Choose a different password.": "Choisissez un autre mot de passe.", "That didn't work. Try again.": "Cela n'a pas marché. Réessayez.",
     "Access": "Accès", "Full access": "Accès complet", "Edit access": "Modifier l'accès", "Access saved": "Accès enregistré", "Saving…": "Enregistrement…", "Adding…": "Ajout…",
     "section": "section", "sections": "sections", "site": "site", "sites": "sites", "all sites": "tous les sites", "can spend credits": "peut dépenser des crédits", "no credits": "pas de crédits",
-    "Member: full access": "Membre : accès complet", "Member: chosen access": "Membre : accès choisi",
+    "Member: full access": "Membre : accès complet", "Also shows each site's visits and leads totals.": "Montre aussi les totaux de visites et de leads de chaque site.", "Also opens Check any keyword and AI Overview watch (Keywords) and Link gaps (Links).": "Ouvre aussi Vérifier un mot-clé et Suivi des AI Overviews (Mots-clés) et Liens manquants (Liens).", "Member: chosen access": "Membre : accès choisi",
     "Everything, including Settings and the team.": "Tout, y compris les Réglages et l'équipe.", "Every website and section.": "Tous les sites et toutes les sections.", "Only the websites and sections you pick.": "Seulement les sites et les sections que vous choisissez.",
     "Websites": "Sites", "Sections": "Sections", "Set every section to": "Mettre toutes les sections sur", "No access": "Pas d'accès", "View": "Voir", "Edit": "Modifier",
     "Add one of your websites first, in the Sites tab.": "Ajoutez d'abord un de vos sites, dans l'onglet Sites.",

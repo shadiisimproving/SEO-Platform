@@ -316,6 +316,7 @@
     const menu = [...document.querySelectorAll("#sidebar [data-go]")].map((b) => b.dataset.go);
     for (const route of new Set([...menu.filter((r) => routes().has(r)), ...routes()])) {
       if (route === here) continue; // the screen on view asks for its own
+      if (window.ACCESS?.can && !window.ACCESS.can(route)) continue; // a screen this person can't open is never warmed up
       for (const path of paths(route)) {
         if (room <= 0) break;
         if (held.has(path) || flying.has(path) || queue.some((x) => x.path === path)) continue;
@@ -328,7 +329,7 @@
     pump();
   }
   function prefetch(route) {
-    if (!on() || !routes().has(route) || Date.now() < coolUntil) return 0;
+    if (!on() || !routes().has(route) || Date.now() < coolUntil || (window.ACCESS?.can && !window.ACCESS.can(route))) return 0;
     look();
     if (route === UIx()?.state?.route) return 0;
     const wanted = paths(route).filter((p) => { const e = held.get(p); return !flying.has(p) && !(e && (e.loading || isFresh(e))); });

@@ -104,12 +104,13 @@
   function heroLeft(r) {
     const data = r[picked], label = labelOf(picked, data), before = beforeOf(data), pts = data.points || [];
     const best = pts.length ? bestOf(pts) : 0;
-    const change = picked === "leads" && before !== null && data.value !== null ? data.value - before : data.change;
+    // The same % as the card above it: a count here ("↓70") beside "↓66%" read as two different falls (full-app test 2026-11-26).
+    const change = picked === "leads" && before !== null && data.value !== null ? changePct(data.value, before) : data.change;
     const words = [before !== null ? `${t("vs")} ${num(before)}` : "", pts.length ? `${t("best day")} ${num(pts[best].now ?? 0)} ${t("on")} ${day(pts[best].day)}` : ""].filter(Boolean).join(" · ");
     const switcher = ["leads", "visits", "clicks"].filter((k) => hasPoints(r[k]))
       .map((k) => `<button type="button" data-cb-metric="${k}" aria-pressed="${k === picked}">${esc(t(labelOf(k, r[k])))}</button>`).join("");
     return `<div class="cb-hero-l"><div class="cb-ch"><h2>${esc(t(label))} ${t("each day")}</h2><div class="cb-seg" role="group" aria-label="${t("Chart")}">${switcher}</div></div>
-      <div class="cb-big"><b>${data.value === null ? "—" : num(data.value)}</b>${pill(change, picked === "leads" ? "" : "%")}<span>${esc(words)}</span>
+      <div class="cb-big"><b>${data.value === null ? "—" : num(data.value)}</b>${pill(change, "%")}<span>${esc(words)}</span>
       <span class="cb-legend"><span><i></i>${t("This period")}</span><span><i class="was"></i>${t("Period before")}</span></span></div>
       ${chart(picked, data)}</div>`;
   }

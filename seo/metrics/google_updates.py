@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import logging
 import statistics
+import time
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlsplit
@@ -539,6 +540,28 @@ def daily(engine: Engine) -> None:
         log.exception("Google updates: the daily read or the bell failed")
 
 
+# effect() reads the site's whole Search Console history: 4.7 of Today's 5.4 seconds for a big site, on every load
+# (full-app test 2026-11-26). Its answer only moves when new Search Console days arrive, so each (site, update) answer is
+# kept in this process under the site's newest Search Console day and row count: a new read changes the key. The time
+# limit is only a backstop for rows rewritten in place.
+EFFECT_KEEP_SECONDS = 6 * 3600
+_effects: dict[tuple, tuple[float, dict]] = {}
+
+
+def _cached_effect(engine: Engine, site_id: int, u: dict) -> dict:
+    with engine.connect() as conn:
+        newest = tuple(conn.execute(text("SELECT MAX(day), COUNT(*) FROM gsc_daily WHERE site_id = :s"), {"s": site_id}).one())
+    key = (str(engine.url), site_id, u["id"], str(u.get("began")), str(u.get("ended")), str(newest))
+    hit = _effects.get(key)
+    if hit and time.monotonic() - hit[0] < EFFECT_KEEP_SECONDS:
+        return hit[1]
+    found = effect(Scope(engine, site_id, "2000-01-01", "2000-01-01"), u)
+    if len(_effects) > 500:
+        _effects.clear()
+    _effects[key] = (time.monotonic(), found)
+    return found
+
+
 def today_rows(engine: Engine, site_id: int | None, site_ids: list[int]) -> list[dict]:
     """One to-do line per site that lost clicks in an update that ended in the last TODAY_DAYS days."""
     now = datetime.now(timezone.utc).date()
@@ -550,9 +573,8 @@ def today_rows(engine: Engine, site_id: int | None, site_ids: list[int]) -> list
     for site in _own_sites(engine):
         if site["id"] not in site_ids or (site_id is not None and site["id"] != site_id):
             continue
-        scope = Scope(engine, site["id"], "2000-01-01", "2000-01-01")
         for u in updates:
-            found = effect(scope, u)
+            found = _cached_effect(engine, site["id"], u)
             if found["verdict"] == "lost":
                 rows.append({"update_id": u["id"], "site_id": site["id"], "host": site["host"], "name": u["name"], "lost_pct": abs(round(found["clicks_pct"] or 0)),
                              "key": digest("google-update-today", u["id"], site["id"]), "ended": u["ended"].isoformat()})

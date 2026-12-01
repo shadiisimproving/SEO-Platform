@@ -17,6 +17,7 @@ from statistics import median
 
 from sqlalchemy import Engine, bindparam, text
 
+from seo.accounts import access
 from seo.metrics import leads as lead_rules
 
 WEEK_MIN_VISITS = 20  # a week with fewer visits says nothing about the rate
@@ -255,9 +256,12 @@ def other_hosts(engine: Engine, site_id: int, today: date | None = None) -> list
             text("SELECT host_hash, MAX(host) host, MAX(own) own, SUM(sessions) s FROM ga4_host_daily WHERE site_id = :s AND day BETWEEN :a AND :b GROUP BY host_hash"),
             {"s": site_id, "a": end - timedelta(days=OTHER_HOST_DAYS - 1), "b": end},
         ).mappings().all()
+        hidden = access.hidden_own_hosts(conn)
     total = sum(int(r["s"] or 0) for r in rows)
     other = [r for r in rows if not r["own"]]
     other_total = sum(int(r["s"] or 0) for r in other)
     if not total or other_total < total * OTHER_HOST_SHARE:
         return []
-    return [{"host": r["host"], "sessions": int(r["s"] or 0), "share": round(int(r["s"] or 0) / total, 3)} for r in sorted(other, key=lambda r: -int(r["s"] or 0))]
+    # Another of the owner's sites this person can't see keeps its count, not its name.
+    name = lambda host: "another site in this account" if access.bare_host(host) in hidden else host  # noqa: E731
+    return [{"host": name(r["host"]), "sessions": int(r["s"] or 0), "share": round(int(r["s"] or 0) / total, 3)} for r in sorted(other, key=lambda r: -int(r["s"] or 0))]

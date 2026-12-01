@@ -293,3 +293,22 @@ def test_a_request_past_the_size_limit_is_refused_with_a_reason(app, engine):
     client, csrf = _signed_in(app)
     reply = client.post("/api/backlinks/bulk", data=b"x" * (app.config["MAX_CONTENT_LENGTH"] + 1), content_type="application/json", headers=csrf)
     assert reply.status_code == 413 and "too large" in reply.get_json()["error"]
+
+
+def test_another_admin_cannot_demote_disable_or_reset_the_owner(app, engine):
+    """The first admin is the owner: a second admin could otherwise lock them out (full-app test 2026-11-26)."""
+    owner = _admin(engine)
+    second, _ = service.create_user(engine, "second@example.com", "Second", "admin", password=PASSWORD, must_change=False)
+    client, csrf = _signed_in(app, "second@example.com")
+    assert client.get("/api/team").get_json()["owner_id"] == owner["id"]
+    for patch in ({"role": "member"}, {"disabled": True}):
+        reply = client.patch(f"/api/team/{owner['id']}", json=patch, headers=csrf)
+        assert reply.status_code == 400 and "owner" in reply.get_json()["error"]
+    assert client.post(f"/api/team/{owner['id']}/reset", headers=csrf).status_code == 400
+    assert service.get(engine, owner["id"])["role"] == "admin"
+    # The owner still manages everyone, the second admin included, and may step down themselves.
+    boss, boss_csrf = _signed_in(app)
+    assert boss.patch(f"/api/team/{second['id']}", json={"disabled": True}, headers=boss_csrf).status_code == 200
+    assert boss.patch(f"/api/team/{second['id']}", json={"disabled": False}, headers=boss_csrf).status_code == 200
+    assert boss.patch(f"/api/team/{owner['id']}", json={"role": "member"}, headers=boss_csrf).status_code == 200
+    assert service.owner_id(engine) == second["id"]

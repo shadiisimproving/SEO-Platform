@@ -45,6 +45,8 @@
   const TRAFFIC = ["channels", "conversions", "content", "today"];
   const PATHS = [
     ["today", ["today"]], ["alerts", ["health", "today"]], ["tasks", ["tasks", "today"]],
+    // Asked in the background by AI search's and Overview's cards; refused for people without them (full-app test 2026-11-26).
+    ["ai-brand", ["ai"]], ["search/google-updates", ["overview", "today"]],
     ["prospects", ["competitors", "backlinks"]], ["mediators", ["backlinks"]], ["refresh/", ["keywords", "competitors", "ai"]],
     ["uptime/", ["health"]], ["health/", ["health"]], ["links/scan", ["health"]], ["notifications", ["overview", "keywords", "social"]], ["social/", ["social"]],
     ["notes", ["notes"]], ["note-files", ["notes"]], ["rankings", ["keywords", "competitors", "tasks", "ai", "today"]], ["rank-trends", ["keywords", "overview"]],

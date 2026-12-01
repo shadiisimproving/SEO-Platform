@@ -22,6 +22,9 @@
   const U = () => window.UI;
   const t = (s) => U().t(s);
   const esc = (s) => U().esc(s);
+  // Settings → Sites is for admins: someone with chosen access reads who does it instead of a link that opens nothing
+  // (full-app test 2026-11-26).
+  const settingsLink = () => (window.ACCESS?.limited ? esc(t("An admin picks which are leads in Settings → Sites.")) : `<a href="#settings" data-settings-tab="sites">${esc(t("Pick which are leads in Settings → Sites."))}</a>`);
   const day = (iso) => new Intl.DateTimeFormat(U().locale(), { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${iso}T00:00:00`));
   const num = (n) => new Intl.NumberFormat(U().locale()).format(n);
   const fill = (text, values) => Object.entries(values).reduce((s, [k, v]) => s.split(`{${k}}`).join(v), text);
@@ -51,11 +54,11 @@
     if (!d) return "";
     const out = [];
     if (leads && keyEvents(d)) {
-      out.push(line("info", `${esc(t("Counting every Google Analytics key event, not only enquiries."))} <a href="#settings" data-settings-tab="sites">${esc(t("Pick which are leads in Settings → Sites."))}</a>`));
+      out.push(line("info", `${esc(t("Counting every Google Analytics key event, not only enquiries."))} ${settingsLink()}`));
     }
     if (leads && mixed(d)) {
       const hosts = (d.key_event_hosts || []).slice(0, 3).map(esc).join(", ");
-      out.push(line("info", `${esc(t("Sites without lead events picked count every key event"))}${hosts ? ` (<span dir="auto">${hosts}</span>)` : ""}. <a href="#settings" data-settings-tab="sites">${esc(t("Pick which are leads in Settings → Sites."))}</a>`));
+      out.push(line("info", `${esc(t("Sites without lead events picked count every key event"))}${hosts ? ` (<span dir="auto">${hosts}</span>)` : ""}. ${settingsLink()}`));
     }
     const changes = (d.lead_check?.changes || d.changes || []);
     if (leads && changes.length) {
@@ -104,7 +107,7 @@
     "Leads + key events": "Leads + évts clés", "Leads and key events.": "Leads et événements clés.",
     "Sites without lead events picked count every key event": "Les sites sans leads choisis comptent tous leurs événements clés",
     "Counting every Google Analytics key event, not only enquiries.": "Tous les événements clés de Google Analytics sont comptés, pas seulement les demandes.",
-    "Pick which are leads in Settings → Sites.": "Choisissez ceux qui sont des leads dans Réglages → Sites.",
+    "Pick which are leads in Settings → Sites.": "Choisissez ceux qui sont des leads dans Réglages → Sites.", "An admin picks which are leads in Settings → Sites.": "Un admin choisit ceux qui sont des leads dans Réglages → Sites.",
     "Google Analytics recorded no key event from {day}{host}.": "Google Analytics n'a enregistré aucun événement clé à partir du {day}{host}.",
     "Google Analytics started counting about one key event per visit on {day}{host}.": "Google Analytics s'est mis à compter environ un événement clé par visite le {day}{host}.",
     "Google Analytics started counting many more key events per visit on {day}{host}.": "Google Analytics s'est mis à compter bien plus d'événements clés par visite le {day}{host}.",

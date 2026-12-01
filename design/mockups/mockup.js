@@ -333,7 +333,7 @@
       <button data-mock="theme" data-v="${dark ? "light" : "dark"}">${icon(dark ? "sun" : "moon")}${t(dark ? "Light mode" : "Dark mode")}</button>
       ${window.NEWMENU ? `<button data-design="${window.NEWMENU.designOn() ? "old" : "new"}">${icon("layout-dashboard")}${t(window.NEWMENU.designOn() ? "Use the old design" : "Use the new design")}</button>` : ""}
       <button data-mock="lang" data-v="${fr ? "en" : "fr"}" lang="${fr ? "en" : "fr"}">${icon("languages")}${fr ? "English" : "Français"}</button>
-      ${user ? `<hr><button data-lv-signout>${icon("log-out")}${t("Sign out")}</button>` : ""}`;
+      ${user ? `<hr><button data-lv-signout title="${esc(t("Signs you out on every device"))}">${icon("log-out")}${t("Sign out everywhere")}</button>` : ""}`;
   };
 
   function renderSidebar() {
@@ -1893,6 +1893,9 @@
   const stepName = (step, host) => (host && step.id !== "site" ? t("{step} for {host}").replace("{step}", t(step.word)).replace("{host}", host) : t(step.word));
   function setupCard() {
     const host = setupHost();
+    // Setting a site up (connecting Google, its sources) is admin work: someone with chosen access was shown "Connect
+    // Google" they can't use (full-app test 2026-11-26).
+    if (window.ACCESS?.limited) return "";
     if (state.setupHidden || (!state.firstRun && !host) || (host && !setupStillOpen(host))) return "";
     if (host && state.served && !setupFacts[host]?.loaded) return ""; // not loaded yet: unknown, so no card that may be wrong
     const steps = siteSteps(host), finished = steps.filter((s) => s.done || s.skipped).length;
@@ -1978,7 +1981,11 @@
         paintLinkProgress();
       }
     }
-    document.title = `${state.route === "settings" ? t("Settings") : t(NAV.find((n) => n.id === state.route)?.label || "Today")} · SEO Command Center`;
+    // In the new menu a Competitors tab can live under Keywords or Links: the tab's own name, as the menu shows it
+    // ("Link gaps", not "Competitors"; full-app test 2026-11-26).
+    const movedTab = state.route === "competitors" && window.NEWMENU?.on?.() && window.NEWMENU.isMoved?.(window.COMP?.tab)
+      ? window.NEWMENU.AREAS.flatMap((a) => a.tabs || []).find(([, r, c]) => r === "competitors" && c === window.COMP.tab)?.[0] : null;
+    document.title = `${state.route === "settings" ? t("Settings") : t(movedTab || NAV.find((n) => n.id === state.route)?.label || "Today")} · SEO Command Center`;
     store.set("look", state.look); store.set("theme", state.theme); store.set("lang", state.lang);
     syncUrl();
     if (state.route === "today") refreshSetup();
@@ -4456,8 +4463,11 @@
   // Admin work wherever it shows (connecting Google, adding a site): never for chosen access.
   const ADMIN_BUTTONS = "[data-lv-connect], [data-add-site], [data-lv-add-site], #site-add, [data-cs-add-site], #ht-monthly, #lc-weekly, [data-up-watch], [data-up-date], [data-up-date-clear]";
   // Paid credits need their own tick; changes every site shares need every site (the owner's rules, 2026-11-12).
-  const SPEND_CONTROLS = "[data-rd-ask], [data-rd-go], [data-in-ai], [data-in-ai-again], [data-in-weekly], [data-change-summary], [data-lv-moz], #kwr-paid, #kwr-paid-cap, #ref-paid, #ref-paid-cap";
-  const GLOBAL_CONTROLS = "[data-cg-edit], [data-cg-edit-rival], [data-cg-add-domain], [data-cs-add-domain], #md-add, #md-save, [data-md-edit], [data-add-site], [data-lv-add-site], #site-add, [data-cl-crawl], [data-cs-add-site]";
+  const SPEND_CONTROLS = "[data-rd-ask], [data-rd-go], [data-in-ai], [data-in-ai-again], [data-in-weekly], [data-change-summary], [data-lv-moz], #kwr-paid, #kwr-paid-cap, #ref-paid, #ref-paid-cap, [data-pt-strength-fetch]";
+  // Uploads of a competitor's links, page re-reads, Firecrawl, Moz/Cloudflare lookups and the search-volume files are shared
+  // by every site too: they were offered, then refused with "You don't have access to this." (full-app test 2026-11-26).
+  const GLOBAL_CONTROLS = "[data-cg-edit], [data-cg-edit-rival], [data-cg-add-domain], [data-cs-add-domain], #md-add, #md-save, [data-md-edit], [data-add-site], [data-lv-add-site], #site-add, [data-cl-crawl], [data-cs-add-site], "
+    + "[data-cg-upload], [data-pt-links-upload], [data-cp-read], [data-pt-strength-fetch], [data-rd-ask], [data-rd-go], [data-rd-weekly-off], .kwr-file:has(#kw-vol-file), [data-kw-vol-remove]";
   function creditsAndSharedLock() {
     if (!window.ACCESS?.limited) return;
     // Settings is only "My account" for them: its export (the connections list) is for admins.
@@ -4540,6 +4550,9 @@
         const data = await reply.json().catch(() => ({}));
         if (!reply.ok) { fail(t(data.error || "That didn't work. Try again.")); box.querySelector("#resign-password").value = ""; box.querySelector("#resign-password").focus(); return; }
         if (data.user?.must_change_password) { location.replace("login?change=1"); return; }
+        // Someone else signed in: this page still holds the last person's menu, limits, site and unsaved change, so
+        // start clean rather than send that change as the new person (full-app test 2026-11-26).
+        if (window.BOOT?.user?.id != null && data.user?.id !== window.BOOT.user.id) { location.replace(location.pathname + location.search); return; }
         await window.whoAmI?.again?.(); // the new session's token, so the next Save is accepted
         done();
         toast(t("Signed in again. Press Save to send your change."), { kind: "info", stay: true });
@@ -4583,12 +4596,39 @@
 
   // ---- start -----------------------------------------------------------------------
   if (!applyUrl() && !mayOpen(state.route)) state.route = ACCESS.first();
+  else if (!mayOpen(state.route) && window.ACCESS?.limited) {
+    // The first load of a tab they can't open: the same area's tab they can, as followUrl does, once the app is drawn.
+    const area = window.NEWMENU?.on?.() ? window.NEWMENU.areaOf?.(state.route) : null, tab = area?.tabs?.find(([, route]) => mayOpen(route));
+    if (tab) setTimeout(() => window.NEWMENU.open(tab[1], tab[2]), 0);
+  }
   // Someone given one site works on that site: there is no "All sites" to pick for them.
   if (window.ACCESS?.limited && window.SITES.length === 1 && state.site === "all") state.site = window.SITES[0].id;
+  /* An address for a tab this person can't open, in a menu area where another tab is theirs (#keywords for someone with
+     Competitors only, whose Keywords area is Check any keyword): open that tab, not the no-access page (full-app test
+     2026-11-26). True when it moved them. */
+  function openAllowedTab() {
+    if (!window.ACCESS?.limited || mayOpen(state.route) || !window.NEWMENU?.on?.()) return false;
+    const area = window.NEWMENU.areaOf?.(state.route);
+    const tab = area?.tabs?.find(([, route]) => mayOpen(route));
+    if (!tab) return false;
+    window.NEWMENU.open(tab[1], tab[2]);
+    return true;
+  }
   const followUrl = () => {
     if (location.hash === urlNow()) return;
     following = true; closePanel(); following = false; // closing must not write the old view back over the address just opened
-    if (applyUrl()) { render({ enter: true, keepScroll: false }); $("#main").scrollTop = 0; }
+    if (applyUrl()) {
+      if (openAllowedTab()) return;
+      render({ enter: true, keepScroll: false }); $("#main").scrollTop = 0; return;
+    }
+    // An address that is no screen (#ads since Google Ads left the menu, a typo) left the last screen up under it, so
+    // #ads showed AI search (full-app test 2026-11-26): open the first screen this person has instead.
+    const asked = location.hash.replace(/^#/, "").split(/[/?]/)[0];
+    if (asked && !BUILT.has(asked)) {
+      state.route = mayOpen("today") ? "today" : ACCESS.first();
+      render({ enter: true, keepScroll: false });
+      history.replaceState(null, "", location.pathname + location.search + urlNow());
+    }
   };
   addEventListener("popstate", followUrl);
   addEventListener("hashchange", followUrl);

@@ -56,6 +56,9 @@ def list_important(engine: Engine) -> dict:
                 "FROM moz_metrics m WHERE m.important = 1 ORDER BY m.created_at DESC"
             )
         ).mappings().all()
+        hidden = access.hidden_own_hosts(conn)
+    if hidden:
+        rows = [r for r in rows if access.bare_host(r["target"]) not in hidden]
     used = moz_rows_used(engine)
     return {
         "rows_left": max(0, MOZ_FREE_ROWS - used), "rows_used": used, "rows_free": MOZ_FREE_ROWS,

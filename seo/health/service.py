@@ -195,6 +195,14 @@ def _alert_failed(engine: Engine, site_id: int, audit_id: int, title: str, error
         _alert(engine, site_id, audit_id, "health_failed", audit.WARN, title, {"error": error})
 
 
+def clear_failed_alerts(engine: Engine, site_id: int) -> None:
+    """A test that finished makes the earlier "couldn't finish" alerts untrue: they go, so Today stops asking about a
+    problem that's gone (one site's alert stayed for weeks after every later test passed, full-app test 2026-11-26).
+    Deleted rather than marked seen, so a new failure later this month still raises one."""
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM alerts WHERE site_id = :s AND kind = 'health_failed'"), {"s": site_id})
+
+
 def _test_failed(engine: Engine, site_id: int, audit_id: int, title: str, error: str) -> None:
     error = error[:500]
     _finish(engine, audit_id, "failed", error=error)
@@ -437,6 +445,7 @@ def run_audit(job, engine: Engine) -> None:
     elif status == "failed":
         _alert_failed(engine, row["site_id"], audit_id, f"{host}: the health test couldn't read any page", f"No page could be read: {_why_nothing_was_read(scan)}"[:500])
     elif status == "complete":
+        clear_failed_alerts(engine, row["site_id"])
         raise_alerts(engine, row["site_id"], audit_id)
         ring_sitemap(engine, row["site_id"], audit_id)
 

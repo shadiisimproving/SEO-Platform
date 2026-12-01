@@ -186,6 +186,21 @@ def own_site_ids(conn) -> list[int]:
     return ids if who.full else [i for i in ids if i in who.sites]
 
 
+def hidden_own_hosts(conn) -> set[str]:
+    """The own sites' hosts this person can't see (bare, without www.), for lists every site shares that name them: the
+    Important domains list and a property's "also records" warning named the owner's other sites (full-app test 2026-11-26)."""
+    who = current()
+    if who.full:
+        return set()
+    rows = conn.execute(text("SELECT id, host FROM sites WHERE kind = 'own'")).all()
+    return {bare_host(host) for site_id, host in rows if site_id not in who.sites}
+
+
+def bare_host(host: str | None) -> str:
+    host = (host or "").strip().lower()
+    return host[4:] if host.startswith("www.") else host
+
+
 def sees_everything(conn) -> bool:
     """Full access, or chosen access that happens to cover every site: no list needs filtering by site."""
     return current().every_site(conn)

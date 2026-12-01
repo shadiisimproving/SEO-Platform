@@ -143,6 +143,11 @@ def _attention(engine: Engine, site_id: int | None) -> list[dict]:
                 "id": f"alert-{row['id']}", "alert_ids": [row["id"]], "severity": "crit" if _expiring_soon(kind, detail) else row["severity"], "kind": kind, "host": row["host"], "title": row["title"], "rank": _rank(kind, row["severity"], detail), "site_codes": (detail or {}).get("site"),
                 "detail": (detail or {}).get("error") or (detail or {}).get("detail") or "", "link": _link(kind), "created_at": _iso(row["created_at"]),
             }
+            if kind == "health_failed":
+                # The stored error is for whoever fixes the code ("ValueError: All strings must be XML compatible…"); Today
+                # says what to do. Site health still shows the error itself (full-app test 2026-11-26).
+                item["detail"] = "The test stopped on an error. Open Site health and press Refresh."
+                item["words"] = {"detail": ["The test stopped on an error. Open Site health and press Refresh.", {}]}
             if kind in _EXPIRY and isinstance((detail or {}).get("days"), int):
                 item["expires_in"] = detail["days"]  # the sooner one goes first
             if kind == "health_site" and _expiring_soon(kind, detail) and not (_SITE_DOWN_NOW & set((detail or {}).get("site") or [])):
@@ -759,8 +764,15 @@ def _below_chance(now: int, was: int) -> bool:
     return sum(comb(n, k) for k in range(now + 1)) / 2**n < LEADS_CHANCE
 
 
-def _leads_drops(engine: Engine, site_id: int | None) -> list[dict]:
-    """A site whose GA4 leads fell more than chance explains, the last 28 days against the 28 before, each ending on GA4's own last day."""
+def _day(day: date) -> str:
+    """"27 Oct": the short date the screens show."""
+    return f"{day.day} {day.strftime('%b')}"
+
+
+def _leads_drops(engine: Engine, site_id: int | None, until: date | None = None) -> list[dict]:
+    """A site whose GA4 leads fell more than chance explains, the last 28 days against the 28 before, each ending on GA4's own last day.
+    `until`: the last day the Today cards show. The drop ends there too when GA4 has it, so the card and this row count the
+    same days (side by side they gave two different counts, full-app test 2026-11-26)."""
     rows = []
     with engine.connect() as conn:
         for site in _own_sites(conn, site_id):
@@ -769,7 +781,7 @@ def _leads_drops(engine: Engine, site_id: int | None) -> list[dict]:
             ga4 = conn.execute(text(f"SELECT MIN(day) a, MAX(day) b, SUM({col} > 0) leads_rows FROM ga4_source_daily WHERE site_id = :s"), {"s": site["id"]}).mappings().first()
             if not ga4["b"] or not ga4["leads_rows"]:
                 continue
-            end = ga4["b"]
+            end = min(ga4["b"], until) if until else ga4["b"]
             start, before_start = end - timedelta(days=LEADS_DAYS - 1), end - timedelta(days=2 * LEADS_DAYS - 1)
             if ga4["a"] > before_start:
                 continue  # no full period before to compare with
@@ -791,18 +803,18 @@ def _leads_drops(engine: Engine, site_id: int | None) -> list[dict]:
             values = {"percent": percent, "was": was, "now": now}
             rows.append({
                 "id": f"leads-{key}", "seen_key": key, "kind": "leads_drop", "severity": "crit" if percent >= 50 else "warn", "rank": LOSING_RESULTS, "host": site["host"],
-                "title": f"{word} fell {percent}%: {was} → {now}", "detail": "Last 28 days vs the 28 before", "link": "#conversions", "created_at": None,
+                "title": f"{word} fell {percent}%: {was} → {now}", "detail": f"{_day(start)} – {_day(end)} vs the 28 days before", "link": "#conversions", "created_at": None,
                 "leads": now, "leads_was": was, "from": start.isoformat(), "to": end.isoformat(), "lead_kind": kind,
-                "words": {"title": [word + " fell {percent}%: {was} → {now}", values], "detail": ["Last 28 days vs the 28 before", {}]},
+                "words": {"title": [word + " fell {percent}%: {was} → {now}", values], "detail": ["{from} – {to} vs the 28 days before", {"from": _day(start), "to": _day(end)}]},
             })
     return rows
 
 
-def _todo(engine: Engine, site_id: int | None, moves: list[dict]) -> tuple[list[dict], set[str]]:
+def _todo(engine: Engine, site_id: int | None, moves: list[dict], until: date | None = None) -> tuple[list[dict], set[str]]:
     """One list, ranked by what is being lost. Returns which pages it names, so they aren't repeated under Going down."""
     seen = _seen_drops(engine)
     drops = sorted((move for move in moves if _is_big_drop(move) and move["key"] not in seen), key=lambda move: move["clicks"] - move["was"])[:BIG_DROPS_SHOWN]
-    rows = _attention(engine, site_id) + _leads_drops(engine, site_id) + [_drop_row(move) for move in drops]
+    rows = _attention(engine, site_id) + _leads_drops(engine, site_id, until) + [_drop_row(move) for move in drops]
     named = {move["page"] for move in drops}
     from seo.insights import service as insights  # the biggest Search insights, one per query or page
 
@@ -1048,7 +1060,8 @@ def today(engine: Engine, site_id: int | None = None, args: dict | None = None) 
     sources, strip = _source_health(engine, site_id), _site_strip(engine, site_id, picked, clicks["length"], gap)
     windows: list[dict] = []
     pages, keywords = _page_moves(engine, site_id, windows), _keyword_moves(engine, site_id)
-    todo, named = _todo(engine, site_id, pages)
+    until = date.fromisoformat(clicks["window"]["to"]) if clicks["window"].get("to") else None
+    todo, named = _todo(engine, site_id, pages, until)
     pages = [move for move in pages if move["key"] not in named]
     _say_this_week(todo, keywords)
     going_down = _mix([m for m in pages if m["clicks"] < m["was"]], [m for m in keywords if m["places"] < 0])

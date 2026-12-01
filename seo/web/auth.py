@@ -141,7 +141,7 @@ def change_password():
 def team():
     if g.get("user") and g.user["role"] != "admin":
         return jsonify(names=service.team_names(_engine()))
-    return jsonify(users=service.list_users(_engine()), names=service.team_names(_engine()))
+    return jsonify(users=service.list_users(_engine()), names=service.team_names(_engine()), owner_id=service.owner_id(_engine()))
 
 
 @auth_api.post("/team")
@@ -155,10 +155,13 @@ def create_user():
 @auth_api.patch("/team/<int:user_id>")
 def update_user(user_id: int):
     require_admin()
-    return jsonify(service.update_user(_engine(), user_id, _body()))
+    body = _body()
+    service.guard_owner(_engine(), g.user["id"] if g.get("user") else None, user_id, body)
+    return jsonify(service.update_user(_engine(), user_id, body))
 
 
 @auth_api.post("/team/<int:user_id>/reset")
 def reset_password(user_id: int):
     require_admin()
+    service.guard_owner(_engine(), g.user["id"] if g.get("user") else None, user_id)
     return jsonify(temporary_password=service.reset_password(_engine(), user_id))

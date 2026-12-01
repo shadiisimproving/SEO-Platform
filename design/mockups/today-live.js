@@ -313,7 +313,7 @@
     "Clarity data lost in {n} h": "Données Clarity perdues dans {n} h", "Clarity data is being lost": "Des données Clarity sont en train d'être perdues",
     "Clarity keeps only 3 days of data.": "Clarity ne garde que 3 jours de données.",
     "{path}: −{percent}% Google clicks": "{path} : −{percent} % de clics Google", "Week on week: {was} → {now}": "Semaine sur semaine : {was} → {now}",
-    "~{n} clicks/month at stake": "~{n} clics/mois en jeu", "See leads": "Voir les leads",
+    "~{n} clicks/month at stake": "~{n} clics/mois en jeu", "{from} – {to} vs the 28 days before": "{from} – {to} vs les 28 jours précédents", "The test stopped on an error. Open Site health and press Refresh.": "Le test s'est arrêté sur une erreur. Ouvrez Santé du site et appuyez sur Actualiser.", "See leads": "Voir les leads",
     "Leads fell {percent}%: {was} → {now}": "Les leads ont baissé de {percent} % : {was} → {now}", "Key events fell {percent}%: {was} → {now}": "Les événements clés ont baissé de {percent} % : {was} → {now}", "Last 28 days vs the 28 before": "28 derniers jours vs les 28 précédents",
     "Likely cause: lost places, avg pos {a} → {b}": "Cause probable : places perdues, pos. moy. {a} → {b}",
     "Likely cause: fewer searches, {a} → {b} impressions": "Cause probable : moins de recherches, {a} → {b} impressions",

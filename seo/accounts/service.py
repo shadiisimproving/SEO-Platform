@@ -241,6 +241,24 @@ def reset_password(engine: Engine, user_id: int) -> str:
     return plain
 
 
+def owner_id(engine: Engine) -> int | None:
+    """The owner: the first admin made (the account that set the app up). Another admin can't demote, disable, rename
+    away or reset the owner, or a second admin could lock the owner out (full-app test 2026-11-26). If the owner steps
+    down themselves, the next admin becomes the owner."""
+    with engine.connect() as conn:
+        return conn.execute(text("SELECT MIN(id) FROM users WHERE role = 'admin' AND disabled = 0")).scalar()
+
+
+def guard_owner(engine: Engine, actor_id: int | None, user_id: int, patch: dict | None = None) -> None:
+    """Refuses a change to the owner made by someone else. Their access is never limited anyway, so only role, disabling
+    and a password reset (patch None) matter."""
+    owner = owner_id(engine)
+    if owner is None or user_id != owner or actor_id == owner:
+        return
+    if patch is None or "role" in patch or patch.get("disabled") is True:
+        raise Refused("Only the owner can change the owner's account.")
+
+
 def _other_active_admins(conn, user_id: int) -> int:
     return int(conn.execute(text("SELECT COUNT(*) FROM users WHERE role = 'admin' AND disabled = 0 AND id != :i"), {"i": user_id}).scalar())
 

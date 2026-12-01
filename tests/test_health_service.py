@@ -514,10 +514,12 @@ def test_a_test_that_read_nothing_never_compares(world):
     world.run_test()
     world.site.pages["/"] = 403
     world.run_test()
+    assert world.open_kinds() == ["health_failed"]
     world.site.pages["/"] = good("Home", links_=("/a", "/b", "/c", "/d"))
     data = world.run_test()
     assert data["previous_score"] == 100
-    assert world.open_kinds() == ["health_failed"]
+    # The test finished, so "couldn't finish" is no longer true: it goes (full-app test 2026-11-26).
+    assert world.open_kinds() == []
 
 
 def test_a_crash_during_the_crawl_is_reported_not_left_running(world):
