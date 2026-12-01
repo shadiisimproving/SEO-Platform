@@ -285,6 +285,10 @@ def test_routes(engine, site, keys, fake_net):
     rival = _rival(engine, site, "rival-one.example", "Rival One | Coffee")
     seen = client.get(f"/api/ai-brand?site_id={site}").get_json()
     assert seen["rivals"] == [{"id": rival, "host": "rival-one.example", "name": "Rival One"}] and seen["brand_saved"] is True and seen["brand_from"] is None
+    # the first open filled in the suggestions, head-to-head one included; removed, it comes back as a suggestion
+    vs = [q for q in seen["questions"] if q["rival_id"] == rival]
+    assert len(vs) == 1 and vs[0]["source"] == "suggested"
+    assert client.delete(f"/api/ai-brand/questions/{vs[0]['id']}").status_code == 200
     sug = client.post("/api/ai-brand/suggest", json={"site_id": site}).get_json()
     assert sug["versus"][0]["rival_id"] == rival
     made = client.post("/api/ai-brand/questions", json={"site_id": site, "text": sug["versus"][0]["text"], "source": "suggested", "rival_id": rival})

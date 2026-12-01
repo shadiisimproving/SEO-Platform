@@ -357,7 +357,10 @@ def test_since_last_run_lists_new_and_lost_sources(engine, site, keys, fake_net,
 
 def test_routes(engine, site, keys, fake_net):
     client = create_app(engine=engine, auth=False).test_client()
-    assert client.get(f"/api/ai-brand?site_id={site}").get_json()["brand"] == "Mine One"
+    first = client.get(f"/api/ai-brand?site_id={site}").get_json()
+    assert first["brand"] == "Mine One" and first["questions"]  # the first open fills in the suggestions
+    for q in first["questions"]:
+        assert client.delete(f"/api/ai-brand/questions/{q['id']}").status_code == 200
     assert client.put("/api/ai-brand/brand", json={"site_id": site, "brand": "Mine One Ltd"}).get_json()["brand"] == "Mine One Ltd"
     made = client.post("/api/ai-brand/questions", json={"site_id": site, "text": Q1})
     assert made.status_code == 201
@@ -377,3 +380,21 @@ def test_routes(engine, site, keys, fake_net):
     assert client.delete(f"/api/ai-brand/questions/{qid}").status_code == 200
     assert client.get("/api/ai-brand?site_id=x").status_code == 400
     assert client.post("/api/app-keys/semscraper/test", json={}).get_json()["ok"] is True
+
+
+def test_first_open_fills_the_list_with_suggestions_once(engine, site):
+    """The tab never opens on "0 questions" once the name is saved; a list the owner empties later stays empty."""
+    first = service.state(engine, site)["questions"]
+    assert "Que pensez-vous de Mine One ?" in [q["text"] for q in first]
+    assert {q["source"] for q in first} == {"suggested"}
+    for q in first:
+        service.remove_question(engine, q["id"])
+    assert service.state(engine, site)["questions"] == []
+
+
+def test_no_suggestions_added_while_the_name_is_a_guess(engine):
+    with engine.begin() as conn:
+        site_id = conn.execute(text("INSERT INTO sites (host, start_url, kind) VALUES ('guess-three.test', 'https://guess-three.test/', 'own')")).lastrowid
+    assert service.state(engine, site_id)["questions"] == []
+    service.save_brand(engine, site_id, "Guess Three")
+    assert service.state(engine, site_id)["questions"]

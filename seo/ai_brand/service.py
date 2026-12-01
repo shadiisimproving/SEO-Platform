@@ -332,6 +332,31 @@ def suggestions(engine: Engine, site_id) -> dict:
     return {"suggestions": [w for w in found if _fold(w) not in have], "versus": [v for v in versus if _fold(v["text"]) not in have], "language": language}
 
 
+def seed_questions(engine: Engine, site_id: int) -> int:
+    """The first time the tab opens with the company's name saved and nothing asked yet, the suggestions go straight into
+    the list (marked "suggested", editable, removable), so the tab never opens on "0 questions". Once per site: a list
+    the owner empties later stays empty. Returns how many were added."""
+    flag = f"brand_questions_seeded:{site_id}"
+    with engine.connect() as conn:
+        if _setting(conn, flag):
+            return 0
+        if conn.execute(text("SELECT 1 FROM brand_questions WHERE site_id = :s LIMIT 1"), {"s": site_id}).first() \
+                or conn.execute(text("SELECT 1 FROM brand_runs WHERE site_id = :s LIMIT 1"), {"s": site_id}).first():
+            found = None
+        else:
+            found = suggestions(engine, site_id)
+    added = 0
+    for item in ([{"text": w} for w in found["suggestions"]] + found["versus"]) if found else []:
+        try:
+            add_question(engine, site_id, item["text"], "suggested", item.get("rival_id"))
+            added += 1
+        except Refused:
+            continue
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO serp_settings (name, value) VALUES (:n, '1') ON DUPLICATE KEY UPDATE value = '1'"), {"n": flag})
+    return added
+
+
 # ---- the price, and starting a run ---------------------------------------------------------------------
 
 def _engine_list(conn_state: dict, wanted=None) -> list[dict]:
@@ -1066,6 +1091,10 @@ def state(engine: Engine, site_id) -> dict:
     keys = E.connected(engine)
     with engine.connect() as conn:
         site = _site(conn, site_id)
+        _brand, saved = brand_of(conn, site)
+    if saved:  # an unsaved name is a guess (the name prompt shows): questions wait for the real one
+        seed_questions(engine, site["id"])
+    with engine.connect() as conn:
         brand, saved = brand_of(conn, site)
         language, country = market_of(conn, site)
         listed = questions(conn, site["id"])
