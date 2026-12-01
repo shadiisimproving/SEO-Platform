@@ -408,7 +408,7 @@ class _TaskPageState extends ConsumerState<TaskPage> {
     final made = t == null || t.createdAt.isEmpty ? null : '${tr('Created')} ${whenWord(t.createdAt)}${t.createdBy.isNotEmpty ? ' ${tr('by')} ${t.createdBy}' : ''}';
 
     // Assigned to only offers people who will see the task (BOOT assignees, per site; "all" for a task for every site).
-    final here = (boot?.assignees[siteId == null ? 'all' : '$siteId'] as Object?).map;
+    final here = boot?.assignees[siteId == null ? 'all' : '$siteId'].map;
     final me = boot?.user.name;
     String ownerWhy(String name) {
       final level = here.isEmpty ? 'edit' : here[name].str;

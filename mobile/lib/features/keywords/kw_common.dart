@@ -1,9 +1,7 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format.dart';
 import '../../core/load.dart';
-import '../../core/state.dart';
 import '../../i18n/words.dart';
 
 /// What every Keywords screen shares, read the same way as the web's design/mockups/keywords-real.js: the engines, a
