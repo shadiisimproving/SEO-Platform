@@ -132,7 +132,7 @@ class _TaskFormState extends State<_TaskForm> {
         showSelectedIcon: false,
         segments: [
           ButtonSegment(value: 'low', label: Text(tr('Low'))),
-          ButtonSegment(value: 'medium', label: Text(tr('Medium'))),
+          ButtonSegment(value: 'medium', label: Text(tr('Normal'))),
           ButtonSegment(value: 'high', label: Text(tr('High'))),
         ],
         selected: {_priority},

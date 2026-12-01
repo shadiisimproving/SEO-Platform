@@ -55,6 +55,7 @@ ThemeData buildTheme(C c, Brightness b) {
     error: c.down, onError: Colors.white, surface: c.card, onSurface: c.text,
     surfaceContainerLowest: c.bg, surfaceContainerLow: c.sunk, surfaceContainer: c.card, surfaceContainerHigh: c.card, surfaceContainerHighest: c.track,
     outline: c.line2, outlineVariant: c.line,
+    primaryContainer: c.bluePale, onPrimaryContainer: c.text, secondaryContainer: c.bluePale, onSecondaryContainer: c.text,
   );
   final text = TextTheme(
     headlineLarge: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -.84, height: 1.15, color: c.text),
@@ -108,6 +109,15 @@ ThemeData buildTheme(C c, Brightness b) {
     tabBarTheme: TabBarThemeData(labelColor: c.text, unselectedLabelColor: c.muted, indicatorColor: c.ink, dividerColor: c.line, indicatorSize: TabBarIndicatorSize.label,
         labelStyle: const TextStyle(fontFamily: font, fontSize: 14, fontWeight: FontWeight.w600), unselectedLabelStyle: const TextStyle(fontFamily: font, fontSize: 14, fontWeight: FontWeight.w500),
         tabAlignment: TabAlignment.start),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: c.card, surfaceTintColor: Colors.transparent, headerBackgroundColor: c.card, headerForegroundColor: c.text,
+      rangePickerBackgroundColor: c.card, rangePickerHeaderBackgroundColor: c.card, rangePickerHeaderForegroundColor: c.text,
+      rangeSelectionBackgroundColor: c.bluePale, // the days between: pale blue under readable text in both modes
+      dayForegroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : c.text),
+      dayBackgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.blue : null),
+      todayForegroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : c.blueText),
+      todayBorder: BorderSide(color: c.blue),
+    ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: c.blue, linearTrackColor: c.track),
     listTileTheme: ListTileThemeData(iconColor: c.text2, textColor: c.text, minTileHeight: 52),
     switchTheme: SwitchThemeData(thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : c.muted),

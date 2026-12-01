@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -92,7 +93,10 @@ class _PushScreenState extends ConsumerState<PushScreen> {
     final c = C.of(context);
     final sites = ref.watch(bootProvider)?.sites ?? const [];
     return Scaffold(
-      appBar: AppBar(title: Text(tr('Notifications on this phone'))),
+      appBar: AppBar(
+        title: Text(tr('Notifications on this phone')),
+        leading: Navigator.of(context).canPop() ? null : IconButton(tooltip: tr('Back'), icon: const Icon(LucideIcons.arrowLeft), onPressed: () => GoRouter.of(context).go('/more')),
+      ),
       body: Loaded(_prefsReq, data: (raw) {
         final data = raw.map;
         final key = data['web_key'].str;

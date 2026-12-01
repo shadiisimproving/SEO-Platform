@@ -33,6 +33,7 @@ class LineArea extends StatelessWidget {
     if (!invert && lo > 0) lo = 0;
     if (hi == lo) hi = lo + 1;
     final pad = (hi - lo) * .08;
+    final step = niceStep((hi - lo + pad) / 3, whole: !invert || (hi - lo) >= 3);
     String fmt(double v) => valueLabel?.call(invert ? -v : v) ?? Fmt.n(invert ? -v : v, decimals: (hi - lo) < 10 && (invert) ? 1 : 0);
     return Semantics(
       label: semantic,
@@ -44,13 +45,13 @@ class LineArea extends StatelessWidget {
             maxY: hi + pad,
             minX: 0,
             maxX: (math.max(now.length, was?.length ?? 0) - 1).toDouble().clamp(1, double.infinity),
-            gridData: FlGridData(show: true, drawVerticalLine: false, horizontalInterval: (hi - lo + pad) / 3, getDrawingHorizontalLine: (_) => FlLine(color: c.line, strokeWidth: 1)),
+            gridData: FlGridData(show: true, drawVerticalLine: false, horizontalInterval: step, getDrawingHorizontalLine: (_) => FlLine(color: c.line, strokeWidth: 1)),
             borderData: FlBorderData(show: false),
             titlesData: FlTitlesData(
               topTitles: const AxisTitles(), rightTitles: const AxisTitles(), bottomTitles: const AxisTitles(),
               leftTitles: AxisTitles(
                 sideTitles: SideTitles(
-                  showTitles: true, reservedSize: 40, interval: (hi - lo + pad) / 3,
+                  showTitles: true, reservedSize: 40, interval: step,
                   getTitlesWidget: (v, meta) => v == meta.max || v == meta.min && invert ? const SizedBox.shrink() : Text(Fmt.compact(invert ? -v : v), style: TextStyle(fontSize: 11, color: c.muted)),
                 ),
               ),
@@ -326,4 +327,13 @@ class Columns extends StatelessWidget {
       )),
     );
   }
+}
+
+/// A round axis step: 1, 2, 5, 10, 20, 50… (whole numbers for counts), so a scale never reads 0.36 or 32.8.
+double niceStep(double raw, {bool whole = true}) {
+  if (raw <= 0 || raw.isNaN) return 1;
+  final mag = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
+  final f = raw / mag;
+  final step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag;
+  return whole ? math.max(1, step.roundToDouble()) : step;
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/state.dart';
 import '../i18n/words.dart';
@@ -21,7 +22,12 @@ class AreaScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final access = ref.watch(accessProvider);
     final tabs = area.tabs.where((t) => access.can(t.section)).toList();
-    if (tabs.isEmpty) return Scaffold(body: SafeArea(child: Failed(Exception(tr("You don't have access to this.")))));
+    if (tabs.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: Text(tr(area.label))),
+        body: Empty(tr("You don't have access to this."), detail: tr('Ask an admin if you need it.'), icon: LucideIcons.lock),
+      );
+    }
     if (tabs.length == 1) {
       return Scaffold(
         appBar: back ? AppBar(title: Text(tr(area.label))) : null,

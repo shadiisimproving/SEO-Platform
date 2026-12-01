@@ -43,6 +43,12 @@ class Session extends Notifier<SessionState> {
       state = SessionState(SessionStatus.signedIn, boot: Boot(data));
     } on ApiError catch (e) {
       if (e.mustChange) {
+        // /api/boot is refused until the temporary password is changed, so the change token comes from auth/me, which
+        // stays open (without it, Save and Sign out were refused: "Page out of date", full-app check 2026-12-01).
+        try {
+          final me = await Api.instance.get('auth/me') as Map<String, dynamic>;
+          Api.instance.csrf = me['csrf'] as String?;
+        } catch (_) {/* the screen still offers Sign out */}
         state = const SessionState(SessionStatus.mustChange);
       } else if (e.signedOut || e.status == 401) {
         state = const SessionState(SessionStatus.signedOut);

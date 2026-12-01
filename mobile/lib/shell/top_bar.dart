@@ -199,7 +199,10 @@ class _PeriodSheet extends ConsumerWidget {
     final p = ref.watch(periodProvider);
     final last = ref.watch(lastDayProvider);
     final w = p.window(last);
-    void set(Period next) => ref.read(periodProvider.notifier).set(next);
+    void set(Period next) {
+      ref.read(periodProvider.notifier).set(next);
+      if (Navigator.of(context).canPop()) Navigator.of(context).pop(); // the choice is made: back to the screen
+    }
 
     Future<void> customDates() async {
       final r = await showDateRangePicker(
