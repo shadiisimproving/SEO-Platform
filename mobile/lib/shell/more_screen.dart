@@ -48,6 +48,7 @@ class MoreScreen extends ConsumerWidget {
                 row(a.icon, a.label, () => context.go('/more/${a.id}'),
                     sub: a.tabs.length < 2 ? null : a.tabs.where((t) => access.can(t.section)).map((t) => tr(t.label)).join(' · ')),
               row(LucideIcons.settings, 'Settings', () => context.go('/more/settings'), sub: access.canAdmin() ? tr('Connections, sites, team') : tr('My account')),
+              row(LucideIcons.bellRing, 'Notifications on this phone', () => context.push('/settings/notifications'), sub: tr('What reaches this phone')),
             ]),
           ),
           Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 8), child: Text(tr('Your choices'), style: Theme.of(context).textTheme.titleMedium)),

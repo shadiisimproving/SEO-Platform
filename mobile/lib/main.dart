@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -11,6 +12,7 @@ import 'shell/router.dart';
 import 'theme/theme.dart';
 
 Future<void> main() async {
+  usePathUrlStrategy(); // /app/keywords, not /app/#/keywords: notifications and shared links open the right screen
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   await Server.load(prefs);
