@@ -84,7 +84,14 @@ def test_too_few_impressions_is_not_a_number(engine, site):
 def test_overall_budget_sits_beside_the_monthly_one(engine, site):
     assert protect.set_budget(engine, site, {"amount": 500, "currency": "EUR", "total": "22500"}) == {"amount": 500.0, "currency": "EUR", "total": 22500.0}
     assert protect.get_budget(engine, site)["total"] == 22500.0
-    assert protect.set_budget(engine, site, {"amount": 500, "currency": "EUR"})["total"] is None
+    # The Mediators form saves the monthly amount without `total`: the overall budget stays (it used to be wiped, 2026-12-01).
+    assert protect.set_budget(engine, site, {"amount": 600, "currency": "EUR"}) == {"amount": 600.0, "currency": "EUR", "total": 22500.0}
+    # Clearing the monthly amount keeps the overall budget, at 0 a month ("no monthly budget").
+    assert protect.set_budget(engine, site, {"amount": "", "currency": "EUR"}) == {"amount": 0.0, "currency": "EUR", "total": 22500.0}
+    # Only an explicit empty total clears it; with no monthly amount either, the row goes.
+    assert protect.set_budget(engine, site, {"amount": 500, "currency": "EUR", "total": None})["total"] is None
+    assert protect.set_budget(engine, site, {"amount": "", "currency": "EUR"}) is None
+    assert protect.get_budget(engine, site) is None
     with pytest.raises(Refused):
         protect.set_budget(engine, site, {"amount": 500, "currency": "EUR", "total": "lots"})
 

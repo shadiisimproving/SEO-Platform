@@ -74,13 +74,21 @@ def _money(value, words: str) -> Decimal | None:
 
 
 def set_budget(engine: Engine, site_id: int, body: dict) -> dict | None:
+    """The monthly amount (Mediators) and the overall budget (Bought links) share one row. A save that doesn't send
+    `total` keeps the overall budget as it was (the Mediators form never sends it: it used to wipe it, 2026-12-01), and
+    clearing the monthly amount keeps the row at 0 ("no monthly budget", as the web reads it) while an overall budget stays."""
     amount, currency = body.get("amount"), body.get("currency")
     total = _money(body.get("total"), "The overall budget must be a number.")  # Bought links' bar; the monthly amount stays as it was
     with engine.begin() as conn:
         require_own(conn, site_id)
+        before = conn.execute(text("SELECT currency, total FROM backlink_budgets WHERE site_id = :s"), {"s": site_id}).mappings().first()
+        if "total" not in body:
+            total = before["total"] if before else None
         if amount in (None, ""):
-            conn.execute(text("DELETE FROM backlink_budgets WHERE site_id = :s"), {"s": site_id})
-            return None
+            if total is None:
+                conn.execute(text("DELETE FROM backlink_budgets WHERE site_id = :s"), {"s": site_id})
+                return None
+            amount, currency = 0, currency or (before["currency"] if before else None)
         if isinstance(amount, bool):
             raise Refused("The budget must be a number.")
         try:
