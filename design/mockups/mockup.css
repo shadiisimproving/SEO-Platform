@@ -408,6 +408,11 @@ button.stat-row:hover { background: var(--hover); }
 .dp-foot { display: flex; gap: 8px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .dp-sum { flex: 1 1 200px; font-size: 12px; color: var(--text-2); min-width: 0; }
 .dp-sum b { color: var(--text); font-weight: 600; }
+.cmp-pop { padding: 12px; width: 300px; max-width: calc(100vw - 16px); }
+.cmp-dates .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-2); }
+.cmp-dates .small { margin: 8px 0 0; }
+.cmp-dates .dp-sum { flex-basis: 100%; }
+.cmp-dates .dp-foot [data-cmp-cancel] { margin-left: auto; }
 .dp-warn { display: block; color: var(--warn-t); margin-top: 2px; }
 
 /* ---- Tables ---- */
