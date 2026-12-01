@@ -15,6 +15,10 @@
 - [x] Deep links (notification taps, shared links) were lost at start-up: the router now keeps where the person was going.
 - [x] Columns chart: whole-number steps on small counts.
 
+- [ ] `ApiError` drops the response body (notes clash re-fetches); `GrowingList` resets scroll on a new list object.
+- [ ] Toolkit `Semantics(excludeSemantics)` swallows a child's tap for screen readers (Work found it): check Change/RoundButton/Pill.
+- [ ] Duplicate French "Open" (verb vs "Ouvertes"): Tasks card hard-codes it; fix the dictionary.
+
 ## Server (seo/)
 - [ ] Today: the leads-drop detail sends English dates ('1 Nov') instead of ISO (seo/metrics/today.py _leads_drops).
 - [ ] Today rival_changes rows and keyword detail competitors lack competitor_id (the app looks it up by host).
@@ -28,3 +32,4 @@
 - [ ] POST competitors/many splits a line with spaces into several addresses (the web too).
 - [ ] POST page-pairs for an existing pair answers 201 and flips it to "Your choice" instead of saying it already exists.
 - [ ] Accepting a competitor suggestion answers no display name; connections/serpapi vs /SerpApi case differs.
+- [ ] Notes clash check compares expected_updated_at to the second (tasks use ms): two saves in one second slip through.
