@@ -113,3 +113,14 @@ def test_the_keywords_export_counts_up_and_down_on_the_ranking_the_chips_used(en
 
     assert (tiles("gsc")["Moved up"], tiles("gsc")["Moved down"]) == (1, 1)
     assert (tiles("checks")["Moved up"], tiles("checks")["Moved down"]) == (0, 0)  # no checks yet
+
+
+def test_by_bucket_positions_match_a_keyword_without_accents_as_rank_trends_does(engine, site):
+    """GET rankings/positions matched "moulin a cafe" to nothing when "moulin à café" was tracked (phone app, 2026-12-01).
+    It now matches as rank-trends and the Keywords column do (store.keyword_key), every spelling's impressions added."""
+    kid = keyword(engine, site, "moulin à café")
+    days(engine, site, "moulin a cafe", {b: 4.0 for b in range(7)})
+    days(engine, site, "Moulin à Café", {b: 6.0 for b in range(7)})
+    row = rankings.gsc_positions(engine, site, END - timedelta(days=14), END)["rows"][f"{site}:{kid}"]
+    assert (row["now"], row["now_impressions"]) == (5.0, 280)
+    assert row["then"] is None and row["then_impressions"] == 0

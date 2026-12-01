@@ -342,3 +342,20 @@ def test_changing_my_page_on_a_question_row_leaves_only_the_chosen_page(world):
     # A page of another site is refused.
     wrong = world.client.post("/api/page-pairs/pick", json={"site_id": world.own, "competitor_id": rival, "my_url": "https://elsewhere.example/x", "their_url": "https://rival.example/bank"})
     assert wrong.status_code >= 400
+
+
+def test_adding_a_pair_that_already_exists_is_refused_and_changes_nothing(world):
+    """POST page-pairs on a page already compared answered 201 and turned the pair into "Your choice" (phone app, 2026-12-01)."""
+    rival = add_rival(world)
+    first = world.client.post("/api/page-pairs", json={"site_id": world.own, "competitor_id": rival, "my_url": "https://me.example/a", "their_url": "https://rival.example/one"})
+    assert first.status_code == 201
+    with world.engine.begin() as conn:
+        conn.execute(text("UPDATE page_pairs SET source = 'auto' WHERE id = :i"), {"i": first.get_json()["id"]})
+    again = world.client.post("/api/page-pairs", json={"site_id": world.own, "competitor_id": rival, "my_url": "me.example/a", "their_url": "https://rival.example/two"})
+    assert again.status_code == 409 and "already compare" in again.get_json()["error"]
+    with world.engine.connect() as conn:
+        assert conn.execute(text("SELECT source, their_url FROM page_pairs WHERE id = :i"), {"i": first.get_json()["id"]}).one() == ("auto", "https://rival.example/one")
+    # A hidden pair gives way, as when a pair is changed: adding it again shows it, as the owner's choice.
+    world.client.patch(f"/api/page-pairs/{first.get_json()['id']}", json={"hidden": True})
+    back = world.client.post("/api/page-pairs", json={"site_id": world.own, "competitor_id": rival, "my_url": "https://me.example/a", "their_url": "https://rival.example/two"})
+    assert back.status_code == 201 and (back.get_json()["hidden"], back.get_json()["their_url"]) == (False, "https://rival.example/two")

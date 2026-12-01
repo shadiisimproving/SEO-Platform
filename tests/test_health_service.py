@@ -1294,9 +1294,31 @@ def test_alerts_of_other_sites_are_not_replaced(world):
 def test_a_seen_alert_is_kept_and_a_new_one_opens(world):
     world.judged(95, site=["ssl_expiring"])
     world.client.post(f"/api/alerts/{world.alerts()[0]['id']}/seen")
-    world.judged(95, site=["ssl_expiring"])
+    world.judged(95, site=["ssl_expired"])  # a new problem: the expiring certificate has now expired
     assert len(world.alerts()) == 1
     assert sorted(a["seen"] for a in health.alerts(world.engine, include_seen=True)) == [False, True]
+
+
+def test_the_same_whole_site_problem_seen_once_is_not_raised_again_while_unchanged(world):
+    """Every new test raised the certificate alert again right after it was marked seen (phone app, 2026-12-01)."""
+    assert world.judged(95, site=["ssl_expiring"]) == ["health_site"]
+    world.client.post(f"/api/alerts/{world.alerts()[0]['id']}/seen")
+    assert world.judged(95, site=["ssl_expiring"]) == []
+    assert world.judged(94, site=["ssl_expiring"]) == []
+    assert world.alerts() == [] and world.value("SELECT COUNT(*) FROM alerts") == 1
+
+
+def test_a_whole_site_problem_that_went_away_and_came_back_is_news_again(world):
+    world.judged(95, site=["ssl_expiring"])
+    world.client.post(f"/api/alerts/{world.alerts()[0]['id']}/seen")
+    assert world.judged(98) == []
+    assert world.judged(95, site=["ssl_expiring"]) == ["health_site"]
+
+
+def test_a_whole_site_problem_still_open_is_replaced_as_before(world):
+    world.judged(95, site=["ssl_expiring"])
+    assert world.judged(93, site=["ssl_expiring"]) == ["health_site"]
+    assert [a["detail"]["score"] for a in world.alerts()] == [93]
 
 
 def test_an_alert_stays_until_it_is_marked_as_seen(world):

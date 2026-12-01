@@ -584,3 +584,15 @@ def test_a_paid_link_is_read_weekly_and_a_free_one_monthly(world):
         due = [r["id"] for r in conn.execute(text(live._DUE), {"s": world.own, **live._DUE_ARGS}).mappings()]
     assert due == [paid] and free not in due
     assert world.link(paid)["check"]["every_days"] == 7 and world.link(free)["check"]["every_days"] == 30
+
+
+def test_one_backlink_has_the_same_fields_as_its_row_in_the_list(world):
+    """GET backlinks/<id> left out target_index, source_index, anchor_type, site_traffic and the traffic fields, so a
+    screen that read the link again after Check now lost those columns (phone app, 2026-12-01)."""
+    backlink_id = world.add(anchor="Shop")
+    world.press(backlink_id)
+    one = world.client.get(f"/api/backlinks/{backlink_id}")
+    assert one.status_code == 200
+    assert one.get_json() == world.link(backlink_id)
+    assert {"target_index", "source_index", "anchor_type", "anchor_auto", "site_traffic", "opr"} <= set(one.get_json())
+    assert world.client.get("/api/backlinks/999999").status_code == 404

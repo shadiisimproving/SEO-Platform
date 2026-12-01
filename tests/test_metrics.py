@@ -584,6 +584,7 @@ def test_today_rival_edits_name_our_page_only_when_the_pages_compete(engine, sit
     _edit(engine, domain, "rival.example", "/other/")
     data = today_view.today(engine, site)
     assert [(row["url"], row["my_url"], row["pair_id"]) for row in data["rival_changes"]] == [("https://rival.example/visa/", "https://mine.example/visa/", pair)]
+    assert data["rival_changes"][0]["competitor_id"] == rival  # as a drop row's rival: the competitor's page opens from it
     assert data["other_edits"] == 2
 
 

@@ -575,17 +575,35 @@ def _low_is_news(conn, now) -> bool:
     return told is None or now["score"] < _counts(told).get("after", LOW_SCORE)
 
 
+def _site_is_news(conn, now, whole_site: list[str]) -> bool:
+    """The rule for a whole-site problem (a certificate, the start page...). The same problems as the last finished test
+    found, already told by an alert someone has marked as seen, stay quiet: every monthly or manual test raised the same
+    certificate alert again the moment it was seen (phone app 2026-12-01). A problem that changes, or that went away and
+    came back, is news again. An alert still open is replaced as before, so its score stays the latest."""
+    last = conn.execute(
+        text("SELECT counts FROM health_audits WHERE site_id = :s AND status = 'complete' AND id < :i ORDER BY id DESC LIMIT 1"),
+        {"s": now["site_id"], "i": now["id"]},
+    ).scalar()
+    if last is None or set(_counts(last).get("site", [])) != set(whole_site):
+        return True
+    told = conn.execute(
+        text("SELECT detail, acknowledged_at FROM alerts WHERE site_id = :s AND kind = 'health_site' ORDER BY id DESC LIMIT 1"), {"s": now["site_id"]}
+    ).mappings().first()
+    return told is None or told["acknowledged_at"] is None or set(_counts(told["detail"]).get("site", [])) != set(whole_site)
+
+
 def raise_alerts(engine: Engine, site_id: int, audit_id: int) -> list[str]:
     """Is the site getting bad? Compared with the last finished test of a similar size, never against a partial one."""
     with engine.connect() as conn:
         now = conn.execute(text("SELECT a.*, s.host FROM health_audits a JOIN sites s ON s.id = a.site_id WHERE a.id = :i"), {"i": audit_id}).mappings().first()
         before = _comparable_before(conn, now)
         low_is_news = _low_is_news(conn, now)
+        whole_site = _counts(now["counts"]).get("site", [])
+        site_is_news = bool(whole_site) and _site_is_news(conn, now, whole_site)
     host, score_now = now["host"], now["score"]
     counts_now = _counts(now["counts"])
     raised = []
-    whole_site = counts_now.get("site", [])
-    if whole_site:
+    if site_is_news:
         title = f"{host}: " + "; ".join(audit.SITE_CHECKS[code][0].lower() for code in whole_site)
         _alert(engine, site_id, audit_id, "health_site", audit.CRIT, title, {"site": whole_site, "score": score_now})
         raised.append("health_site")

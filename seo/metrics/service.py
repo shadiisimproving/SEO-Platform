@@ -1147,9 +1147,15 @@ def page_detail(scope: Scope, path, host=None) -> dict:
             })
         return out
 
+    # Where each source's page rows start. The days list holds only days a source has (a page table can start after the
+    # period does), so the answer says from when: the panel names it rather than letting a short chart pass for the period.
+    ga4_first = one.fetch("SELECT MIN(day) d FROM ga4_page_daily WHERE site_id IN :sites")
+    gsc_first = (gscw["window"].get("rows_from") or {}).get("page") if isinstance(gscw.get("window"), dict) else None
+    rows_from = {"ga4": ga4_first[0]["d"].isoformat() if ga4_first and ga4_first[0]["d"] else None, "gsc": gsc_first}
+
     name = hosts[site_id]
     return {
-        "kind": "page", "host": name, "path": wanted, "lead_kind": one.lead_kind, "url": f"https://{name}{wanted}", "category": _categorise(scope.engine, scope.site_ids)(wanted),
+        "kind": "page", "host": name, "path": wanted, "rows_from": rows_from, "lead_kind": one.lead_kind, "url": f"https://{name}{wanted}", "category": _categorise(scope.engine, scope.site_ids)(wanted),
         "found": bool(hashes or shown_as or assistants),
         "addresses": sorted({page for _, page in shown_as})[:20],  # as Search Console writes it, for Overview's exact filter
         "jump": jump,  # the #section jump links' impressions in the period, counted apart from the page's own numbers

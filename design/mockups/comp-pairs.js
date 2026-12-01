@@ -1094,6 +1094,7 @@
     if (!competitor) throw new Error("Competitor not found.");
     const mine = cleanAddress(body.my_url, sampleHost(body.site_id)), theirs = cleanAddress(body.their_url, competitor.host);
     let d = sampleDetails().find((x) => x.site_id === body.site_id && x.competitor_id === body.competitor_id && x.my_url === mine);
+    if (d && !d.hidden) throw new Error("You already compare that page with this competitor. Change that pair instead."); // as the server (pairs.create_pair)
     if (d) {
       remember(d);
       d.their_url = theirs; d.source = "manual"; d.hidden = false;

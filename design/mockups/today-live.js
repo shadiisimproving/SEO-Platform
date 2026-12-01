@@ -119,6 +119,8 @@
     if (k === "segment" && a.words.segment_dim === "device") shown = t(DEVICE_WORDS[String(v).toUpperCase()] || shown);
     if (["a", "b", "was", "now"].includes(k) && typeof v === "number" && !Number.isInteger(v) && UI.dec) shown = UI.dec(v); // avg pos 4,2 in French
     if (k === "day" && /^\d{4}-\d{2}-\d{2}$/.test(shown)) shown = new Intl.DateTimeFormat(UI.locale(), { day: "numeric", month: "long" }).format(new Date(`${shown}T00:00:00`));
+    // A period's two ends ("{from} – {to}"), sent as ISO days: the short date in the reader's language ("1 Nov", "1 nov.").
+    if ((k === "from" || k === "to") && /^\d{4}-\d{2}-\d{2}$/.test(shown)) shown = new Intl.DateTimeFormat(UI.locale(), { day: "numeric", month: "short" }).format(new Date(`${shown}T00:00:00`));
     return shown;
   }
   /* The same title as HTML, the searched words in it a link to that keyword (keyword-links.js). The sentence and every

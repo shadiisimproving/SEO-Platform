@@ -339,6 +339,11 @@ def _json_list(value) -> list:
 
 
 def list_for_site(engine: Engine, site_id: int) -> list[dict]:
+    return _listed(engine, site_id)
+
+
+def _listed(engine: Engine, site_id: int, backlink_id: int | None = None) -> list[dict]:
+    """The list's rows, or the one row backlink_id names (get_one): built the same way, so both have every field."""
     # Asked before the connection below is taken: asking inside it held one connection while waiting for a second, so a few
     # requests at once each held one and waited 30 s for another, then answered 500 (the pool fault of 2026-11-10).
     ahrefs_on = ahrefs.connected(engine)
@@ -346,8 +351,8 @@ def list_for_site(engine: Engine, site_id: int) -> list[dict]:
         require_own(conn, site_id)
         rows = conn.execute(text(
             "SELECT b.*, (SELECT a.score FROM authority_monthly a WHERE a.domain = b.domain AND a.score IS NOT NULL ORDER BY a.month DESC LIMIT 1) AS opr_score "
-            "FROM backlinks b WHERE b.site_id = :s ORDER BY b.id DESC"
-        ), {"s": site_id}).mappings().all()
+            f"FROM backlinks b WHERE b.site_id = :s{' AND b.id = :i' if backlink_id is not None else ''} ORDER BY b.id DESC"
+        ), {"s": site_id, "i": backlink_id}).mappings().all()
         last_gsc = conn.execute(text("SELECT MAX(imported_at) FROM gsc_link_imports WHERE site_id = :s AND kind = 'latest'"), {"s": site_id}).scalar()
         site = conn.execute(text("SELECT host, start_url FROM sites WHERE id = :s"), {"s": site_id}).mappings().first()
         start_url = site["start_url"]
@@ -416,11 +421,16 @@ def date_from(value: str):
 
 
 def get_one(engine: Engine, backlink_id: int) -> dict:
+    """One backlink in the very shape of a row of the list (index states, anchor type, traffic...), so a screen that reads
+    it again after Check now keeps every column (it lost them before 2026-12-01)."""
     with engine.connect() as conn:
-        rows = conn.execute(text("SELECT * FROM backlinks WHERE id = :i"), {"i": backlink_id}).mappings().all()
+        site_id = conn.execute(text("SELECT site_id FROM backlinks WHERE id = :i"), {"i": backlink_id}).scalar()
+    if site_id is None:
+        raise NotFound("That backlink doesn't exist.")
+    rows = _listed(engine, site_id, backlink_id)
     if not rows:
         raise NotFound("That backlink doesn't exist.")
-    return _as_dict(rows[0])
+    return rows[0]
 
 
 def update_one(engine: Engine, backlink_id: int, row) -> dict:

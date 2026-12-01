@@ -389,6 +389,12 @@
   const changeCell = (r) => (!isNum(r.change) ? `<span class="muted">—</span>` : r.change === 0 ? `<span class="sec">0%</span>`
     : `<span class="${r.change > 0 ? "good" : "crit"} d-pill">${icon(r.change > 0 ? "arrow-up" : "arrow-down")}${r.change > 0 ? "+" : "−"}${num(Math.abs(r.change))}%</span>`);
   const learn = (d) => { (d.logos || []).forEach((n) => window.LOGOS_KNOWN?.add?.(n)); return d; };
+  /* A page's stored rows can start after the period does: the chart then begins later. Said once per source, from the
+     answer's rows_from ({ ga4, gsc }: the first stored day), only when it falls inside the period shown. */
+  const pageDataStarts = (d) => [["ga4", "Google Analytics"], ["gsc", "Search Console"]].map(([key, name]) => {
+    const first = d.rows_from?.[key], period = d.periods?.[key] || d.period;
+    return first && period?.from && first > period.from && first <= (period.to || first) ? t("{source} data starts on {day}").replace("{source}", name).replace("{day}", shortDay(first)) : "";
+  });
   const LW = (english, d) => (window.GA4W ? window.GA4W.word(english, d) : english); // "Key events" until lead events are picked
   const visitsAndLeads = [{ label: "Visits", key: "sessions", num: true }, { label: "Leads", key: "leads", num: true }];
   const facts = (d) => [d.totals && isNum(d.totals.sessions) ? `${t("Visits")}: ${num(d.totals.sessions)}` : "", d.period ? periodWords(d.period).join(" ") : ""].filter(Boolean);
@@ -439,7 +445,7 @@
       spec: (d) => ({
         period: d.period, page: { path: d.path, host: d.host },
         // Google's #section jump links are said apart: the page's clicks and position are its own address's (review 3.3).
-        sub: [t(d.category), UI.siteHostPicked() ? "" : d.host, d.jump?.impressions ? t("Jump links: {n} impressions").replace("{n}", num(d.jump.impressions)) : ""].filter(Boolean).join(" · "),
+        sub: [t(d.category), UI.siteHostPicked() ? "" : d.host, d.jump?.impressions ? t("Jump links: {n} impressions").replace("{n}", num(d.jump.impressions)) : "", ...pageDataStarts(d)].filter(Boolean).join(" · "),
         numbers: [
           { id: "visits", label: "Visits", value: d.totals?.sessions ?? null, before: d.before?.sessions, sub: d.ga4?.state === "not_connected" ? "Google Analytics not connected" : undefined },
           { id: "leads", label: LW("Leads", d), value: d.totals?.leads ?? null, before: d.before?.leads },
@@ -544,7 +550,7 @@
     "Google Analytics not connected": "Google Analytics non connecté", "Search Console not connected": "Search Console non connectée",
     "Look into a channel": "Examiner un canal", "Look into a referring site": "Examiner un site référent", "Look into a page": "Examiner une page", "Look into an assistant": "Examiner un assistant",
     "better": "mieux", "worse": "moins bien", "No change": "Sans changement", "pts": "pts", "place": "place", "places": "places",
-    "vs {range}": "par rapport au {range}",
+    "vs {range}": "par rapport au {range}", "{source} data starts on {day}": "Données {source} à partir du {day}",
   };
   window.FR = window.FR || {};
   Object.keys(FR).forEach((w) => { if (window.FR[w] === undefined) window.FR[w] = FR[w]; });

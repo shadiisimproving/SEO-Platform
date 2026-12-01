@@ -58,3 +58,26 @@ def test_the_route_answers_409_with_the_note_as_it_is(world):
     assert got.status_code == 409 and got.get_json()["note"]["body"] == "v2" and "while you were writing" in got.get_json()["error"]
     listed = world.client.get("/api/notes?scope=all").get_json()["notes"][0]
     assert {"created_by", "updated_by"} <= set(listed)
+
+
+def test_two_saves_in_the_same_second_still_clash(world):
+    """The version is to the millisecond, as Tasks' is: a save on an older version inside the same second was let through
+    (phone app, 2026-12-01)."""
+    note = notes.create(world.engine, "all", "ours", by="Anna")
+    seen = note["updated_at"]
+    assert seen.endswith("Z") and len(seen.split(".")[1]) == 4  # "…05.123Z"
+    import time
+    time.sleep(0.01)  # well inside one second, but not the same millisecond
+    theirs = notes.update(world.engine, note["id"], "their words", expected=seen, by="Ben")
+    assert theirs["updated_at"] != seen
+    with pytest.raises(notes.Changed):
+        notes.update(world.engine, note["id"], "my words", expected=seen, by="Anna")
+    assert notes.update(world.engine, note["id"], "my words", expected=theirs["updated_at"], by="Anna")["body"] == "my words"
+
+
+def test_an_older_screen_sending_the_version_to_the_second_still_saves(world):
+    note = notes.create(world.engine, "all", "v1")
+    to_the_second = note["updated_at"].split(".")[0] + "Z"
+    assert notes.update(world.engine, note["id"], "v2", expected=to_the_second)["body"] == "v2"
+    with pytest.raises(notes.Changed):  # a later version is still told apart once the second has changed
+        notes.update(world.engine, note["id"], "v3", expected="2000-01-01T00:00:00Z")

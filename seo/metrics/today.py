@@ -247,12 +247,12 @@ def _changes(engine: Engine, site_id: int | None, paired: set[str]) -> tuple[lis
         if ids:
             rows = conn.execute(
                 text(
-                    f"SELECT DISTINCT e.id, e.kind, e.detected_at, e.summaries, p.url, s.host {source}"
+                    f"SELECT DISTINCT e.id, e.kind, e.detected_at, e.summaries, p.url, s.host, s.id competitor_id {source}"
                     f"AND e.page_id IN ({','.join(str(i) for i in ids)}) ORDER BY e.detected_at DESC LIMIT 500"
                 ),
                 values,
             ).mappings().all()
-    changes = [{"id": row["id"], "kind": row["kind"], "host": row["host"], "url": row["url"], "when": _iso(row["detected_at"]), "summaries": json.loads(row["summaries"]) if isinstance(row["summaries"], str) else row["summaries"]} for row in rows]
+    changes = [{"id": row["id"], "kind": row["kind"], "host": row["host"], "competitor_id": int(row["competitor_id"]), "url": row["url"], "when": _iso(row["detected_at"]), "summaries": json.loads(row["summaries"]) if isinstance(row["summaries"], str) else row["summaries"]} for row in rows]
     return changes, other
 
 
@@ -805,7 +805,8 @@ def _leads_drops(engine: Engine, site_id: int | None, until: date | None = None)
                 "id": f"leads-{key}", "seen_key": key, "kind": "leads_drop", "severity": "crit" if percent >= 50 else "warn", "rank": LOSING_RESULTS, "host": site["host"],
                 "title": f"{word} fell {percent}%: {was} → {now}", "detail": f"{_day(start)} – {_day(end)} vs the 28 days before", "link": "#conversions", "created_at": None,
                 "leads": now, "leads_was": was, "from": start.isoformat(), "to": end.isoformat(), "lead_kind": kind,
-                "words": {"title": [word + " fell {percent}%: {was} → {now}", values], "detail": ["{from} – {to} vs the 28 days before", {"from": _day(start), "to": _day(end)}]},
+                "words": {"title": [word + " fell {percent}%: {was} → {now}", values], "detail": ["{from} – {to} vs the 28 days before", {"from": start.isoformat(), "to": end.isoformat()}]},
+                # ISO days, put into the reader's language by the screen (a French screen read "1 Nov" before 2026-12-01).
             })
     return rows
 

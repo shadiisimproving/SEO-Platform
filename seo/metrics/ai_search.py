@@ -629,7 +629,9 @@ def build(scope) -> dict:
     actions, action_count = next_actions(pages, leads_set_up, copilot, aio)
     return {
         **status, "period": period, "hid_rows": base._hidden(scope), "domains": sorted(domains),
-        "ai_rules": base.rules(scope.engine, "ai_domain", scope.site_ids) + base.rules(scope.engine, "ai_domain_off", scope.site_ids),
+        # Each rule says its kind: "ai_domain" (added to the AI list) or "ai_domain_off" (taken off it), which the
+        # screen's Removed / Put back list is drawn from.
+        "ai_rules": [{**rule, "kind": kind} for kind in ("ai_domain", "ai_domain_off") for rule in base.rules(scope.engine, kind, scope.site_ids)],
         "default_domains": sorted(base.DEFAULT_AI_DOMAINS),
         "sessions": sessions, "leads": leads, "share": base._ratio(sessions, everything), "before": before, "before_leads": before_leads,
         "change": base._pct_change(sessions, before) if before else None,

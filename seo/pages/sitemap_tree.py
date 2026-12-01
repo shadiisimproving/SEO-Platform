@@ -505,6 +505,16 @@ def site_map(engine: Engine, site_id: int, view: str = "folders") -> dict:
     }
 
 
+def _slash_twins(key: str) -> list[str]:
+    """A page key, then the same address with its last slash added or taken away: /a and /a/ are one page here, as on
+    site-pages/pictures and metrics/page. The map's own spelling wins when both are on it."""
+    path, mark, query = key.partition("?")
+    if not path or path.endswith("/") and path.count("/") == 1:  # the home page has one spelling
+        return [key]
+    twin = path[:-1] if path.endswith("/") else path + "/"
+    return [key, twin + mark + query]
+
+
 def page_card(engine: Engine, site_id: int, url: str) -> dict:
     """One page's facts for the map's side panel: what the reader saw, the pages it links to and the pages linking to it."""
     with engine.connect() as conn:
@@ -512,7 +522,7 @@ def page_card(engine: Engine, site_id: int, url: str) -> dict:
         clean = page_store.clean_page_url(url, site["host"])
         domain_id, pages = _pages(conn, site["host"])
         by_key = {p["key"]: p for p in pages}
-        known = by_key.get(page_key(clean))
+        known = next((by_key[key] for key in _slash_twins(page_key(clean)) if key in by_key), None)
         if known is None:
             raise NotFound("That page isn't on the map.")
         row = dict(conn.execute(text("SELECT * FROM pages WHERE id = :i"), {"i": known["id"]}).mappings().first())
