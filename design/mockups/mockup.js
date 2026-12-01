@@ -1654,9 +1654,10 @@
 
   function healthPage() {
     const head = topbar(t("Site health"), t("Problems on your sites"), "", false);
-    const tabs = `<div class="tabs health-tabs" role="tablist" aria-label="${t("Site health")}"><button class="tab" role="tab" data-health-tab="test" aria-selected="${state.healthTab === "test"}">${icon("heart-pulse")}${t("Health test")}</button><button class="tab" role="tab" data-health-tab="links" aria-selected="${state.healthTab === "links"}">${icon("link-2")}${t("Links checker")}</button><button class="tab" role="tab" data-health-tab="uptime" aria-selected="${state.healthTab === "uptime"}">${icon("activity")}${t("Uptime")}</button></div>`;
+    const tabs = `<div class="tabs health-tabs" role="tablist" aria-label="${t("Site health")}"><button class="tab" role="tab" data-health-tab="test" aria-selected="${state.healthTab === "test"}">${icon("heart-pulse")}${t("Health test")}</button><button class="tab" role="tab" data-health-tab="links" aria-selected="${state.healthTab === "links"}">${icon("link-2")}${t("Links checker")}</button><button class="tab" role="tab" data-health-tab="uptime" aria-selected="${state.healthTab === "uptime"}">${icon("activity")}${t("Uptime")}</button><button class="tab" role="tab" data-health-tab="audit" aria-selected="${state.healthTab === "audit"}">${icon("scan-search")}${t("Site audit")}</button></div>`;
     if (state.healthTab === "test" && window.HealthTest) return `${head}<div class="content page-enter">${tabs}${window.HealthTest.body()}</div>`;
     if (state.healthTab === "uptime") return `${head}<div class="content page-enter">${tabs}${window.UptimeWatch.body()}</div>`;
+    if (state.healthTab === "audit" && window.SiteAudit) return `${head}<div class="content page-enter">${tabs}${window.SiteAudit.body()}</div>`;
     if (!lc.ready) return `${head}<div class="content page-enter">${tabs}${window.UI.skeleton("table")}</div>`;
     if (!lc.sites.length && lc.loadError) { // the server refused or failed: never pretend there are no websites
       return `${head}<div class="content page-enter">${tabs}<div class="table-wrap"><div class="empty" id="lc-load-error" role="alert">
@@ -1976,6 +1977,7 @@
     if (state.route === "health") {
       if (state.healthTab === "test" && window.HealthTest) window.HealthTest.after?.();
       else if (state.healthTab === "uptime") window.UptimeWatch.after();
+      else if (state.healthTab === "audit") window.SiteAudit?.after();
       else {
         if (!lc.started) startLinks();
         paintLinkProgress();
@@ -2121,7 +2123,7 @@
       if (tab && rest[0] !== "summary") COMP.tabFromAddress = true;
       COMP.showPair?.(rest[0] === "pairs" && rest[1] ? Number(rest[1]) : null);
     }
-    if (route === "health" && ["test", "links", "uptime"].includes(rest[0])) state.healthTab = rest[0];
+    if (route === "health" && ["test", "links", "uptime", "audit"].includes(rest[0])) state.healthTab = rest[0];
     if (route === "backlinks") {
       if (["consideration", "todo", "bought", "boost"].includes(rest[0])) state.blSection = rest[0];
       else { state.blSection = "done"; if (["all", "mediators", "found"].includes(rest[0])) state.blTab = rest[0]; }
@@ -4585,6 +4587,7 @@
   Object.values(window.SCREENS || {}).forEach((screen) => screen.init?.(window.UI));
   window.HealthTest?.init?.(window.UI);
   window.UptimeWatch.init(window.UI);
+  window.SiteAudit?.init(window.UI);
   window.LinkExtras.init(window.UI);
   window.BacklinkSeo.init(window.UI, { server: () => bl.server, sites: () => bl.sites, reload: loadRealBacklinks, currencyOf: currencyOfLink, money: inCurrency });
   window.LinkTodo.init(window.UI, {

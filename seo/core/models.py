@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, BigInteger, Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, text
+from sqlalchemy import JSON, BigInteger, Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer, Numeric, SmallInteger, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.mysql import DATETIME, LONGBLOB, MEDIUMTEXT
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -757,6 +757,70 @@ class HealthAudit(Base):
     finished_at: Mapped[datetime | None] = mapped_column(Stamp, nullable=True)
 
 
+class SiteAudit(Base):
+    """Site health → Site audit: one whole-site crawl. site_id NULL: an address pasted in. See seo/siteaudit/service.py."""
+
+    __tablename__ = "site_audits"
+    __table_args__ = (Index("ix_site_audits_site", "site_id", "created_at"), Index("ix_site_audits_host", "host", "created_at"),
+                      {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"})
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id", ondelete="CASCADE"), nullable=True)
+    host: Mapped[str] = mapped_column(String(255))
+    start_url: Mapped[str] = mapped_column(String(2000))
+    status: Mapped[str] = mapped_column(String(10), server_default="queued")  # queued, running, complete, stopped, failed
+    phase: Mapped[str] = mapped_column(String(10), server_default="crawl")  # crawl, sitemap, images, done
+    max_pages: Mapped[int | None] = mapped_column(Integer, nullable=True)  # NULL: the whole site
+    stop_requested: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    pages_read: Mapped[int] = mapped_column(Integer, server_default="0")
+    pages_not_read: Mapped[int] = mapped_column(Integer, server_default="0")
+    skipped_robots: Mapped[int] = mapped_column(Integer, server_default="0")
+    stopped_at_limit: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    requests_used: Mapped[int] = mapped_column(Integer, server_default="0")
+    summary: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    paused_until: Mapped[datetime | None] = mapped_column(Stamp, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(Stamp, server_default=NOW3)
+    started_at: Mapped[datetime | None] = mapped_column(Stamp, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(Stamp, nullable=True)
+
+
+class SiteAuditPage(Base):
+    """One address a Site audit met: what it answered, its fields, and the problems found on it."""
+
+    __tablename__ = "site_audit_pages"
+    __table_args__ = (UniqueConstraint("audit_id", "url_hash", name="uq_site_audit_pages_url"), {"mysql_charset": "utf8mb4", "mysql_collate": "utf8mb4_unicode_ci"})
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    audit_id: Mapped[int] = mapped_column(ForeignKey("site_audits.id", ondelete="CASCADE"))
+    url_hash: Mapped[str] = mapped_column(String(64))  # sha256 of the page key
+    url: Mapped[str] = mapped_column(Text)
+    page_key: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(String(20))
+    status_code: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    redirect_to: Mapped[str | None] = mapped_column(Text, nullable=True)
+    hops: Mapped[int] = mapped_column(SmallInteger, server_default="0")
+    seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    indexable: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
+    title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    meta: Mapped[str | None] = mapped_column(Text, nullable=True)
+    h1: Mapped[str | None] = mapped_column(Text, nullable=True)
+    h1_count: Mapped[int] = mapped_column(SmallInteger, server_default="0")
+    canonical: Mapped[str | None] = mapped_column(Text, nullable=True)
+    robots: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    lang: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    words: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    depth: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    links_in: Mapped[int] = mapped_column(Integer, server_default="0")
+    links_out: Mapped[int] = mapped_column(Integer, server_default="0")
+    schema_types: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    data: Mapped[str | None] = mapped_column(MEDIUMTEXT, nullable=True)  # JSON: links, hreflang, schema checks, images, hashes
+    issues: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    issue_count: Mapped[int] = mapped_column(SmallInteger, server_default="0")
+
+
 class CrawlStatePart(Base):
     """A long scan's working data between chunks, gzipped JSON. Gone when the scan ends. See seo/links/saved_state.py."""
 
@@ -765,7 +829,7 @@ class CrawlStatePart(Base):
     kind: Mapped[str] = mapped_column(String(10), primary_key=True)  # links or health
     run_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)  # link_scans.id or health_audits.id
     part: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
-    site_id: Mapped[int] = mapped_column(ForeignKey("sites.id", ondelete="CASCADE"))
+    site_id: Mapped[int | None] = mapped_column(ForeignKey("sites.id", ondelete="CASCADE"), nullable=True)  # NULL: a Site audit of an address pasted in
     state: Mapped[bytes] = mapped_column(LONGBLOB)
     saved_at: Mapped[datetime] = mapped_column(Stamp, server_default=NOW3)
 

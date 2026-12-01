@@ -48,7 +48,7 @@
     // Asked in the background by AI search's and Overview's cards; refused for people without them (full-app test 2026-11-26).
     ["ai-brand", ["ai"]], ["search/google-updates", ["overview", "today"]],
     ["prospects", ["competitors", "backlinks"]], ["mediators", ["backlinks"]], ["refresh/", ["keywords", "competitors", "ai"]],
-    ["uptime/", ["health"]], ["health/", ["health"]], ["links/scan", ["health"]], ["notifications", ["overview", "keywords", "social"]], ["social/", ["social"]],
+    ["uptime/", ["health"]], ["health/", ["health"]], ["site-audits", ["health"]], ["links/scan", ["health"]], ["notifications", ["overview", "keywords", "social"]], ["social/", ["social"]],
     ["notes", ["notes"]], ["note-files", ["notes"]], ["rankings", ["keywords", "competitors", "tasks", "ai", "today"]], ["rank-trends", ["keywords", "overview"]],
     ["collective/", ["competitors"]], ["link-gaps", ["competitors"]], ["page-pairs", ["competitors"]], ["site-pages", ["pages"]], ["tasks/options", ["tasks"]], ["keyword-check", ["competitors"]],
     ["keywords/", ["competitors"]], ["ai-watch", ["competitors", "ai"]], ["resources", ["resources"]], ["insights", ["insights", "today"]],

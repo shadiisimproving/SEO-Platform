@@ -35,6 +35,7 @@ OWNERS = {
     "resource_id": "SELECT site_id FROM resources WHERE id = :v",
     "pair_id": "SELECT site_id FROM page_pairs WHERE id = :v",
     "audit_id": "SELECT site_id FROM health_audits WHERE id = :v",
+    "site_audit_id": "SELECT site_id FROM site_audits WHERE id = :v",
     "scan_id": "SELECT site_id FROM link_scans WHERE id = :v",
     "finding_id": "SELECT site_id FROM search_findings WHERE id = :v",
     "alert_id": "SELECT site_id FROM alerts WHERE id = :v",
@@ -394,5 +395,14 @@ ENDPOINTS: dict[str, tuple[str, str, str]] = {
     "links_api.stop_scan": ("health", "write", ""),
     "links_api.scan_history": ("health", "read", ""),
     "uptime_api.sites": ("health", "read", "all"),
+    # Site audit: a free-standing audit (an address pasted in) has site_id NULL, so only people with every site reach it
+    "site_audit_api.audits": ("health", "read", "all"),
+    "site_audit_api.start": ("health", "write", ""),
+    "site_audit_api.detail": ("health", "read", ""),
+    "site_audit_api.pages": ("health", "read", ""),
+    "site_audit_api.page_detail": ("health", "read", ""),
+    "site_audit_api.export": ("health", "read", ""),
+    "site_audit_api.stop": ("health", "write", ""),
+    "site_audit_api.delete": ("health", "write", ""),
     "uptime_api.check": ("health", "write", ""),
 }
