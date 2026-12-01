@@ -23,18 +23,22 @@ class _SessionListen extends ChangeNotifier {
 
 final routerProvider = Provider<GoRouter>((ref) {
   final listen = _SessionListen(ref);
+  String? wanted; // where the person was going before signing in or start-up (a notification, a shared link)
+  const gates = {'/starting', '/sign-in', '/change-password'};
   return GoRouter(
     initialLocation: '/today',
     refreshListenable: listen,
     redirect: (context, state) {
       final s = ref.read(sessionProvider).status;
       final at = state.matchedLocation;
+      if (s != SessionStatus.signedIn && !gates.contains(at)) wanted = state.uri.toString();
       if (s == SessionStatus.loading) return at == '/starting' ? null : '/starting';
       if (s == SessionStatus.signedOut) return at == '/sign-in' ? null : '/sign-in';
       if (s == SessionStatus.mustChange) return at == '/change-password' ? null : '/change-password';
-      if (at == '/starting' || at == '/sign-in' || at == '/change-password') {
-        final first = ref.read(accessProvider).first();
-        return first == 'today' || first == 'settings' ? '/today' : '/today';
+      if (gates.contains(at)) {
+        final go = wanted ?? '/today';
+        wanted = null;
+        return go;
       }
       return null;
     },

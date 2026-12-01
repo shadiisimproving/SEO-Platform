@@ -1,0 +1,30 @@
+# Before hand-over: what the area builders reported (step J)
+
+## App
+- [ ] Wire links once every area is in: Pages' tasks → '/work/task/<id>', Pages' keywords → '/keywords/keyword/<id>'.
+- [ ] `DetailPage`: a back arrow when a detail page is opened straight from a link (no history).
+- [ ] Web build without the CDN has no fallback fonts: flags (emoji), Arabic and Japanese text draw as boxes. Bundle Noto Sans Arabic (the web has it) + a flag solution, or allow Google's font CDN.
+- [ ] Move the repeated helpers into the toolkit (several areas wrote `Seg`, `SubHead`, `NoteLine`, number cards, country names, `asMap`…).
+- [ ] Turn on the `avoid_dynamic_calls` lint app-wide and fix what it finds.
+- [ ] `SelectionBar` inside a tab sits above the bottom bar (Keywords): check that it looks right everywhere.
+- [ ] Re-run tool/export_fr.cjs so every area's new French (tool/fr/*.json) is in assets/i18n/fr.json.
+- [ ] Shrink the APK (split per ABI) and the web build (build_web.sh).
+- [ ] Android push: Firebase (waits on the owner's project files).
+
+- [ ] Competitors: view-only header keeps an empty gap where Refresh was; French number-card under-lines cut short.
+- [x] Deep links (notification taps, shared links) were lost at start-up: the router now keeps where the person was going.
+- [x] Columns chart: whole-number steps on small counts.
+
+## Server (seo/)
+- [ ] Today: the leads-drop detail sends English dates ('1 Nov') instead of ISO (seo/metrics/today.py _leads_drops).
+- [ ] Today rival_changes rows and keyword detail competitors lack competitor_id (the app looks it up by host).
+- [ ] rankings/positions doesn't strip accents (rank-trends does): "moulin a cafe" vs "moulin à café".
+- [ ] site-map/page refuses an address differing only by its trailing slash.
+- [ ] Every new health test raises the same certificate alert again, right after Mark as seen.
+- [ ] metrics/page: chart days start mid-period (rows_from) without saying so.
+- [ ] Site map card: "1 folders" plural on the web.
+- [ ] search/detail for a query returns split: [] and countries: null in test data: check with real data.
+- [ ] Login csrf from auth/login refused until /api/boot's (Keywords builder, scripts only): check.
+- [ ] POST competitors/many splits a line with spaces into several addresses (the web too).
+- [ ] POST page-pairs for an existing pair answers 201 and flips it to "Your choice" instead of saying it already exists.
+- [ ] Accepting a competitor suggestion answers no display name; connections/serpapi vs /SerpApi case differs.

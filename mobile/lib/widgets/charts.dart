@@ -297,12 +297,13 @@ class Columns extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = C.of(context);
     final top = [...values, ...?second].fold<num>(1, math.max).toDouble();
+    final every = math.max(1, (top / 3).ceil()).toDouble(); // whole-number steps: never 0.667 or 1.33 on a count
     final step = (labels.length / 6).ceil().clamp(1, 1000);
     return SizedBox(
       height: height,
       child: BarChart(BarChartData(
-        maxY: top * 1.12,
-        gridData: FlGridData(show: true, drawVerticalLine: false, horizontalInterval: top / 3, getDrawingHorizontalLine: (_) => FlLine(color: c.line, strokeWidth: 1)),
+        maxY: math.max(top * 1.12, every * 3),
+        gridData: FlGridData(show: true, drawVerticalLine: false, horizontalInterval: every, getDrawingHorizontalLine: (_) => FlLine(color: c.line, strokeWidth: 1)),
         borderData: FlBorderData(show: false),
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
@@ -312,7 +313,7 @@ class Columns extends StatelessWidget {
         ),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(), rightTitles: const AxisTitles(),
-          leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 34, interval: top / 3, getTitlesWidget: (v, m) => v == m.max ? const SizedBox.shrink() : Text(Fmt.compact(v), style: TextStyle(fontSize: 11, color: c.muted)))),
+          leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 34, interval: every, getTitlesWidget: (v, m) => v == m.max ? const SizedBox.shrink() : Text(Fmt.compact(v), style: TextStyle(fontSize: 11, color: c.muted)))),
           bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 22, getTitlesWidget: (v, _) => v.toInt() % step == 0 ? Padding(padding: const EdgeInsets.only(top: 5), child: Text(labels[v.toInt()], style: TextStyle(fontSize: 10.5, color: c.text2))) : const SizedBox.shrink())),
         ),
         barGroups: [
