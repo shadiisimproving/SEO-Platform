@@ -138,24 +138,37 @@ def create_app(engine: Engine | None = None, url_allowed: Callable[[str], bool] 
         @app.get("/boot.js")
         def boot():
             """Runs before the screens, so they know they're served and which sites are real, with no wait and no flash of sample data."""
-            from flask import Response, g
-            from sqlalchemy import text as sql
+            from flask import Response
 
-            from seo.accounts.service import admin_names, task_assignees, team_names
-            with app.config["ENGINE"].connect() as conn:
-                from seo.accounts import access
-                visible = set(access.own_site_ids(conn))  # a person with chosen access only sees their sites
-                every_site = access.current().every_site(conn)  # whether changes every site shares are open to them
-                sites = [dict(row) for row in conn.execute(sql("SELECT id, host FROM sites WHERE kind = 'own' ORDER BY host")).mappings().all() if row["id"] in visible]
-                today = conn.execute(sql("SELECT UTC_DATE()")).scalar().isoformat()
-                conn_has_openrouter = conn.execute(sql("SELECT 1 FROM connections WHERE tool = 'OpenRouter'")).first()
-                # Who a task can go to on each of their sites, so Assigned to never offers someone who wouldn't see it.
-                assignees = task_assignees(conn, [s["id"] for s in sites], every_site) if auth else {}
-            engine = app.config["ENGINE"]
-            from seo.metrics import period
-            data = {"served": True, "today": today, "sites": sites, "search_through": period.shared_ends(engine), "team": team_names(engine) if auth else [], "admins": admin_names(engine) if auth else [],
-                    "assignees": assignees, "user": g.get("user"), "every_site": every_site, "summaries_on": bool(conn_has_openrouter)}
-            return Response(f"window.BOOT = {json.dumps(data).replace('<', chr(92) + 'u003c')};", mimetype="text/javascript")
+            from seo.web.boot import boot_data
+            return Response(f"window.BOOT = {json.dumps(boot_data()).replace('<', chr(92) + 'u003c')};", mimetype="text/javascript")
+
+        # The phone app (Flutter, built into design/mockups/app/): its files are public (no data in them; it signs in through
+        # /api/auth/login), served at /app/ with its own index so deep links like /app/keywords open the app.
+        app_dir = files / "app"
+
+        @app.get("/app")
+        @app.get("/app/")
+        def phone_app():
+            from flask import redirect, request
+            if request.path == "/app":
+                return redirect("app/")
+            return send_from_directory(str(app_dir), "index.html")
+
+        @app.get("/app/<path:name>")
+        def phone_app_file(name):
+            from flask import request
+            if (app_dir / name).is_file():
+                packed = app_dir / f"{name}.gz"
+                if "gzip" in request.headers.get("Accept-Encoding", "").lower() and packed.is_file() and not name.endswith(".gz"):
+                    # The build's own .gz twin (mobile/tool/build_web.sh): sent as is, never squeezed again per visit.
+                    import mimetypes
+                    reply = send_from_directory(str(app_dir), f"{name}.gz", mimetype=mimetypes.guess_type(name)[0] or "application/octet-stream")
+                    reply.headers["Content-Encoding"] = "gzip"
+                    reply.vary.add("Accept-Encoding")
+                    return reply
+                return send_from_directory(str(app_dir), name)
+            return send_from_directory(str(app_dir), "index.html")  # a screen's own address: the app routes it
 
         @app.get("/login")
         def login_page():

@@ -22,6 +22,12 @@ PUBLIC_FILES = ("login.html", "login.js", "mockup.css", "look-clear.css", "purif
 PUBLIC_APIS = {"/api/auth/login"}
 
 
+def is_phone_app(path: str) -> bool:
+    """The phone app's own files (/app/...). They hold no data and sign in through /api/auth/login, like the login page.
+    The Android download is the one exception: only someone signed in gets the app file."""
+    return (path == "/app" or path.startswith("/app/")) and not path.startswith("/app/download/")
+
+
 def _engine():
     return current_app.config["ENGINE"]
 
@@ -55,7 +61,7 @@ def install(app, secret_key: str, https: bool = False) -> None:
     @app.before_request
     def guard():
         path = request.path
-        if path in PUBLIC_APIS or path == "/login" or path.lstrip("/") in PUBLIC_FILES or path.startswith("/fonts/"):
+        if path in PUBLIC_APIS or path == "/login" or path.lstrip("/") in PUBLIC_FILES or path.startswith("/fonts/") or is_phone_app(path):
             return None
         if path.startswith("/api/social/bot/") and request.blueprint == "social_api":
             return None  # the Social helpers sign in with their site's token, checked in seo.web.social_api's own before_request
@@ -126,6 +132,13 @@ def logout():
 @auth_api.get("/auth/me")
 def me():
     return jsonify(user=g.user, csrf=session.get("csrf"), team=service.team_names(_engine()))
+
+
+@auth_api.get("/boot")
+def boot():
+    """/boot.js as JSON, for the phone app: sites, team, today, the user and their access, plus the change token."""
+    from seo.web.boot import boot_data
+    return jsonify(**boot_data(), csrf=session.get("csrf"))
 
 
 @auth_api.post("/auth/password")

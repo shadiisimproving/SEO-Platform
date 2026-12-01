@@ -17,3 +17,6 @@ reports/
 # Screenshots that browser tests drop in the project root, and folders made when a test took a URL as its output path.
 /*.png
 /http:/
+
+# The phone app web build (mobile/tool/build_web.sh): committed only for a release
+/design/mockups/app/

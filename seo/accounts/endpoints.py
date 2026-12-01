@@ -99,6 +99,7 @@ ENDPOINTS: dict[str, tuple[str, str, str]] = {
     "auth_api.login": ("*", "read", "free"),
     "auth_api.logout": ("*", "self", "free"),
     "auth_api.me": ("*", "read", "free"),
+    "auth_api.boot": ("*", "read", "free"),  # the phone app's /boot.js as JSON
     "auth_api.change_password": ("*", "self", "free"),
     "auth_api.team": ("*", "read", "free"),  # names only for anyone who isn't an admin (task assignees)
     "auth_api.create_user": ("*", "admin", ""),
