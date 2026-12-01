@@ -1,1 +1,17 @@
-{}
+{
+ ".txt, .csv, Excel or Word, up to 5 MB. Links are found in any column.": ".txt, .csv, Excel ou Word, 5 Mo max. Les liens sont trouvés dans toutes les colonnes.",
+ "Another type…": "Un autre type…",
+ "Back to tasks": "Retour aux tâches",
+ "Clear the date": "Effacer la date",
+ "Created from": "Créée à partir de",
+ "Download": "Télécharger",
+ "Hold a card to move it to another column.": "Maintenez une carte pour la déplacer dans une autre colonne.",
+ "It may have been deleted.": "Elle a peut-être été supprimée.",
+ "List": "Liste",
+ "No comments yet.": "Pas encore de commentaires.",
+ "No matches.": "Aucun résultat.",
+ "Not linked to anything yet.": "Liée à rien pour l'instant.",
+ "Photo": "Photo",
+ "Pick both dates in Sort & filter.": "Choisissez les deux dates dans Trier et filtrer.",
+ "Reverse": "Inverser"
+}
