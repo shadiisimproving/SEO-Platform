@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base href="/app/">
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="SEO Command Center on your phone: your sites' results, keywords, competitors and work.">
+  <!-- The app draws under the notch and the home bar itself (SafeArea), like a native app. -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#F5F6F4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0E1110" media="(prefers-color-scheme: dark)">
+
+  <!-- iPhone: Safari → Share → Add to Home Screen opens it full screen, with this name and icon -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="SEO CC">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="manifest" href="manifest.json">
+  <title>SEO Command Center</title>
+  <style>
+    /* Until Flutter has drawn its first frame: the app's own background, never a white flash in dark mode. */
+    html, body { margin: 0; background: #F5F6F4; }
+    @media (prefers-color-scheme: dark) { html, body { background: #0E1110; } }
+  </style>
+</head>
+<body>
+  <script src="push.js"></script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
