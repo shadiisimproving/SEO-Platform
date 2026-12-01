@@ -17,6 +17,7 @@ from seo.notifications import new_queries  # noqa: F401 - registers the new-sear
 from seo.ai_brand import service as ai_brand  # noqa: F401 - registers the What AI says job handler (button only, never scheduled)
 from seo.serp import auto_ddg, refresh, volumes  # noqa: F401 - volumes registers Get Bing volumes' job (button only). refresh registers the Refresh button's job handler. Only collect-due starts one: auto_ddg's free DuckDuckGo check.
 from seo.social import transcripts as social_transcripts  # noqa: F401 - registers the video transcript job handler
+from seo.siteaudit import service as site_audit  # noqa: F401 - registers the Site audit's job handler (button only)
 from seo.worker.runner import EXIT_CODES, tick
 
 

@@ -1,0 +1,106 @@
+/* Site health → Site audit (site-audit.js). Built on the health test's rows (comp-notes-health.css .ht-check) and the
+   app's cards, fields and tables, so it reads as the same screen. */
+#sa-body { display: flex; flex-direction: column; gap: 14px; }
+#sa-body .card { margin: 0; }
+.sa-in { padding: 14px 18px 16px; }
+.sa-filters.sa-in { padding-bottom: 0; }
+.sa-pages .tp-foot { padding-inline: 18px; }
+
+.sa-form { align-items: flex-end; }
+.sa-form .field { margin: 0; }
+.sa-field-site { flex: 1 1 240px; min-width: 0; }
+.sa-field-site .select { width: 100%; }
+.sa-field-url { flex: 2 1 280px; min-width: 0; }
+.sa-field-pages { flex: 0 1 170px; }
+.sa-field-pages .select { width: 100%; }
+.sa-start .help { margin: 10px 0 0; }
+.sa-err { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 0; color: var(--crit-t); font-size: 13px; }
+.sa-err svg { flex: none; margin-top: 2px; }
+
+.sa-head .card-head h2 a { color: inherit; text-decoration: none; }
+.sa-head .card-head h2 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sa-head-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.sa-history .select { max-width: 320px; min-height: 32px; padding-top: 4px; padding-bottom: 4px; }
+.sa-when { margin: 0 0 14px; }
+.sa-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px 24px; margin: 0; }
+.sa-fact { margin: 0; min-width: 0; }
+.sa-fact dt { font-size: 12px; color: var(--text-2); font-weight: 500; }
+.sa-fact dd { margin: 0; }
+.sa-fact-v { font-size: 24px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; }
+.sa-bad { color: var(--crit-t); }
+.sa-good { color: var(--good-t); }
+
+.sa-area > summary { grid-template-columns: minmax(0, 1fr) 120px 110px; }
+.sa-checks { list-style: none; margin: 0; padding: 0 18px 10px 40px; display: flex; flex-direction: column; }
+.sa-check { display: grid; grid-template-columns: minmax(0, 1fr) 120px 90px auto; gap: 6px 14px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.sa-check:first-child { border-top: 0; }
+.sa-check-n { text-align: right; }
+.sa-check .btn[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent-1); color: var(--text); }
+.sa-types { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 0 18px 10px 40px; }
+.sa-type { min-height: 24px; padding: 1px 9px; }
+.sa-clean { display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 4px 18px 12px 40px; }
+.sa-clean svg { flex: none; margin-top: 2px; color: var(--good-t); }
+
+.sa-tools { display: flex; align-items: center; gap: 8px; }
+.sa-cols { position: relative; }
+.sa-cols > summary { list-style: none; }
+.sa-cols > summary::-webkit-details-marker { display: none; }
+.sa-cols-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; grid-template-columns: repeat(2, minmax(140px, auto)); gap: 2px 16px;
+  padding: 10px 12px; background: var(--panel-solid); border-radius: var(--r-s, 8px); box-shadow: 0 12px 32px -12px rgba(15, 34, 51, .28), inset 0 0 0 1px var(--line); }
+.sa-cols-menu .opt { font-size: 13px; white-space: nowrap; padding: 4px 0; display: flex; align-items: center; gap: 8px; }
+.sa-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 12px; }
+.sa-table th:first-child, .sa-table td:first-child { padding-left: 18px; }
+.sa-filters .tp-search { flex: 1 1 260px; min-width: 0; }
+.sa-filter-chip { display: inline-flex; align-items: center; gap: 4px; padding-right: 4px; }
+.sa-chip-x { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: inherit; background: transparent; }
+.sa-chip-x:hover { background: rgba(255, 255, 255, .22); }
+.sa-chip-x svg { width: 14px; height: 14px; }
+
+.sa-table-wrap.is-loading { opacity: .6; transition: opacity var(--t-base, 200ms); }
+.sa-table td { vertical-align: top; }
+.sa-row { cursor: pointer; }
+.sa-row:focus-visible { outline: 2px solid var(--accent-1); outline-offset: -2px; }
+.sa-row.is-open > td { background: var(--selected); }
+.sa-url { max-width: 340px; }
+.sa-addr { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.sa-title { max-width: 300px; }
+.sa-clip { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sa-code { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.sa-code-ok { color: var(--good-t); }
+.sa-code-bad { color: var(--crit-t); }
+.sa-code-other { color: var(--warn-t); font-weight: 500; }
+.sa-empty { padding: 28px 18px; }
+
+.sa-detail-row > td { background: var(--hover); padding: 0 !important; }
+.sa-detail { padding: 14px 18px 16px; cursor: default; }
+.sa-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; min-width: 0; }
+.sa-detail-head > a.sa-addr { font-weight: 600; min-width: 0; }
+.sa-detail-head .btn { flex: none; }
+.sa-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; }
+.sa-detail .ht-sub { margin: 0 0 6px; }
+.sa-detail .ht-sub ~ .ht-sub { margin-top: 12px; }
+.sa-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.sa-list li { min-width: 0; overflow-wrap: anywhere; }
+.sa-list .sa-addr { display: inline; white-space: normal; overflow-wrap: anywhere; }
+.sa-same { margin-top: 2px; }
+.sa-dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: 13px; }
+.sa-dl > div { display: contents; }
+.sa-dl dt { color: var(--text-2); }
+.sa-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sa-dl .sa-addr { display: inline; white-space: normal; }
+
+@media (max-width: 900px) {
+  .sa-detail-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .sa-area > summary { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .sa-area > summary .ht-check-what { grid-column: 1 / -1; }
+  .sa-checks, .sa-types, .sa-clean { padding-left: 18px; }
+  .sa-check { grid-template-columns: minmax(0, 1fr) auto; }
+  .sa-check .btn { grid-column: 1 / -1; justify-self: start; }
+  .sa-cols-menu { grid-template-columns: 1fr; }
+  .sa-tools { flex-wrap: wrap; justify-content: flex-end; }
+  .sa-url { max-width: 200px; }
+}
+
+#sa-body a.btn { text-decoration: none; }
