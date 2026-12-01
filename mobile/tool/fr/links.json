@@ -1,1 +1,7 @@
-{}
+{
+  "Delete {n} backlinks?": "Supprimer {n} backlinks ?",
+  "Ignored": "Ignoré",
+  "Long-press a row to select several.": "Appuyez longuement sur une ligne pour en sélectionner plusieurs.",
+  "Pick a site to see its link gaps.": "Choisissez un site pour voir ses liens manquants.",
+  "The file is too large. The limit is 10 MB.": "Le fichier est trop volumineux. La limite est de 10 Mo."
+}
