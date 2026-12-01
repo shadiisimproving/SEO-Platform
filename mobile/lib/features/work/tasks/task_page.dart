@@ -47,7 +47,7 @@ const _fieldWords = {
 };
 
 bool _same(Object? a, Object? b) {
-  bool empty(Object? v) => v == null || v == '' || (v is List && v.isEmpty) || (v is Map && (v['main'] ?? '') == '' && (v['items'].list).isEmpty);
+  bool empty(Object? v) => v == null || v == '' || (v is List && v.isEmpty) || (v is Map && (v['main'] ?? '') == '' && (v['items'] as Object?).list.isEmpty);
   if (a is List || b is List || a is Map || b is Map) return (empty(a) && empty(b)) || jsonEncode(a) == jsonEncode(b);
   return '${a ?? ''}'.trim() == '${b ?? ''}'.trim();
 }
@@ -428,7 +428,7 @@ class _TaskPageState extends ConsumerState<TaskPage> {
     }
 
     Future<void> pickSite() async {
-      final options = <(int, String)>[if (!(access.limited && !access.everySite())) (-1, tr('All sites')), for (final s in boot?.sites ?? const []) (s.id, s.host)];
+      final options = <(int, String)>[if (!(access.limited && !access.everySite())) (-1, tr('All sites')), for (final s in [...?boot?.sites]) (s.id, s.host)];
       final v = await pickOne<int>(
         context,
         title: tr('Site'),

@@ -101,6 +101,7 @@ class Pill extends StatelessWidget {
     return Semantics(
       button: onTap != null,
       label: semantic,
+      onTap: onTap, // with excludeSemantics the InkWell's own tap is hidden from screen readers
       excludeSemantics: semantic != null,
       child: Material(
         color: c.card,
@@ -132,6 +133,7 @@ class RoundButton extends StatelessWidget {
       child: Semantics(
         button: true,
         label: tooltip,
+        onTap: onTap,
         excludeSemantics: true,
         child: Stack(clipBehavior: Clip.none, children: [
           Material(

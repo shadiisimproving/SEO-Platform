@@ -32,7 +32,7 @@ TextDirection dirOf(String text) {
 String _bareUrl(String url) => url.replaceFirst(RegExp(r'^https?://'), '').replaceFirst(RegExp(r'^www\.'), '');
 
 String siteHostOf(WidgetRef ref, int? siteId) {
-  for (final s in ref.read(bootProvider)?.sites ?? const []) {
+  for (final s in [...?ref.read(bootProvider)?.sites]) {
     if (s.id == siteId) return s.host;
   }
   return '';

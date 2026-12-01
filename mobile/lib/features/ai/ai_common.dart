@@ -66,7 +66,7 @@ String _stamp(String? iso) => iso == null || iso.length < 16 ? '—' : '${dayOf(
 /// The site id for a host from boot (rows on All sites carry their host).
 int? siteIdOfHost(WidgetRef ref, Object? host) {
   if (host == null) return null;
-  for (final s in ref.read(bootProvider)?.sites ?? const []) {
+  for (final s in [...?ref.read(bootProvider)?.sites]) {
     if (s.host == host) return s.id;
   }
   return null;

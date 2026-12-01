@@ -5,3 +5,7 @@ analyzer:
     - build/**
     - android/**
     - web/**
+
+linter:
+  rules:
+    avoid_dynamic_calls: true

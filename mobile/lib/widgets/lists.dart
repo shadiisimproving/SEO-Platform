@@ -175,11 +175,6 @@ class GrowingList<T> extends StatefulWidget {
 
 class _GrowingListState<T> extends State<GrowingList<T>> {
   late int _shown = widget.step;
-  @override
-  void didUpdateWidget(covariant GrowingList<T> old) {
-    super.didUpdateWidget(old);
-    if (!identical(old.items, widget.items)) _shown = widget.step;
-  }
 
   @override
   Widget build(BuildContext context) {

@@ -315,6 +315,8 @@ class _PageViewScreenState extends ConsumerState<PageViewScreen> with TickerProv
       return Column(children: [
         for (final r in rk)
           RowTile(
+            onTap: r.i('keyword_id') == null ? null : () => context.push('/keywords/keyword/${r.i('keyword_id')}?site_id=$siteId'),
+            trailing: r.i('keyword_id') == null ? null : Icon(LucideIcons.chevronRight, size: 18, color: c.muted),
             title: Row(children: [Flexible(child: Text(r.s('keyword') ?? '')), if (r.s('country') != null) Padding(padding: const EdgeInsets.only(left: 6), child: Flag(r.s('country')))]),
             sub: Text(r.n('impressions') == null ? '' : '${Fmt.n(r.n('impressions'))} ${tr('Impressions').toLowerCase()}'),
             below: Facts([

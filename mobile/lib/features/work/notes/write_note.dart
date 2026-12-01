@@ -85,7 +85,7 @@ class _WriteNoteState extends ConsumerState<_WriteNote> {
     final partial = access.limited && !access.everySite();
     final list = <_Choice>[];
     if (partial && host == null) {
-      for (final s in boot?.sites ?? const []) {
+      for (final s in [...?boot?.sites]) {
         list.add(_Choice('site-${s.id}', s.host, LucideIcons.globe, NoteWhere('site', siteId: s.id))..ready = true);
       }
     } else {
@@ -155,7 +155,7 @@ class _WriteNoteState extends ConsumerState<_WriteNote> {
       final Object? o = await ref.read(apiGet(Req('notes/options', {'site_id': ?site})).future);
       found.addAll(o.map);
     } catch (_) {/* typing still works */}
-    final ids = site != null ? [site] : [for (final s in ref.read(bootProvider)?.sites ?? const []) s.id];
+    final ids = site != null ? [site] : [for (final s in [...?ref.read(bootProvider)?.sites]) s.id];
     final rivals = <int, Map<String, Object?>>{};
     for (final id in ids) {
       try {
@@ -184,12 +184,12 @@ class _WriteNoteState extends ConsumerState<_WriteNote> {
     if (o == null) return const [];
     final p = _choice.pick;
     final List<(String, String)> all = switch (p) {
-      'page' => [for (final x in o['pages'] as List) ('${x['url']}', '${x['title'] ?? ''}')],
-      'section' => [for (final x in o['sections'] as List) ('${x['url']}', '${Fmt.n(x['pages'] as num)} ${tr(x['pages'] == 1 ? 'page' : 'pages')}')],
+      'page' => [for (final x in o['pages'].list) ('${x.map['url']}', x.map['title'].str ?? '')],
+      'section' => [for (final x in o['sections'].list) ('${x.map['url']}', '${Fmt.n(x.map['pages'].number)} ${tr(x.map['pages'] == 1 ? 'page' : 'pages')}')],
       'keyword' => [for (final x in o['keywords'] as List) ('$x', '')],
       'domain' => [for (final x in o['domains'] as List) ('$x', '')],
       'task' => [for (final x in o['tasks'] as List) (_taskValue((x as Map).cast<String, Object?>(), o['tasks'] as List), x['status'] == 'done' ? tr('Done') : '')],
-      'competitor' => [for (final x in o['competitors'] as List) ('${x['host']}', x['display'] != x['host'] ? '${x['display']}' : '')],
+      'competitor' => [for (final x in o['competitors'].list) ('${x.map['host']}', x.map['display'] != x.map['host'] ? '${x.map['display']}' : '')],
       _ => const [],
     };
     final typed = _pickField.text.trim().toLowerCase();
@@ -274,8 +274,8 @@ class _WriteNoteState extends ConsumerState<_WriteNote> {
         final o = await _loadOptions();
         final wanted = _cleanDomain(value);
         Map? rival;
-        for (final c in o['competitors'] as List) {
-          if ('${c['host']}'.toLowerCase().replaceFirst(RegExp(r'^www\.'), '') == wanted) rival = c as Map;
+        for (final c in o['competitors'].list) {
+          if ('${c.map['host']}'.toLowerCase().replaceFirst(RegExp(r'^www\.'), '') == wanted) rival = c.map;
         }
         if (rival == null) {
           why = 'No such competitor. Pick one, or add it under Competitors.';

@@ -133,7 +133,7 @@ void _run(BuildContext context, WidgetRef ref, String id, String host) {
   final route = _routes[id];
   if (route == null) return;
   if (ref.read(siteProvider) == null) {
-    for (final s in ref.read(bootProvider)?.sites ?? const []) {
+    for (final s in [...?ref.read(bootProvider)?.sites]) {
       if (s.host == host) ref.read(siteProvider.notifier).set(s.id);
     }
   }

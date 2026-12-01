@@ -32,7 +32,7 @@ const _over = {'done', 'dead', 'waiting'};
 Future<void> refreshData(BuildContext context, WidgetRef ref, {required Future<void> Function() redraw}) async {
   if (ref.read(readingProvider) != null) return;
   final site = ref.read(siteProvider);
-  final ids = site != null ? [site] : [for (final s in ref.read(bootProvider)?.sites ?? const []) s.id];
+  final ids = site != null ? [site] : [for (final s in [...?ref.read(bootProvider)?.sites]) s.id];
   final reading = ref.read(readingProvider.notifier);
   void say(String words, {String? action, VoidCallback? onAction}) {
     if (context.mounted) toast(context, words, action: action, onAction: onAction);

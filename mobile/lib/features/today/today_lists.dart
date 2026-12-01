@@ -145,7 +145,7 @@ class _TodoCardState extends ConsumerState<TodoCard> {
 }
 
 int? _siteOf(WidgetRef ref, String? host) {
-  for (final s in ref.read(bootProvider)?.sites ?? const []) {
+  for (final s in [...?ref.read(bootProvider)?.sites]) {
     if (s.host == host) return s.id;
   }
   return null;

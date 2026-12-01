@@ -7,8 +7,11 @@ import 'server.dart';
 
 /// A refusal or failure from the server, in the server's own words (already a sentence a person can read).
 class ApiError implements Exception {
-  ApiError(this.message, {this.status = 0, this.signedOut = false, this.mustChange = false, this.noAccess = false});
+  ApiError(this.message, {this.status = 0, this.signedOut = false, this.mustChange = false, this.noAccess = false, this.data = const {}});
   final String message;
+
+  /// The whole refusal as the server sent it (e.g. a clash's current values), beside its sentence.
+  final Map<String, Object?> data;
   final int status;
   final bool signedOut;
   final bool mustChange;
@@ -88,7 +91,8 @@ class Api {
         status: status,
         signedOut: map['signed_out'] == true,
         mustChange: map['must_change'] == true,
-        noAccess: map['no_access'] == true);
+        noAccess: map['no_access'] == true,
+        data: map.cast<String, Object?>());
     if (error.signedOut) onSignedOut?.call(error);
     if (error.mustChange) onMustChange?.call();
     throw error;

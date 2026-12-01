@@ -23,7 +23,7 @@ class Boot {
   Boot(this.raw);
   final Map<String, dynamic> raw;
   User get user => User((raw['user'] ?? const {}) as Map<String, dynamic>);
-  List<Site> get sites => [for (final s in (raw['sites'] as List? ?? const [])) Site(s['id'] as int, s['host'] as String)];
+  List<Site> get sites => [for (final s in (raw['sites'] as List? ?? const [])) if (s is Map) Site(s['id'] as int, s['host'] as String)];
   String get today => raw['today'] as String;
   Map<String, Object?> get searchThrough => (raw['search_through'] as Map?)?.cast<String, Object?>() ?? const {};
   List<String> get team => [for (final n in (raw['team'] as List? ?? const [])) '$n'];

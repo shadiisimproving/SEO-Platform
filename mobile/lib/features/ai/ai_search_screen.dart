@@ -66,7 +66,7 @@ class _AiSearchScreenState extends ConsumerState<AiSearchScreen> {
   Future<void> refreshData({List<String>? sources}) async {
     final boot = ref.read(bootProvider);
     final site = ref.read(siteProvider);
-    final ids = site == null ? [for (final s in boot?.sites ?? const []) s.id] : [site];
+    final ids = site == null ? [for (final s in [...?boot?.sites]) s.id] : [site];
     if (ids.isEmpty) return;
     setState(() => reading = true);
     try {

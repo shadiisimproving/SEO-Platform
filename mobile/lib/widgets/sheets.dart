@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -113,8 +114,14 @@ class DetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
+    // Opened straight from a link (a notification, another screen's go()), there is nothing to go back to: the arrow then
+    // goes to Today instead of leaving the person stuck.
+    final canPop = Navigator.of(context).canPop();
     return Scaffold(
-      appBar: AppBar(actions: actions),
+      appBar: AppBar(
+        actions: actions,
+        leading: canPop ? null : IconButton(tooltip: tr('Back'), icon: const Icon(LucideIcons.arrowLeft), onPressed: () => GoRouter.of(context).go('/today')),
+      ),
       body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),

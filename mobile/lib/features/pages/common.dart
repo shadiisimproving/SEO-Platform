@@ -566,7 +566,7 @@ class RelatedTasks extends ConsumerWidget {
             title: Text(t.s('title') ?? '', style: TextStyle(decoration: taskOpen(t) ? null : TextDecoration.lineThrough, color: taskOpen(t) ? c.text : c.muted)),
             sub: Text([tr(_statusWord(t.s('status'))), t.s('owner_label'), if (t.s('due') != null && Day.valid(t.s('due'))) Fmt.dayShort(t.s('due')!)].whereType<String>().where((s) => s.isNotEmpty).join(' · ')),
             trailing: Icon(LucideIcons.chevronRight, size: 18, color: c.muted),
-            onTap: () => _showTask(context, t),
+            onTap: t.i('id') == null ? null : () => context.push('/work/task/${t.i('id')}'),
           ),
       ]);
     });
@@ -574,16 +574,6 @@ class RelatedTasks extends ConsumerWidget {
 
   static String _statusWord(String? s) => switch (s) { 'doing' || 'in_progress' => 'In progress', 'done' => 'Done', 'review' => 'Review', _ => 'To do' };
 
-  void _showTask(BuildContext context, Map<String, dynamic> t) {
-    final c = C.of(context);
-    openSheet<void>(context, title: t.s('title') ?? '', builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          FactRow(tr('Status'), Text(tr(_statusWord(t.s('status'))))),
-          FactRow(tr('Assigned to'), Text(t.s('owner_label') ?? tr('No one yet'))),
-          FactRow(tr('Due date'), Text(t.s('due') != null && Day.valid(t.s('due')) ? Fmt.day(t.s('due')!) : '—')),
-          FactRow(tr('Priority'), Text(tr(switch (t.s('priority')) { 'high' => 'High', 'low' => 'Low', _ => 'Medium' }))),
-          if ((t.s('description') ?? '').isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 10, 14, 0), child: Text(t.s('description')!, style: TextStyle(color: c.text2))),
-        ]));
-  }
 }
 
 // ---- reading server answers ---------------------------------------------------------------------------------------
