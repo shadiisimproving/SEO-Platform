@@ -10,6 +10,7 @@ import '../theme/theme.dart';
 Future<T?> openSheet<T>(BuildContext context, {required String title, required Widget Function(BuildContext context) builder, bool tall = false}) {
   return showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (ctx) => Padding(

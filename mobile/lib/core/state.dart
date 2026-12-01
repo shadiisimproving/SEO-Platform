@@ -173,3 +173,17 @@ Map<String, Object?> siteQuery(Ref ref) {
   final id = ref.watch(siteProvider);
   return {if (id != null) 'site_id': id};
 }
+
+/// The app's one choice of ranking (the web's rank-trends.js RankSource, kept in seocc2-kwb-source): Search Console's
+/// average position ('gsc', the default) or our own checks ('checks'). Today and Keywords both read and change it.
+class RankSourceChoice extends Notifier<String> {
+  static const _key = 'rankSource';
+  @override
+  String build() => ref.read(prefsProvider).getString(_key) == 'checks' ? 'checks' : 'gsc';
+  void set(String v) {
+    state = v;
+    ref.read(prefsProvider).setString(_key, v);
+  }
+}
+
+final rankSourceProvider = NotifierProvider<RankSourceChoice, String>(RankSourceChoice.new);

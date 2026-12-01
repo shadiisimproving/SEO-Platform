@@ -16,23 +16,7 @@ import 'today_words.dart';
 /// Keywords by ranking (the web's rank-trends.js): Top, Trending up and Trending down, on our own rank checks or Search
 /// Console's average position, behind one View button. GET rank-trends?site_id.
 
-/// The app's one choice of ranking, kept on the phone (the web keeps it in the browser: seocc2-kwb-source). Search
-/// Console by default. Written here because the toolkit has none yet; Keywords can share it.
-final rankSourceProvider = NotifierProvider<RankSource, String>(RankSource.new);
-
-class RankSource extends Notifier<String> {
-  static const _key = 'rankSource';
-  @override
-  String build() {
-    final v = ref.read(prefsProvider).getString(_key);
-    return v == 'checks' || v == 'gsc' ? v! : 'gsc';
-  }
-
-  void set(String v) {
-    state = v;
-    ref.read(prefsProvider).setString(_key, v);
-  }
-}
+// The app's one choice of ranking (rankSourceProvider) lives in lib/core/state.dart, shared with Keywords.
 
 Req rankTrendsReq(WidgetRef ref, {bool watch = true}) {
   final site = watch ? ref.watch(siteProvider) : ref.read(siteProvider);

@@ -120,18 +120,7 @@ List<(String, String)> offeredEngines(List<KwRow> rows, List<Map<String, Object?
         if (e.$1 == 'google' || rows.any((r) => r.view(e.$1).known()) || tools.any((t) => t['connected'] == true && t['engines'].list.contains(e.$1))) e,
     ];
 
-/// The app's one choice of ranking (rank-trends.js RankSource): Search Console ('gsc', the default) or our checks.
-class RankSourceChoice extends Notifier<String> {
-  static const _key = 'kw-rank-source';
-  @override
-  String build() => ref.read(prefsProvider).getString(_key) == 'checks' ? 'checks' : 'gsc';
-  void set(String v) {
-    state = v;
-    ref.read(prefsProvider).setString(_key, v);
-  }
-}
-
-final rankSourceProvider = NotifierProvider<RankSourceChoice, String>(RankSourceChoice.new);
+// The app's one choice of ranking (rankSourceProvider) lives in lib/core/state.dart, shared with Today.
 
 /// Up / Down for chips and filters: Search Console's gsc_move on Google when it's the chosen ranking, else our checks'.
 int movedOf(KwRow row, String e, String src) {

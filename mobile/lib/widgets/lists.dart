@@ -61,6 +61,7 @@ class SortButton extends StatelessWidget {
       label: Text(tr(extra == null ? 'Sort' : 'Sort & filter')),
       onPressed: () => showModalBottomSheet<void>(
         context: context,
+        useRootNavigator: true,
         isScrollControlled: true,
         builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
           final c = C.of(ctx);

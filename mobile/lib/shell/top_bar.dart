@@ -160,6 +160,7 @@ Future<void> showSiteSheet(BuildContext context, WidgetRef ref) async {
   final current = ref.read(siteProvider);
   final picked = await showModalBottomSheet<int>(
     context: context,
+    useRootNavigator: true,
     builder: (ctx) {
       final c = C.of(ctx);
       Widget row(int? id, String label) => ListTile(
@@ -183,7 +184,7 @@ Future<void> showSiteSheet(BuildContext context, WidgetRef ref) async {
 }
 
 Future<void> showPeriodSheet(BuildContext context, WidgetRef ref) async {
-  await showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (ctx) => const _PeriodSheet());
+  await showModalBottomSheet<void>(context: context, useRootNavigator: true, isScrollControlled: true, builder: (ctx) => const _PeriodSheet());
 }
 
 class _PeriodSheet extends ConsumerWidget {
