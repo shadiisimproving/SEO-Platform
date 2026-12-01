@@ -221,6 +221,19 @@ def test_a_page_day_the_source_reported_is_zero_and_a_missing_day_is_a_gap(engin
     assert [(d["day"], d["sessions"], d["clicks"]) for d in days] == [("2026-10-01", 5, None), ("2026-10-02", 0, None)]
 
 
+def test_a_page_panel_says_where_each_source_s_page_rows_start(engine, site):
+    """The days list only holds days a source has, so the answer says where its page rows start (rows_from): the panel
+    names it rather than letting a short chart pass for the whole period (phone app, 2026-12-01)."""
+    _page(engine, site, D2, "/visa/", 5)
+    _shown(engine, site, D2, "https://mine.example/visa/", 3, 30, 4)
+    panel = service.page_detail(_scope(engine), "/visa/", "mine.example")
+    assert panel["rows_from"] == {"ga4": D2.isoformat(), "gsc": D2.isoformat()}
+    assert [d["day"] for d in panel["days"]] == [D2.isoformat()] and panel["periods"]["ga4"]["from"] == D1.isoformat()
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM ga4_page_daily"))
+    assert service.page_detail(_scope(engine), "/visa/", "mine.example")["rows_from"]["ga4"] is None  # no page rows at all
+
+
 def test_a_search_console_lag_never_makes_a_page_look_like_it_fell(engine, site):
     start, end = D1, D1 + timedelta(days=6)
     for back in range(1, 8):

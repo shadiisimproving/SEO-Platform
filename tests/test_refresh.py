@@ -742,6 +742,21 @@ def test_the_panel_lists_every_check_every_tool_and_who_else_is_on_the_page(worl
     assert {tool["name"] for tool in body["tools"]} >= {"SerpApi", "Searlo"}
 
 
+def test_the_panel_names_the_competitor_behind_a_result_it_knows(world):
+    """The keyword panel's "competitors on that results page" carry competitor_id where the competitor is known (as Today's
+    drop rows do), paused ones too; mine and unknown sites carry None."""
+    rival = links.add_site(world.engine, "https://rival1.example/", "competitor", is_allowed=ALLOW)["id"]
+    paused = links.add_site(world.engine, "https://rival2.example/", "competitor", is_allowed=ALLOW)["id"]
+    with world.engine.begin() as conn:
+        conn.execute(text("INSERT INTO site_competitors (site_id, competitor_id, tracking) VALUES (:s, :r, 'on'), (:s, :p, 'off')"), {"s": world.site, "r": rival, "p": paused})
+    [k] = track(world, "a")
+    save(world, k, position=1)
+    rows = {row["host"]: row for row in world.client.get(f"/api/rankings/{k}?site_id={world.site}&engine=google").get_json()["competitors"]}
+    assert (rows["rival1.example"]["competitor_id"], rows["rival1.example"]["rival"]) == (rival, True)
+    assert (rows["rival2.example"]["competitor_id"], rows["rival2.example"]["rival"]) == (paused, False)
+    assert rows[ME]["competitor_id"] is None and rows["rival3.example"]["competitor_id"] is None
+
+
 def test_the_last_refresh_counts_whichever_button_pressed_it(world):
     from seo.competitors import keywords
 

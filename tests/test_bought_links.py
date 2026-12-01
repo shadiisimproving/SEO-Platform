@@ -57,6 +57,18 @@ def test_cards_group_by_keyword_with_both_prices_and_never_found_links(engine, s
     assert answer["totals"] == {"links": 2, "billed": 150.0, "cost": 300.0} and answer["currency"] == "EUR"
 
 
+def test_a_price_nobody_typed_is_blank_never_0(engine, site):
+    """billed: 0 read as "free" when no link had a price (phone app, 2026-12-01): a blank stays None."""
+    save(engine, site, domain="a.example", keyword="sofa repair", placed="2026-09-01")
+    save(engine, site, domain="b.example", keyword="chairs", placed="2026-09-02", price_text="80 €")
+    answer = bought.bought(engine, site)
+    assert answer["totals"] == {"links": 2, "billed": None, "cost": 80.0}
+    cards = {c["keyword"]: c for c in answer["cards"]}
+    assert (cards["sofa repair"]["billed"], cards["sofa repair"]["cost"]) == (None, None)
+    assert (cards["chairs"]["billed"], cards["chairs"]["cost"]) == (None, 80.0)
+    assert [c["keyword"] for c in answer["cards"]] == ["chairs", "sofa repair"]  # the priced card first, as before
+
+
 def test_position_before_and_after_each_link_from_search_console(engine, site):
     placed = date(2026, 9, 1)
     gsc(engine, site, "sofa repair", placed - timedelta(days=28), 28, 14)

@@ -164,6 +164,9 @@ def test_f13_leads_28_to_14_raise_a_to_do_above_lost_clicks(engine, site):
     assert todo[0]["kind"] == "leads_drop" and todo[0]["reason"] == "losing_leads"
     # No lead event picked: "Key events fell" (SEO review 2026-11-17, W1).
     assert todo[0]["words"]["title"] == ["Key events fell {percent}%: {was} → {now}", {"percent": 50, "was": 28, "now": 14}]
+    # The period's ends go as ISO days: the screen writes them in the reader's language (a French screen read "1 Nov").
+    assert todo[0]["words"]["detail"] == ["{from} – {to} vs the 28 days before", {"from": todo[0]["from"], "to": todo[0]["to"]}]
+    assert todo[0]["to"] == END.isoformat() and todo[0]["from"] == (END - timedelta(days=27)).isoformat()
     assert todo[0]["severity"] == "crit" and todo[0]["link"] == "#conversions"
     assert any(row["kind"] == "leads_drop" for row in today.attention(engine, site))  # the side menu's badge counts it too
 

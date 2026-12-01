@@ -262,7 +262,7 @@
     const total = list.reduce((s, [, n]) => s + n, 0);
     const read = d.links || { read: 0, of: 0 };
     const kpis = `<div class="cb-grid okp-sm-row">
-      ${kpi({ label: t("Pages"), value: num(d.pages), sub: `${num(kids.filter((b) => b.kind === "folder").length)} ${t("folders")}` })}
+      ${kpi({ label: t("Pages"), value: num(d.pages), sub: ((n) => `${num(n)} ${t(n === 1 || (fr() && n === 0) ? "folder" : "folders")}`)(kids.filter((b) => b.kind === "folder").length) })}
       ${kpi({ label: t("Links read"), value: `${num(read.read)}<small class="okp-of"> / ${num(read.of)}</small>`, sub: t(read.read >= read.of ? "Every page read" : "The rest fill in as the reader passes"), extra: share(pctOf(read.read, read.of)) })}
       ${kpi({ label: t("Comments"), value: notes ? num(notes) : "—", sub: t("on pages and folders") })}
       <section class="card cb-card okp-card okp-sm-split"><div class="cb-ch"><h2>${t("Where the pages sit")}</h2></div><div class="cb-body">${total ? split(list, total, { max: 4 }) : `<p class="cb-s">—</p>`}</div></section>
@@ -371,7 +371,7 @@
     "Gaining clicks": "Gagnent des clics", "No comparison chosen.": "Aucune comparaison choisie.", "No page data stored for the period before.": "Pas de données de pages pour la période d'avant.", "Choose a period to compare": "Choisir la période à comparer", "No page gained clicks.": "Aucune page n'a gagné de clics.", "No page lost clicks.": "Aucune page n'a perdu de clics.", "All": "Tout",
     "with visits": "avec des visites", "of visits": "des visites", "Visits by page type": "Visites par type de page", "visits": "visites", "No visits in this period.": "Aucune visite sur cette période.",
     "Most visited pages": "Pages les plus visitées", "Pages that bring {leads}": "Pages qui apportent des {leads}", "None in this period.": "Aucun sur cette période.", "Other": "Autre",
-    "folders": "dossiers", "Links read": "Liens lus", "Every page read": "Toutes les pages lues", "The rest fill in as the reader passes": "Le reste se remplit au passage du lecteur",
+    "folder": "dossier", "folders": "dossiers", "Links read": "Liens lus", "Every page read": "Toutes les pages lues", "The rest fill in as the reader passes": "Le reste se remplit au passage du lecteur",
     "Comments": "Commentaires", "on pages and folders": "sur pages et dossiers", "Where the pages sit": "Où sont les pages", "Pages with no folder": "Pages sans dossier",
     "Pages read": "Pages lues", "Problems": "Problèmes", "whole-site": "site entier", "critical": "critique", "warning": "avertissement", "warnings": "avertissements",
     "to look at": "à regarder", "None found": "Aucun trouvé", "Not on Google": "Absentes de Google", "See them": "Les voir", "Every page checked is on Google": "Chaque page vérifiée est sur Google",

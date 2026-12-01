@@ -188,14 +188,18 @@
       const chart = window.LV?.lineChart ? window.LV.lineChart(`pg-chart-${P.tab}`, days, search
         ? [{ name: t("Clicks"), values: values("clicks"), color: "var(--series-1)" }]
         : [{ name: t("Visits"), values: values("sessions"), color: "var(--series-1)" }], { legend: false }) : "";
+      // The chart starts where the source's page rows start (rows_from): said under it when that is inside the period.
+      const key = search ? "gsc" : "ga4", first = m.rows_from?.[key], period = m.periods?.[key] || m.period;
+      const starts = first && period?.from && first > period.from && first <= (period.to || first)
+        ? `<p class="help">${esc(t("{source} data starts on {day}").replace("{source}", search ? "Search Console" : "Google Analytics").replace("{day}", new Intl.DateTimeFormat(UI.locale(), { day: "numeric", month: "short" }).format(new Date(`${first}T00:00:00`))))}</p>` : "";
       if (search) {
         const q = m.queries || [];
-        return `<h3 class="pg-h3 pg-h3-first">${t("Google clicks per day")}</h3><div class="pg-chart">${chart}</div><h3 class="pg-h3">${t("Searches that bring it")} <span class="muted tabular">${num(m.queries_total || 0)}</span></h3>
+        return `<h3 class="pg-h3 pg-h3-first">${t("Google clicks per day")}</h3><div class="pg-chart">${chart}</div>${starts}<h3 class="pg-h3">${t("Searches that bring it")} <span class="muted tabular">${num(m.queries_total || 0)}</span></h3>
           ${q.length ? `<div class="table-wrap"><table class="data mini pg-mini" data-tt-off><thead><tr><th scope="col">${t("Search")}</th><th scope="col" class="num">${t("Clicks")}</th><th scope="col" class="num">${t("Impressions")}</th><th scope="col" class="num">${t("Position")}</th></tr></thead>
           <tbody>${q.map((r) => `<tr><td dir="auto">${KeywordLink.html(r.query, { host: P.open.host })}</td><td class="num">${numCell(num(r.clicks), r.clicks_before !== null && r.clicks_before !== undefined ? cellChange(r.clicks, r.clicks_before) : null)}</td><td class="num tabular">${num(r.impressions)}</td><td class="num">${posBadge(r.position)}</td></tr>`).join("")}</tbody></table></div>` : emptyLine(t("No searches recorded for this page."))}`;
       }
       const ai = m.ai_sources || [];
-      return `<h3 class="pg-h3 pg-h3-first">${t("Visits per day")}</h3><div class="pg-chart">${chart}</div><h3 class="pg-h3">${t("AI assistants")}</h3>
+      return `<h3 class="pg-h3 pg-h3-first">${t("Visits per day")}</h3><div class="pg-chart">${chart}</div>${starts}<h3 class="pg-h3">${t("AI assistants")}</h3>
         ${ai.length ? `<ul class="pg-list">${ai.map((a) => `<li>${UI.siteLogo ? UI.siteLogo(a.source, 16) : ""}<span dir="auto">${esc(a.source)}</span><span class="end tabular">${num(a.sessions)} ${t(a.sessions === 1 ? "visit" : "visits")}</span></li>`).join("")}</ul>` : emptyLine(t("No visits from AI assistants in this period."))}
         <p class="help">${t("Microsoft Clarity counts the whole site only, so it isn't shown per page.")}</p>`;
     }
@@ -391,7 +395,7 @@
     "inside the site": "internes", "to other sites": "vers d'autres sites", "Structured data": "Données structurées", "Robots": "Robots", "Read on": "Lue le", "Outline": "Plan",
     "No headings on this page.": "Aucun titre sur cette page.", "link couldn't be checked": "lien n'a pas pu être vérifié", "links couldn't be checked": "liens n'ont pas pu être vérifiés",
     "sites like Facebook, Instagram, LinkedIn or WhatsApp refuse automated checks. This doesn't mean they're broken.": "des sites comme Facebook, Instagram, LinkedIn ou WhatsApp refusent les vérifications automatiques. Ils ne sont pas cassés pour autant.",
-    "Links that redirect": "Liens qui redirigent", "That page's site isn't one of yours.": "Le site de cette page n'est pas un des vôtres.", "Show": "Afficher",
+    "{source} data starts on {day}": "Données {source} à partir du {day}", "Links that redirect": "Liens qui redirigent", "That page's site isn't one of yours.": "Le site de cette page n'est pas un des vôtres.", "Show": "Afficher",
   };
   Object.keys(fr).forEach((word) => { if (window.FR && window.FR[word] === undefined) window.FR[word] = fr[word]; });
 })();

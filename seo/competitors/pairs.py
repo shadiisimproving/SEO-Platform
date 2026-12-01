@@ -237,11 +237,25 @@ def list_pairs(engine: Engine, site_id: int, competitor_id: int | None = None, i
 
 
 def create_pair(engine: Engine, site_id: int, competitor_id: int, my_url: str, their_url: str) -> dict:
+    """A new pair, made by the owner. One pair per page of mine and competitor, as when a pair is changed (update_pair): a
+    visible one already there is refused, so a second "add" can't silently turn it into the owner's choice; a hidden one
+    gives way."""
+    return _save_pair(engine, site_id, competitor_id, my_url, their_url, replace=False)
+
+
+def _save_pair(engine: Engine, site_id: int, competitor_id: int, my_url: str, their_url: str, replace: bool) -> dict:
+    """replace: the pair already on that page of mine takes the new page of theirs (pick_my_page)."""
     with engine.begin() as conn:
         site = require_own(conn, site_id)
         competitor = _competitor(conn, site_id, competitor_id)
         mine, theirs = pages.clean_page_url(my_url, site["host"]), pages.clean_page_url(their_url, competitor["host"])
         hashed = pages.url_hash(mine)
+        if not replace:
+            twin = conn.execute(
+                text("SELECT hidden FROM page_pairs WHERE site_id = :s AND competitor_id = :c AND my_url_hash = :h"), {"s": site_id, "c": competitor_id, "h": hashed}
+            ).first()
+            if twin is not None and not twin[0]:
+                raise Conflict("You already compare that page with this competitor. Change that pair instead.")
         conn.execute(
             text(
                 "INSERT INTO page_pairs (site_id, competitor_id, my_url, my_url_hash, their_url, source, hidden) VALUES (:s, :c, :m, :h, :t, 'manual', 0) "
@@ -275,7 +289,7 @@ def pick_my_page(engine: Engine, site_id: int, competitor_id: int, their_url: st
         with engine.begin() as conn:
             for pair_id in others:
                 conn.execute(text("UPDATE page_pairs SET hidden = 1, updated_at = UTC_TIMESTAMP(3) WHERE id = :i"), {"i": pair_id})
-    return create_pair(engine, site_id, competitor_id, my_url, their_url)
+    return _save_pair(engine, site_id, competitor_id, my_url, their_url, replace=True)
 
 
 def update_pair(engine: Engine, pair_id: int, my_url=None, their_url=None, hidden=None) -> dict:

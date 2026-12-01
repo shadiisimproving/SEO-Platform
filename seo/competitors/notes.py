@@ -86,11 +86,26 @@ def _check_body(body) -> str:
     return body
 
 
+def _version(value) -> str | None:
+    """updated_at to the millisecond ("2026-12-01T09:30:05.123Z"), as Tasks' version: two saves can land in one second."""
+    return value.strftime("%Y-%m-%dT%H:%M:%S.") + f"{value.microsecond // 1000:03d}Z" if value else None
+
+
+def _same_version(expected, now: str | None) -> bool:
+    """Did the person edit the note as it is now? To the millisecond; an older screen that sends the version to the second
+    (no fraction) is compared to the second, as before."""
+    if not isinstance(expected, str) or now is None:
+        return expected == now
+    if "." in expected:
+        return expected == now
+    return expected == now.split(".")[0] + "Z"
+
+
 def _dict(row, files=()) -> dict:
     return {
         "id": row["id"], "scope": row["scope"], "site_id": row["site_id"], "competitor_id": row["competitor_id"], "competitor": row.get("competitor"),
         "page_url": row["page_url"], "screen": row["screen"], "keyword": row.get("keyword"), "day": row["day"].isoformat() if row.get("day") else None,
-        "domain": row.get("domain"), "task_id": row.get("task_id"), "task": row.get("task"), "body": row["body"], "created_at": _iso(row["created_at"]), "updated_at": _iso(row["updated_at"]),
+        "domain": row.get("domain"), "task_id": row.get("task_id"), "task": row.get("task"), "body": row["body"], "created_at": _iso(row["created_at"]), "updated_at": _version(row["updated_at"]),
         "created_by": row.get("created_by"), "updated_by": row.get("updated_by"), "deleted_at": _iso(row["deleted_at"]), "files": list(files),
     }
 
@@ -243,7 +258,7 @@ def update(engine: Engine, note_id: int, body, expected=None, by=None) -> dict:
     body = _check_body(body)
     with engine.begin() as conn:
         now = _one(conn, note_id, live=True, lock=True)
-        if expected is not None and expected != now["updated_at"] and now["body"] != body:
+        if expected is not None and not _same_version(expected, now["updated_at"]) and now["body"] != body:
             raise Changed(now)
         conn.execute(text("UPDATE notes SET body = :b, updated_by = :by, updated_at = UTC_TIMESTAMP(3) WHERE id = :i"), {"b": body, "by": _who(by), "i": note_id})
         return _one(conn, note_id)

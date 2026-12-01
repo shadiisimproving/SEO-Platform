@@ -603,15 +603,19 @@ def _gsc_two_windows(conn, table: str, site_id: int, then: tuple[date, date], no
         "SUM(CASE WHEN day BETWEEN :a2 AND :b2 THEN position * impressions ELSE 0 END) AS now_w "
         f"FROM {table} WHERE site_id = :s AND (day BETWEEN :a1 AND :b1 OR day BETWEEN :a2 AND :b2) GROUP BY {lead}query_hash, query"
     )
+    # Matched as rank-trends and the Keywords column match (store.keyword_key: any case, any accent): "moulin a cafe" and
+    # "moulin à café" are one tracked keyword, their impressions added and the position weighted by them (as _add_own).
     out = {}
     for row in conn.execute(text(sql), {"s": site_id, "a1": then[0], "b1": then[1], "a2": now[0], "b2": now[1]}).mappings():
-        key = store.clean_keyword(row["query"]).casefold()
-        reading = {
-            "then": round(float(row["then_p"]), 1) if row["then_p"] is not None else None, "then_impressions": int(row["then_i"] or 0),
-            "now": round(float(row["now_p"]), 1) if row["now_p"] is not None else None, "now_impressions": int(row["now_i"] or 0),
-            "then_w": float(row["then_w"] or 0), "now_w": float(row["now_w"] or 0),
-        }
-        out[(row["country"], key) if by_country else key] = reading
+        key = store.keyword_key(row["query"])
+        slot = out.setdefault((row["country"], key) if by_country else key, {"then_impressions": 0, "now_impressions": 0, "then_w": 0.0, "now_w": 0.0})
+        slot["then_impressions"] += int(row["then_i"] or 0)
+        slot["now_impressions"] += int(row["now_i"] or 0)
+        slot["then_w"] += float(row["then_w"] or 0)
+        slot["now_w"] += float(row["now_w"] or 0)
+    for slot in out.values():
+        slot["then"] = round(slot["then_w"] / slot["then_impressions"], 1) if slot["then_impressions"] else None
+        slot["now"] = round(slot["now_w"] / slot["now_impressions"], 1) if slot["now_impressions"] else None
     return out
 
 
@@ -651,7 +655,7 @@ def gsc_positions(engine: Engine, site_id: int | None, then_end: date, now_end: 
             wanted = {countries.alpha3(t["country"]) for t in tracked if t["country"]} - {None}
             local = _gsc_two_windows(conn, "gsc_query_country", site["id"], then, now, True) if any(reach.get(c) and reach[c] <= then[1] for c in wanted) else {}
             for track in tracked:
-                key = store.clean_keyword(track["keyword"]).casefold()
+                key = store.keyword_key(track["keyword"])
                 code3 = countries.alpha3(track["country"]) if track["country"] else None
                 if code3 and reach.get(code3) and reach[code3] <= then[1]:  # the country has days in the "before" window
                     reading, scope = local.get((code3, key)), code3
@@ -707,12 +711,16 @@ def detail(engine: Engine, site_id: int, keyword_id: int, engine_name: str) -> d
             if before:
                 for old in conn.execute(text("SELECT position, domain FROM serp_results WHERE check_id = :c ORDER BY position"), {"c": before["id"]}).mappings():
                     then.setdefault(old["domain"], old["position"])
-            rival_hosts = {r[0] for r in conn.execute(text("SELECT s.host FROM site_competitors sc JOIN sites s ON s.id = sc.competitor_id WHERE sc.site_id = :s AND sc.tracking = 'on'"), {"s": site_id}).all()}
+            # Every competitor of this site, paused ones too, so a known one carries its id (its page opens from the row);
+            # "rival" stays the ones followed now.
+            known = conn.execute(text("SELECT s.id, s.host, sc.tracking FROM site_competitors sc JOIN sites s ON s.id = sc.competitor_id WHERE sc.site_id = :s"), {"s": site_id}).mappings().all()
+            rival_hosts = {r["host"] for r in known if r["tracking"] == "on"}
             for result in rows_now:
                 mine = store.on_host(result["host"], host)
                 was = then.get(result["domain"])
+                competitor_id = None if mine or not result["host"] else next((int(r["id"]) for r in known if store.on_host(result["host"], r["host"])), None)
                 competitors.append({
-                    "position": result["position"], "host": store.to_display_host(result["host"]), "url": result["url"], "mine": mine,
+                    "position": result["position"], "host": store.to_display_host(result["host"]), "url": result["url"], "mine": mine, "competitor_id": competitor_id,
                     "rival": any(store.on_host(result["host"], rival) for rival in rival_hosts), "change": (was - result["position"]) if before and was else None,
                     # Saved before 2026-11-11 from Google's hidden link, under google.com: whose result it was isn't known.
                     "hidden": google_redirect(result["url"]),

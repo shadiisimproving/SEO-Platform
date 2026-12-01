@@ -82,6 +82,13 @@ def test_ga4s_own_ai_channel_and_a_channel_rule_naming_one_count_too(engine, sit
     assert service.ai_search(_scope(engine))["sessions"] == 8
 
 
+def test_ai_rules_say_their_kind_so_removed_and_put_back_can_be_listed(engine, site):
+    service.add_rule(engine, "ai_domain", "new-bot.example")
+    service.add_rule(engine, "ai_domain_off", "perplexity.ai")
+    rules = service.ai_search(_scope(engine))["ai_rules"]
+    assert sorted((r["pattern"], r["kind"]) for r in rules) == [("new-bot.example", "ai_domain"), ("perplexity.ai", "ai_domain_off")]
+
+
 def test_landing_pages_take_tagged_visits_once(engine, site):
     _referral(engine, site, D1, "chatgpt.com", "/visa/", 6, 1)
     _campaign(engine, site, D1, "chatgpt.com", "(not set)", "(not set)", "/visa", 4)  # utm_source only: not in the referral table

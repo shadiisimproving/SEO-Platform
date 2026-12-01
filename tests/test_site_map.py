@@ -106,6 +106,17 @@ def test_page_card_lists_links_both_ways(client, site):
     assert client.get(f"/api/site-map/page?site_id={site}&url=https://shop.example/nowhere").status_code == 404
 
 
+def test_page_card_takes_the_address_with_or_without_its_last_slash(client, site):
+    """As site-pages/pictures and metrics/page do: /services and /services/ are one page (phone app, 2026-12-01)."""
+    bare = client.get(f"/api/site-map/page?site_id={site}&url=https://shop.example/services")
+    assert bare.status_code == 200, bare.json
+    assert bare.json["url"] == "https://shop.example/services/" and bare.json["title"] == "Services | Shop"
+    slashed = client.get(f"/api/site-map/page?site_id={site}&url=https://shop.example/services/visa/")
+    assert slashed.status_code == 200 and slashed.json["title"] == "Visa | Shop"
+    assert client.get(f"/api/site-map/page?site_id={site}&url=https://shop.example/").json["title"] == "Home | Shop"
+    assert client.get(f"/api/site-map/page?site_id={site}&url=https://shop.example/nowhere/").status_code == 404
+
+
 HTML = b"""<html><head><title>T</title></head><body><nav><a href="/services/">S</a><a href="https://www.shop.example/blog/#top">B</a></nav>
 <main><p>Hello</p><a href="/services/">again</a><a href="visa?utm_source=x">V</a><a href="/file.pdf">pdf</a><a href="https://other.example/">out</a><a href="/a/">self</a><a href="mailto:x@y.z">m</a></main></body></html>"""
 

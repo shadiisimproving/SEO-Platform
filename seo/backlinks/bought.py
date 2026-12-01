@@ -80,6 +80,12 @@ def _compare(conn, site_id: int, keyword: str, code3: str | None, pivot: date, l
     return {"state": "ok", "before": was["p"], "after": now["p"], "change": round(was["p"] - now["p"], 1), "windows": {"before": [str(d) for d in before], "after": [str(d) for d in after]}}
 
 
+def _sum(values) -> float | None:
+    """A total of prices, or None when none of them is known: a blank never shows as 0 (billed: 0 read as "free")."""
+    known = [v for v in values if v is not None]
+    return round(sum(known), 2) if known else None
+
+
 def bought(engine: Engine, site_id: int) -> dict:
     with engine.connect() as conn:
         site = require_own(conn, site_id)
@@ -115,14 +121,13 @@ def bought(engine: Engine, site_id: int) -> dict:
         for key, group in groups.items():
             dated = [d for d in (_day(x["placed"]) for x in group["links"]) if d]
             first = min(dated) if dated else None
-            billed = sum(x["billed"] or 0 for x in group["links"])
-            cost = sum(x["cost"] or 0 for x in group["links"])
+            billed, cost = _sum(x["billed"] for x in group["links"]), _sum(x["cost"] for x in group["links"])
             effect = _compare(conn, site_id, group["keyword"], group["code3"], first, last_final, after_end=last_final) if group["keyword"] and first and last_final and last_final >= first else {"state": "no_date" if group["keyword"] else "no_keyword"}
             cards.append({
                 "keyword": group["keyword"], "keyword_id": group["keyword_id"], "links": group["links"], "count": len(group["links"]),
-                "billed": round(billed, 2), "cost": round(cost, 2), "first_placed": str(first) if first else None, "effect": effect,
+                "billed": billed, "cost": cost, "first_placed": str(first) if first else None, "effect": effect,
             })
-    cards.sort(key=lambda c: (-(c["billed"] or c["cost"]), -c["count"], c["keyword"] or "~"))
+    cards.sort(key=lambda c: (-(c["billed"] or c["cost"] or 0), -c["count"], c["keyword"] or "~"))
     budget = protect.get_budget(engine, site_id)
     seen = defaultdict(int)
     for card in cards:
@@ -132,6 +137,6 @@ def bought(engine: Engine, site_id: int) -> dict:
     currency = (budget or {}).get("currency") or (max(seen, key=seen.get) if seen else None)
     return {
         "site_id": site_id, "host": site["host"], "last_final": str(last_final) if last_final else None, "days": DAYS,
-        "totals": {"links": sum(c["count"] for c in cards), "billed": round(sum(c["billed"] for c in cards), 2), "cost": round(sum(c["cost"] for c in cards), 2)},
+        "totals": {"links": sum(c["count"] for c in cards), "billed": _sum(c["billed"] for c in cards), "cost": _sum(c["cost"] for c in cards)},
         "budget": budget, "currency": currency, "currencies": sorted(seen), "cards": cards,
     }
