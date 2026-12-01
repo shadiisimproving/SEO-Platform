@@ -94,6 +94,24 @@ class Api {
     throw error;
   }
 
+  /// A file's bytes (a logo, an export, an attachment), with the same cookie.
+  Future<List<int>> bytes(String path, {Map<String, Object?>? query, String method = 'GET', Object? body}) async {
+    await init();
+    final headers = <String, Object>{};
+    if (method != 'GET' && csrf != null) headers['X-CSRF-Token'] = csrf!;
+    if (body != null) headers['Content-Type'] = 'application/json';
+    final reply = await _dio.request<List<int>>(_url(path), data: body, queryParameters: query, options: Options(method: method, headers: headers, responseType: ResponseType.bytes));
+    final status = reply.statusCode ?? 0;
+    if (status >= 200 && status < 300) return reply.data ?? const [];
+    throw ApiError(status == 401 ? 'Please sign in.' : 'That file didn\'t download.', status: status, signedOut: status == 401);
+  }
+
+  /// The full address of an API path (for opening an export in the browser on the web, where the cookie rides along).
+  String address(String path, [Map<String, Object?>? query]) {
+    final q = query == null || query.isEmpty ? '' : '?${Uri(queryParameters: query.map((k, v) => MapEntry(k, '$v'))).query}';
+    return '${_url(path)}$q';
+  }
+
   Future<void> forget() async {
     csrf = null;
     await cookies.clearCookies();

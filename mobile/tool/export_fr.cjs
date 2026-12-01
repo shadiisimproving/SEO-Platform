@@ -27,6 +27,8 @@ function findPlaywright() {
   const pairs = [...login.matchAll(/"((?:[^"\\]|\\.)+)"\s*:\s*"((?:[^"\\]|\\.)+)"/g)];
   for (const [, en, f] of pairs) if (!fr[en]) fr[JSON.parse(`"${en}"`)] = JSON.parse(`"${f}"`);
   const extra = JSON.parse(fs.readFileSync(path.join(__dirname, "fr_app_only.json"), "utf8"));
+  // Each area's own phone-only words (tool/fr/<area>.json), written by whoever builds that area.
+  for (const f of fs.readdirSync(path.join(__dirname, "fr")).filter((n) => n.endsWith(".json"))) Object.assign(extra, JSON.parse(fs.readFileSync(path.join(__dirname, "fr", f), "utf8")), { ...extra });
   for (const [en, f] of Object.entries(extra)) if (!fr[en]) fr[en] = f; // words only the phone app has (its own sheets and buttons)
   const out = path.join(__dirname, "../assets/i18n/fr.json");
   fs.writeFileSync(out, JSON.stringify(fr, Object.keys(fr).sort(), 0));

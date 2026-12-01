@@ -19,6 +19,7 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^3.5.0
   flutter_secure_storage: ^11.2.0
+  flutter_svg: ^2.5.1
   go_router: ^18.1.5
   intl: ^0.20.3
   lucide_icons_flutter: ^4.0.5
@@ -38,6 +39,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/i18n/
+    - assets/logos/
   fonts:
     - family: Geist
       fonts:
