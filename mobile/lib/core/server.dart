@@ -17,10 +17,9 @@ class Server {
   static Future<void> load(SharedPreferences prefs) async {
     if (kIsWeb) {
       _base = Uri.base.origin;
-    } else if (_fromBuild.isNotEmpty) {
-      _base = _fromBuild;
     } else {
-      _base = prefs.getString(_key) ?? live;
+      // An address saved in the app wins; the build's own (--dart-define SERVER) is only the default.
+      _base = prefs.getString(_key) ?? (_fromBuild.isNotEmpty ? _fromBuild : live);
     }
   }
 
