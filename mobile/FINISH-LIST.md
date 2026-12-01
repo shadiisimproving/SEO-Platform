@@ -19,6 +19,24 @@
 - [ ] Toolkit `Semantics(excludeSemantics)` swallows a child's tap for screen readers (Work found it): check Change/RoundButton/Pill.
 - [ ] Duplicate French "Open" (verb vs "Ouvertes"): Tasks card hard-codes it; fix the dictionary.
 
+### From the full-app check (2026-12-01, report in scratchpad/fullcheck)
+- [x] New member stuck on "Choose your password" after reopening (no CSRF token) — fixed.
+- [x] Bottom bar showed areas a limited member can't open; "That didn't load" instead of "no access" — fixed.
+- [x] Period sheet stayed open; date-range days unreadable; chart steps 0.36/32.8; push screen dead end — fixed.
+- [ ] Bought links: "Real cost 740 €" adds EUR and AED together; "Bought links 6" vs Total 5.
+- [ ] Today "On page 1" 0 of 10 while Keywords Top 10 = 8; site-two "No keywords tracked"; empty Keyword positions chart.
+- [ ] Keywords Up/Down chips 0/0 while rows show ↑1/↓1; By bucket says "No positions yet".
+- [ ] Keyword detail: impressions 560 but chart "No Search Console impressions"; page "Searches that bring it 0" (accents? re-check after server fix 3).
+- [ ] Traffic → Leads: "4,746 visits had no key event" mixes site and all-sites; "No page had a key event" with 14.
+- [ ] Team → Add a person: Add enabled with empty username; error hidden behind the sticky bar; French "Done" = "Réalisés".
+- [ ] English left in French: Notifications on this phone, Google update names, "You", "Boost URL", "Site:", AI Overview vs aperçu IA, "Vous cité", "sur 6 relevé".
+- [ ] French labels cut off on Today cards and the competitor page; Overview update pills overflow at 390 px; site picker squeezed by a long custom period.
+- [ ] Site map's website choice silently changes the whole app's site.
+- [ ] Task from "Do these first" still shows "+ Task" after; Board stays on an empty column after a move.
+- [ ] Numbers that disagree between screens (Pages clicks 469 vs Search 2,548; Content pages 4 vs 10; 13 vs 14 tracked; uptime 100% with 1 outage; Warning vs Urgent; Link gaps 8 vs 7; site key events ↓14 as a count).
+- [ ] Layout: last Today card flush on the bottom bar; Add buttons 6 px from the edge; clipped TikTok chip; health score line 70% wide.
+- [ ] 404 /api/logos for sites without a logo (should be a quiet miss); wording: "One dot per check", Social placeholder about the owner's business, "Browser on this Mac" in the phone app.
+
 ## Server (seo/)
 - [ ] **PUT backlinks/budget can wipe the overall budget** (no `total` → null; empty monthly amount deletes the row). The web's form triggers it. Fix first.
 - [ ] GET backlinks/<id> returns fewer fields than the list (index, anchor type, traffic) so the web loses them after Check now.
