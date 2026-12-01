@@ -153,7 +153,7 @@ class ChipRow extends StatelessWidget {
                     constraints: const BoxConstraints(minHeight: 38),
                     padding: EdgeInsets.fromLTRB(it.leading == null ? 13 : 9, 0, 13, 0),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (it.leading != null) Padding(padding: const EdgeInsets.only(right: 7), child: it.leading!),
+                      if (it.leading != null) Padding(padding: const EdgeInsets.only(right: 7), child: IconTheme.merge(data: IconThemeData(color: it.id == selected ? c.onInk : c.text), child: it.leading!)),
                       Text(it.label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: it.id == selected ? c.onInk : c.text)),
                       if (it.count != null)
                         Padding(

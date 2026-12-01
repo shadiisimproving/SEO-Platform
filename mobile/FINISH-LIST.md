@@ -20,6 +20,9 @@
 - [ ] Duplicate French "Open" (verb vs "Ouvertes"): Tasks card hard-codes it; fix the dictionary.
 
 ## Server (seo/)
+- [ ] **PUT backlinks/budget can wipe the overall budget** (no `total` → null; empty monthly amount deletes the row). The web's form triggers it. Fix first.
+- [ ] GET backlinks/<id> returns fewer fields than the list (index, anchor type, traffic) so the web loses them after Check now.
+- [ ] backlinks/bought billed 0 € when nothing has a price (blank should not be 0); CSV prospect save accepts a domain already in Done.
 - [ ] Today: the leads-drop detail sends English dates ('1 Nov') instead of ISO (seo/metrics/today.py _leads_drops).
 - [ ] Today rival_changes rows and keyword detail competitors lack competitor_id (the app looks it up by host).
 - [ ] rankings/positions doesn't strip accents (rank-trends does): "moulin a cafe" vs "moulin à café".

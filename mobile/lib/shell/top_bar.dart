@@ -12,6 +12,8 @@ import '../theme/theme.dart';
 
 /// Unread notifications for the bell (the same list as the web's bell, seo/web/notifications_api.py).
 final unreadProvider = FutureProvider.autoDispose<int>((ref) async {
+  // The bell's news belongs to Overview, Keywords and Social (seo/notifications/service.py): without any, don't ask.
+  if (!ref.watch(accessProvider).canAny(const ['overview', 'keywords', 'social'])) return 0;
   final q = siteQuery(ref);
   final data = await Api.instance.get('notifications', query: q) as Map<String, dynamic>;
   return (data['unread'] as num?)?.toInt() ?? 0;
