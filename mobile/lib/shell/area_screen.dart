@@ -30,6 +30,7 @@ class AreaScreen extends ConsumerWidget {
     }
     final start = tabs.indexWhere((t) => t.id == initialTab);
     return DefaultTabController(
+      key: ValueKey('${area.id}:$initialTab'), // a link to another tab (?tab=) switches to it even when the area is already open
       length: tabs.length,
       initialIndex: start < 0 ? 0 : start,
       child: Scaffold(

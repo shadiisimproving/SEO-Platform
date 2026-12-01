@@ -29,16 +29,20 @@ class Fmt {
   static String n(num? n, {int decimals = 0}) {
     if (n == null) return '—';
     final f = NumberFormat.decimalPatternDigits(locale: _locale, decimalDigits: decimals);
-    return f.format(n);
+    return _spaces(f.format(n));
   }
 
   /// 1.2k, 34k, 1.2M for tight spots.
-  static String compact(num? n) => n == null ? '—' : NumberFormat.compact(locale: _locale).format(n);
+  static String compact(num? n) => n == null ? '—' : _spaces(NumberFormat.compact(locale: _locale).format(n));
 
   static String pct(num? n, {int decimals = 0}) {
     if (n == null) return '—';
-    return NumberFormat.decimalPercentPattern(locale: _locale, decimalDigits: decimals).format(n / 100);
+    return _spaces(NumberFormat.decimalPercentPattern(locale: _locale, decimalDigits: decimals).format(n / 100));
   }
+
+  /// French groups thousands with a narrow no-break space (U+202F), which Geist doesn't have, so "6 888" printed "6888".
+  /// A plain no-break space keeps the gap and never wraps.
+  static String _spaces(String s) => s.replaceAll('\u202F', '\u00A0');
 
   static String pos(num? p) => p == null ? '—' : (p == p.roundToDouble() ? p.toInt().toString() : n(p, decimals: 1));
 

@@ -51,17 +51,7 @@ class _Filter {
   }
 }
 
-/// The Keywords by ranking card's choice of ranking, kept on the phone (the web keeps one for the whole app, seocc2-kwb-source).
-final rankSourceProvider = NotifierProvider<_RankSource, String>(_RankSource.new);
-
-class _RankSource extends Notifier<String> {
-  @override
-  String build() => ref.read(prefsProvider).getString('rankSource') ?? 'gsc';
-  void set(String v) {
-    state = v;
-    ref.read(prefsProvider).setString('rankSource', v);
-  }
-}
+// The app's one choice of ranking (rankSourceProvider) lives in lib/core/state.dart, shared with Today and Keywords.
 
 class OverviewScreen extends ConsumerStatefulWidget {
   const OverviewScreen({super.key});
