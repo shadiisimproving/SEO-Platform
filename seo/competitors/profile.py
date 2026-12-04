@@ -26,6 +26,12 @@ def crawl_states(conn, ids) -> dict[int, dict]:
     marks = ",".join(str(i) for i in ids)
     rows = {r["competitor_id"]: dict(r) for r in conn.execute(text(f"SELECT * FROM competitor_crawls WHERE competitor_id IN ({marks})")).mappings()}
     facts = reading.facts_many(conn, rows)
+    # Pages read and still there: the count the competitor's own page shows as "theirs" (insights._pages). pages_known is
+    # what its sitemap lists, which can include a page that's gone since (a card said 9, the page 8: 2026-12-04).
+    now = dict(conn.execute(text(
+        "SELECT s.id, COUNT(p.id) FROM sites s JOIN domains d ON d.host IN (s.host, CONCAT('www.', s.host)) JOIN pages p ON p.domain_id = d.id "
+        f"WHERE s.id IN ({marks}) AND p.content_hash IS NOT NULL AND (p.last_status IS NULL OR p.last_status NOT IN ('gone', 'moved')) GROUP BY s.id"
+    )).all())
     out = {}
     for competitor_id in ids:
         row = rows.get(competitor_id)
@@ -33,7 +39,7 @@ def crawl_states(conn, ids) -> dict[int, dict]:
             out[competitor_id] = {"status": "none"}
             continue
         state = {
-            "status": row["status"], "pages_known": row["pages_known"], "pages_read": row["pages_read"], "message": row["message"],
+            "status": row["status"], "pages_known": row["pages_known"], "pages_read": row["pages_read"], "pages_now": int(now.get(competitor_id, 0)), "message": row["message"],
             "baseline_done": bool(row["baseline_done"]), "started_at": _iso(row["started_at"]), "finished_at": _iso(row["finished_at"]),
             **facts[competitor_id],
         }

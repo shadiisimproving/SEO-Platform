@@ -50,6 +50,8 @@ class _Item {
   String get band => _bandOf(p);
 }
 
+typedef MoveItem = ({KwRow row, num was, num now, num by});
+
 class _BucketViewState extends ConsumerState<BucketView> {
   final Set<String> _open = {};
   String _rt = 'top';
@@ -119,12 +121,25 @@ class _BucketViewState extends ConsumerState<BucketView> {
         for (final r in widget.rows)
           (row: r, now: rows['${r.siteId}:${r.keywordId}'].map['now'].number, was: rows['${r.siteId}:${r.keywordId}'].map['then'].number),
       ];
+      // Biggest moves on Search Console are the server's moves (moves.py: 1 place or more, 10 impressions in each week,
+      // new / lost), the same rule as Up and Down on Positions.
+      final moves = <MoveItem>[
+        for (final r in widget.rows)
+          if (rows['${r.siteId}:${r.keywordId}'].map['move'].map case final mv when mv.isNotEmpty && mv['kind'] != 'same')
+            (
+              row: r,
+              was: mv['kind'] == 'new' ? double.infinity : mv['was'].number ?? double.infinity,
+              now: mv['kind'] == 'lost' ? double.infinity : mv['now'].number ?? double.infinity,
+              by: mv['kind'] == 'new' ? 1000 : mv['kind'] == 'lost' ? -1000 : mv['places'].number ?? 0,
+            ),
+      ];
+      final compared = rows.values.where((x) => x.map['move'] != null).length;
       final span = d.map['through'].map.values.firstOrNull.map;
-      return _ladderCards(context, list, trf('Week to {day}', {'day': Fmt.dayShort(span['now'].str ?? through)}), trf('Week to {day}', {'day': Fmt.dayShort(span['then'].str ?? Day.add(through, -28))}), ours: false);
+      return _ladderCards(context, list, trf('Week to {day}', {'day': Fmt.dayShort(span['now'].str ?? through)}), trf('Week to {day}', {'day': Fmt.dayShort(span['then'].str ?? Day.add(through, -28))}), ours: false, gscMoves: moves, gscCompared: compared);
     });
   }
 
-  Widget _ladderCards(BuildContext context, List<({KwRow row, num? now, num? was})> list, String nowWord, String wasWord, {required bool ours}) {
+  Widget _ladderCards(BuildContext context, List<({KwRow row, num? now, num? was})> list, String nowWord, String wasWord, {required bool ours, List<MoveItem>? gscMoves, int gscCompared = 0}) {
     final c = C.of(context);
     final rungs = ours
         ? [('Top 3', 0.0, 3.0), ('4 – 10', 3.0, 10.0), ('11 – 20', 10.0, 20.0), ('Lower or not found', 20.0, double.infinity)]
@@ -141,7 +156,7 @@ class _BucketViewState extends ConsumerState<BucketView> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         PanelHead(tr('Keyword positions'), trailing: Padding(padding: const EdgeInsets.only(right: 8), child: Text(ours ? tr('Our checks') : tr('Search Console'), style: TextStyle(fontSize: 12, color: c.muted)))),
         if (!counts.any((x) => x.$2 > 0 || x.$3 > 0))
-          Padding(padding: const EdgeInsets.all(14), child: Text(tr('No positions yet. Press Refresh to check them.'), style: TextStyle(color: c.text2)))
+          Padding(padding: const EdgeInsets.all(14), child: Text(tr(ours ? 'No positions yet. Press Refresh to check them.' : 'No Search Console impressions in these 7 days'), style: TextStyle(color: c.text2)))
         else ...[
           for (final x in counts)
             Semantics(
@@ -174,12 +189,16 @@ class _BucketViewState extends ConsumerState<BucketView> {
         ],
       ]),
     );
-    // Biggest moves: up to 4 up and 3 down, 1 place or more (ours), half a place (Search Console averages).
-    String place(num p) => p == double.infinity ? '>${Fmt.n(10)}' : (ours ? Fmt.n(p) : dec1(p));
-    final moved = [
-      for (final x in list)
-        if (x.now != null && x.was != null && !(x.now == double.infinity && x.was == double.infinity)) (x: x, by: (x.was == double.infinity ? 101 : x.was!) - (x.now == double.infinity ? 101 : x.now!)),
-    ].where((m) => m.by.abs() >= (ours ? 1 : .5)).toList();
+    // Biggest moves: up to 4 up and 3 down, 1 place or more (moves.py, both rankings).
+    String place(num p) => p == double.infinity ? (ours ? '>${Fmt.n(10)}' : '—') : (ours ? Fmt.n(p) : dec1(p));
+    final moved = gscMoves != null
+        ? [for (final m in gscMoves) (x: (row: m.row, now: m.now, was: m.was), by: m.by)]
+        : [
+            for (final x in list)
+              if (x.now != null && x.was != null && !(x.now == double.infinity && x.was == double.infinity)) (x: x, by: (x.was == double.infinity ? 101 : x.was!) - (x.now == double.infinity ? 101 : x.now!)),
+          ].where((m) => m.by.abs() >= 1).toList();
+    // Nothing compared is not "nothing moved": Search Console's data or our checks don't reach the time before.
+    final noCompare = gscMoves != null ? gscCompared == 0 : compared == 0;
     final ups = (moved.where((m) => m.by > 0).toList()..sort((a, b) => b.by.compareTo(a.by))).take(4).toList();
     final downs = (moved.where((m) => m.by < 0).toList()..sort((a, b) => a.by.compareTo(b.by))).take(3).toList();
     Widget moveRow(({({KwRow row, num? now, num? was}) x, num by}) m) {
@@ -208,7 +227,9 @@ class _BucketViewState extends ConsumerState<BucketView> {
       padding: const EdgeInsets.only(bottom: 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         PanelHead(tr('Biggest moves')),
-        if (ups.isEmpty && downs.isEmpty)
+        if (noCompare)
+          Padding(padding: const EdgeInsets.all(14), child: Text(tr(ours ? 'Needs 2 checks, same tool' : "No comparison: Search Console doesn't keep that far back."), style: TextStyle(color: c.text2)))
+        else if (ups.isEmpty && downs.isEmpty)
           Padding(padding: const EdgeInsets.all(14), child: Text(tr('No keyword moved since the period before.'), style: TextStyle(color: c.text2)))
         else ...[
           if (ups.isEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 6, 14, 6), child: Text(tr('Nothing went up.'), style: TextStyle(color: c.text2))),
@@ -376,7 +397,7 @@ class _BucketViewState extends ConsumerState<BucketView> {
         }
         final sites = d.map['through'].map.values.toList();
         final windows = sites.length == 1 ? sites.first.map : null;
-        return _boardCards(context, items, base, windows: windows, windowDays: d.map['window_days'].integer ?? 7);
+        return _boardCards(context, items, base, windows: windows, windowDays: d.map['window_days'].integer ?? 7, gsc: true);
       });
     }
     final period = ref.read(periodProvider);
@@ -415,7 +436,7 @@ class _BucketViewState extends ConsumerState<BucketView> {
     return _boardCards(context, items, base);
   }
 
-  Widget _boardCards(BuildContext context, List<_Item> items, String? base, {Map<String, Object?>? windows, int windowDays = 7}) {
+  Widget _boardCards(BuildContext context, List<_Item> items, String? base, {Map<String, Object?>? windows, int windowDays = 7, bool gsc = false}) {
     final c = C.of(context);
     String span(String end) => '${Fmt.dayShort(Day.add(end, -(windowDays - 1)))} – ${Fmt.dayShort(end)}';
     final when = windows != null && windows['now'] != null
@@ -440,7 +461,9 @@ class _BucketViewState extends ConsumerState<BucketView> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (when.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(when, style: TextStyle(fontSize: 12.5, color: c.muted))),
       if (base == null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(tr('No comparison chosen: changes are hidden.'), style: TextStyle(fontSize: 12.5, color: c.muted))),
-      if (base != null)
+      if (base != null && !items.any((x) => x.move != null))
+        Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: Text(tr(gsc ? "No comparison: Search Console doesn't keep that far back." : 'Needs 2 checks, same tool'), style: TextStyle(fontSize: 12.5, color: c.muted)))
+      else if (base != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           child: Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [

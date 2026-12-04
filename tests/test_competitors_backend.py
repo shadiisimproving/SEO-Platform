@@ -1999,7 +1999,18 @@ def test_no_checks_is_unknown_not_zero(world):
     answer = collective.rivals(world.engine)
     row = rival_row(answer)
     assert row["ranks_on"] is None and row["they_ahead"] is None and row["not_found"] is None
-    assert answer["coverage"] == {"keywords": 1, "checked": 0, "tools": [], "newest": None, "oldest": None}
+    assert answer["coverage"] == {"keywords": 1, "tracked_rows": 1, "checked": 0, "tools": [], "newest": None, "oldest": None}
+
+
+def test_coverage_says_a_keyword_two_sites_track_is_one_keyword_and_two_rows(world):
+    """Competitors said "of 13 tracked" while Keywords said 14 (phone app check, 2026-12-04): a keyword on two sites is
+    one keyword here and a row per site there. Both numbers are given, so the screen can say which it shows."""
+    two = second_site(world)
+    track(world.engine, world.own, "word")
+    track(world.engine, two, "word")
+    track(world.engine, two, "other")
+    coverage = collective.keywords(world.engine)["coverage"]
+    assert (coverage["keywords"], coverage["tracked_rows"]) == (2, 3)
 
 
 def test_a_rival_absent_from_every_check_is_zero_not_unknown(world):

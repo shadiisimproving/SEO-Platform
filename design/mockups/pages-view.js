@@ -194,7 +194,7 @@
         ? `<p class="help">${esc(t("{source} data starts on {day}").replace("{source}", search ? "Search Console" : "Google Analytics").replace("{day}", new Intl.DateTimeFormat(UI.locale(), { day: "numeric", month: "short" }).format(new Date(`${first}T00:00:00`))))}</p>` : "";
       if (search) {
         const q = m.queries || [];
-        return `<h3 class="pg-h3 pg-h3-first">${t("Google clicks per day")}</h3><div class="pg-chart">${chart}</div>${starts}<h3 class="pg-h3">${t("Searches that bring it")} <span class="muted tabular">${num(m.queries_total || 0)}</span></h3>
+        return `<h3 class="pg-h3 pg-h3-first">${t("Google clicks per day")}</h3><div class="pg-chart">${chart}</div>${starts}<h3 class="pg-h3">${t("Searches that bring it")} <span class="muted tabular">${m.queries_total === null || m.queries_total === undefined ? "—" : num(m.queries_total)}</span></h3>
           ${q.length ? `<div class="table-wrap"><table class="data mini pg-mini" data-tt-off><thead><tr><th scope="col">${t("Search")}</th><th scope="col" class="num">${t("Clicks")}</th><th scope="col" class="num">${t("Impressions")}</th><th scope="col" class="num">${t("Position")}</th></tr></thead>
           <tbody>${q.map((r) => `<tr><td dir="auto">${KeywordLink.html(r.query, { host: P.open.host })}</td><td class="num">${numCell(num(r.clicks), r.clicks_before !== null && r.clicks_before !== undefined ? cellChange(r.clicks, r.clicks_before) : null)}</td><td class="num tabular">${num(r.impressions)}</td><td class="num">${posBadge(r.position)}</td></tr>`).join("")}</tbody></table></div>` : emptyLine(t("No searches recorded for this page."))}`;
       }

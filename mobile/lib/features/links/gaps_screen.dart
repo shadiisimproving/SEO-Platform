@@ -379,6 +379,7 @@ class _Gaps {
     final checking = f['checking'].integer ?? 0;
     final empty = !s.fixed && competitors.any((x) => x['has_data'] == true) ? competitors.where((x) => x['has_data'] != true).toList() : <Map<String, Object?>>[];
     final open = all.where((g) => canPick(g) && !oldHidden(g)).length;
+    final added = goodRows.where((g) => considered(g) || g['in_todo'] == true).length;
     final per = [
       for (final comp in competitors) (id: comp['id'].integer!, host: comp['host'].str ?? '', n: goodRows.where((g) => g['competitors'].list.any((r) => r.map['id'] == comp['id'])).length),
     ].where((x) => x.n > 0).toList()..sort((a, b) => b.n - a.n);
@@ -552,6 +553,9 @@ class _Gaps {
           icon: const Icon(LucideIcons.plus, size: 16),
           label: Text('${tr('Add all good ones')} (${Fmt.n(open)})'),
         ),
+      // Good ones counts every good domain; the button only those not added yet: say how many are, so 8 and (7) agree.
+      if (open > 0 && added > 0 && s.ref.read(accessProvider).canEdit('competitors'))
+        Text(trf('{n} already added', {'n': Fmt.n(added)}), style: TextStyle(fontSize: 12.5, color: c.text2)),
     ];
     if (extra.isNotEmpty) out.add(Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), child: Actions2(extra)));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: out);

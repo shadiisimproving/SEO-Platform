@@ -263,7 +263,7 @@ def test_a_certificate_near_its_end_alerts_once_and_a_renewal_clears_it(world, m
     world.check()
     world.check()
     alerts = [a for a in world.alerts() if a["kind"] == "ssl_expiry"]
-    assert len(alerts) == 1 and alerts[0]["severity"] == "warn" and "expires on" in alerts[0]["title"]
+    assert len(alerts) == 1 and alerts[0]["severity"] == "crit" and "expires on" in alerts[0]["title"]  # Urgent, as on Today
     assert world.state()["certificate"]["state"] == "expiring" and world.state()["certificate"]["days_left"] == 10
     monkeypatch.setattr(uptime, "certificate_read", lambda host: uptime.Certificate(datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=90)))
     world.check()
@@ -322,7 +322,14 @@ def test_domain_date_from_rdap_and_expiry_alert(world, monkeypatch):
     domain = world.state()["domain"]
     assert domain["source"] == "rdap" and domain["state"] == "expiring" and domain["name"] == "shop.example"
     alert = [a for a in world.alerts() if a["kind"] == "domain_expiry"][0]
-    assert alert["severity"] == "warn" and "domain name" in alert["title"]
+    assert alert["severity"] == "crit" and "domain name" in alert["title"]
+
+
+def test_an_ending_within_two_weeks_is_urgent_here_as_on_today():
+    """Uptime said Warning for a domain ending in 9 days while Today said Urgent (phone app check, 2026-12-04): one rule."""
+    from seo.metrics import today
+
+    assert uptime.EXPIRY_URGENT_DAYS == today.EXPIRY_CRIT_DAYS
 
 
 def test_an_ending_with_no_rdap_asks_for_a_date_by_hand_and_keeps_it(world, monkeypatch):

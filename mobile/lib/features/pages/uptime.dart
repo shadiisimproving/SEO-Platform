@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -185,8 +186,18 @@ class _UptimeViewState extends ConsumerState<UptimeView> {
   Widget _kpis(BuildContext context, List<Map<String, dynamic>> sites) {
     final up = sites.where((s) => s['state'] == 'up').length, down = sites.where((s) => s['state'] == 'down').length;
     final outages = sites.fold<int>(0, (n, s) => n + s.l('incidents').length);
-    final pcts = [for (final s in sites) if (s.n('uptime_percent') != null) s.n('uptime_percent')!];
-    final avg = pcts.isEmpty ? null : (pcts.reduce((a, b) => a + b) / pcts.length * 10).round() / 10;
+    // Every check of every site counted once (a site watched a day weighs a day), and never rounded up to 100% when a
+    // check failed: "100% · 1 outage" read as a contradiction (99.92 and two sites at 100 averaged and rounded).
+    num ups = 0, downs = 0;
+    for (final s in sites) {
+      if (s.n('uptime_percent') == null) continue;
+      for (final d in s.ms('days')) {
+        ups += d.n('up') ?? 0;
+        downs += d.n('down') ?? 0;
+      }
+    }
+    num? avg = ups + downs == 0 ? null : (ups * 1000 / (ups + downs)).round() / 10;
+    if (avg != null && downs > 0 && avg >= 100) avg = math.min(99.99, (ups * 10000 / (ups + downs)).floor() / 100);
     Map<String, dynamic>? soonest(String k) {
       final list = [for (final s in sites) if (s.m(k).s('expires') != null) s.m(k)]..sort((a, b) => a.s('expires')!.compareTo(b.s('expires')!));
       return list.firstOrNull;
@@ -206,7 +217,7 @@ class _UptimeViewState extends ConsumerState<UptimeView> {
             ? (sites.first.s('last_checked_at') != null ? '${tr('Last check')} ${stampWord(sites.first.s('last_checked_at'))}' : tr('Not checked'))
             : down > 0 ? '${Fmt.n(down)} ${tr('offline')}' : sites.length - up > 0 ? '${Fmt.n(sites.length - up)} ${tr('unknown')}' : tr('All answering')),
       ),
-      Kpi(label: tr('Online, last 30 days'), value: avg == null ? '—' : '${Fmt.n(avg, decimals: avg == avg.roundToDouble() ? 0 : 1)}$pctUnit', sub: Text('${Fmt.n(outages)} ${tr(outages == 1 ? 'outage' : 'outages')}')),
+      Kpi(label: tr('Online, last 30 days'), value: avg == null ? '—' : '${Fmt.n(avg, decimals: avg == avg.roundToDouble() ? 0 : (avg * 10 == (avg * 10).roundToDouble() ? 1 : 2))}$pctUnit', sub: Text('${Fmt.n(outages)} ${tr(outages == 1 ? 'outage' : 'outages')}')),
       Kpi(label: tr('Security certificate'), value: cert == null ? '—' : dayWord(cert.s('expires')), sub: Text(expiry(cert)), warn: cert != null && cert['state'] != 'ok'),
       Kpi(label: tr('Domain name'), value: dom == null ? '—' : dayWord(dom.s('expires')), sub: Text(expiry(dom)), warn: dom != null && dom['state'] != 'ok'),
     ]);

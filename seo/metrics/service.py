@@ -585,9 +585,13 @@ def conversions(scope: Scope) -> dict:
         "no_lead_hosts": _no_lead_hosts(scope),
         # Visits that didn't become a lead: the rate's visits less the visits with one, never below 0 (W8). A site that
         # records no key event has no "didn't become a lead" (W2b).
-        "funnel": [{"channel": name, "sessions": item["sessions"], "leads": round(item["leads"], 2), "rate": _conv_rate(item), "lost": max(0, item.get("rated", item["sessions"]) - round(item["conv"]))} for name, item in sorted(by_channel.items(), key=lambda pair: -pair[1]["sessions"])],
+        # "rated": the visits the rate and "lost" count, those of the sites that record key events. At All sites it can be
+        # fewer than "sessions" (a site with none, no_lead_hosts): "14 of 6,888" beside "4,746 without one" mixed the two.
+        "funnel": [{"channel": name, "sessions": item["sessions"], "rated": item.get("rated", item["sessions"]), "leads": round(item["leads"], 2), "rate": _conv_rate(item), "lost": max(0, item.get("rated", item["sessions"]) - round(item["conv"]))} for name, item in sorted(by_channel.items(), key=lambda pair: -pair[1]["sessions"])],
         "page_types": [{"type": name, "pages": item["pages"], "sessions": item["sessions"], "leads": round(item["leads"], 2), "rate": _conv_rate(item)} for name, item in sorted(types.items(), key=lambda pair: -pair[1]["sessions"])],
         "pages": [page_row(row) for row in sorted(pages, key=lambda r: (_unknown_page(r["path"]), -float(r["leads"] or 0))) if float(row["leads"] or 0) > 0][:25],
+        # Google Analytics sent page rows for the period: without any, an empty list is "not read", never "no page had one".
+        "pages_read": bool(pages),
         "hid_rows": _hidden(scope),
         **_conversions_before(scope, daily),
     }
@@ -1077,6 +1081,7 @@ def page_detail(scope: Scope, path, host=None) -> dict:
         item["impressions"] += int(r["i"] or 0)
         item["w"] += float(r["w"] or 0)
         item["before"] += int(r["pc"] or 0)
+    query_pages_read = bool(one.fetch("SELECT 1 x FROM gsc_query_page WHERE site_id IN :sites AND day BETWEEN :a AND :b LIMIT 1", gscw["a"], gscw["b"]))
     queries = sorted(
         (
             {
@@ -1165,7 +1170,9 @@ def page_detail(scope: Scope, path, host=None) -> dict:
         "before": totals(before_of(ga4w), before_of(gscw), ai_then) if scope.has_compare else None,
         "days": day_rows(now_of(ga4w), now_of(gscw)),
         "days_before": day_rows(before_of(ga4w), before_of(gscw)) if scope.has_compare else None,
-        "queries": queries[:PANEL_ROWS], "queries_total": len(queries),
+        # None, not 0, when Search Console's query-by-page report has no row at all for the site in the period: nothing
+        # was read, so "0 searches" would be a guess (phone app check, 2026-12-04).
+        "queries": queries[:PANEL_ROWS], "queries_total": len(queries) if queries or query_pages_read else None,
         "ai_sources": ai_list[:PANEL_ROWS], "ai_sources_total": len(ai_list),
         "logos": known_logos(scope.engine, [a["source"] for a in ai_list]),
         "hid_rows": _hidden(one),

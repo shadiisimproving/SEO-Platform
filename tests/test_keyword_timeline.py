@@ -129,3 +129,27 @@ def test_route_needs_a_site_and_real_dates(engine, site):
     ok = client.get(f"/api/rankings/{kid}/timeline?site_id={site}&from=2026-08-20&to=2026-11-17&page=https://{ME}/a")
     assert ok.status_code == 200 and ok.get_json()["keyword_id"] == kid
     assert client.get(f"/api/rankings/999999/timeline?site_id={site}&from=2026-08-20&to=2026-11-17").status_code == 404
+
+
+def test_line_and_pages_count_every_spelling_the_keywords_columns_count(engine, site):
+    """"abonnement café" showed 560 impressions and Search Console 6.5 in its columns, but its chart said "No Search Console
+    impressions" (phone app check, 2026-12-04): Google sent "abonnement cafe". The line and the pages now match any case
+    and any accent, as the columns do (store.match_key)."""
+    kid = track(engine, site, "abonnement café")
+    gsc(engine, site, "abonnement cafe", date(2026, 9, 1), 8, 30)
+    gsc(engine, site, "Abonnement Café", date(2026, 9, 1), 4, 10)
+    gsc(engine, site, "abonnement cafe", date(2026, 9, 1), 8, 30, page=f"https://{ME}/abonnement")
+    gsc(engine, site, "abonnements", date(2026, 9, 1), 30, 99)  # another query: never counted
+    answer = kt.timeline(engine, site, kid, START, END)
+    assert answer["series"] == [{"day": "2026-09-01", "p": 7.0, "impressions": 40}]
+    assert answer["pages"] == [f"{ME}/abonnement"]
+    assert [line["url"] for line in answer["url_lines"]] == [f"https://{ME}/abonnement"]
+
+
+def test_two_tracked_spellings_each_keep_their_own_queries(engine, site):
+    """When the owner tracks both "café" and "cafe", each counts only its own (store.match_key), never both twice."""
+    accented, bare = track(engine, site, "moulin à café"), track(engine, site, "moulin a cafe")
+    gsc(engine, site, "moulin à café", date(2026, 9, 1), 3, 20)
+    gsc(engine, site, "moulin a cafe", date(2026, 9, 1), 9, 20)
+    assert kt.timeline(engine, site, accented, START, END)["series"][0]["p"] == 3.0
+    assert kt.timeline(engine, site, bare, START, END)["series"][0]["p"] == 9.0

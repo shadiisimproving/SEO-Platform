@@ -525,7 +525,7 @@
         <section class="card"><div class="card-head"><h2>${t("Pages that bring leads")}</h2></div>${dataTable("converting", [
           { key: "path", label: "Page", get: pageName, html: (r) => (r.unknown ? unknownPage(r) : `${PageLink.html(r.path, { host: r.host, cls: "mono lv-url" })}${siteOfPage(r)}`) },
           { key: "sessions", label: "Visits", num: true }, { key: "leads", label: W("Leads", d), num: true }, { key: "rate", label: W("Lead rate", d), num: true, html: rateCell },
-        ], d.pages, { csv: false, empty: "No page brought a lead in this period.", search: "Search pages" })}</section>
+        ], d.pages, { csv: false, empty: d.pages_read === false ? "Google Analytics sent no page rows for this period." : "No page brought a lead in this period.", search: "Search pages" })}</section>
       </div>`);
   }
 
@@ -795,7 +795,7 @@
       : dataTable("converting", [
         { key: "path", label: "Page", get: pageName, html: (r) => (r.unknown ? unknownPage(r) : `${PageLink.html(r.path, { host: r.host, cls: "mono lv-url" })}${siteOfPage(r)}`) },
         { key: "sessions", label: "Visits", num: true }, { key: "leads", label: W("Leads", d), num: true }, { key: "rate", label: W("Lead rate", d), num: true, html: rateCell },
-      ], d.pages, { empty: W("No page brought a lead in this period.", d), search: "Search pages", rowAttrs: pageRow, wrapAttrs: "data-tt-own-count" });
+      ], d.pages, { empty: d.pages_read === false ? "Google Analytics sent no page rows for this period." : W("No page brought a lead in this period.", d), search: "Search pages", rowAttrs: pageRow, wrapAttrs: "data-tt-own-count" });
     const tabsCard = `<section class="card lv-tab-card"><div class="lv-tabbar">${pageTabs("conversions", tabs, "Pages", true)}<span class="lv-tab-tools" data-tt-slot></span></div>${table}</section>`;
     // The new design (Cobalt): the funnel beside a bar chart of leads each day, then the same tabs (ocean-traffic-search.js).
     if (window.OceanTS?.on()) return page(head, window.OceanTS.conversions({ d, setUp, cards, tabsCard, leadWord: W("Leads", d), leadsWord: W("leads", d), leadsOk: Boolean(set), funnelTitle: W("From visit to lead, by channel", d), lostWord: (r) => fillIn(t(W("{n} visits didn't become a lead", d)), { n: num(r.lost) }) }));
@@ -1223,7 +1223,7 @@
     "From visit to lead. Counts only, no personal data.": "De la visite au lead. Des chiffres, aucune donnée personnelle.",
     "No key events. Mark your forms as key events in GA4.": "Aucun événement clé. Marquez vos formulaires comme événements clés dans GA4.",
     "Not set up": "Non configuré", "visits": "visites", "leads": "leads", "without a lead": "sans lead", "From visit to lead, by channel": "De la visite au lead, par canal", "Rate": "Taux", "Without a lead": "Sans lead", "Open": "Ouvrir",
-    "Page types": "Types de pages", "Pages": "Pages", "Home page": "Page d'accueil", "Other pages": "Autres pages", "Pages that bring leads": "Pages qui apportent des leads", "No page brought a lead in this period.": "Aucune page n'a apporté de lead sur cette période.", "Page": "Page",
+    "Page types": "Types de pages", "Pages": "Pages", "Home page": "Page d'accueil", "Other pages": "Autres pages", "Pages that bring leads": "Pages qui apportent des leads", "No page brought a lead in this period.": "Aucune page n'a apporté de lead sur cette période.", "Google Analytics sent no page rows for this period.": "Google Analytics n'a envoyé aucune ligne par page pour cette période.", "Page": "Page",
     "Every page and its results": "Chaque page et ses résultats", "All pages": "Toutes les pages", "page": "page", "pages": "pages", "Google clicks": "Clics Google", "Position": "Position", "AI visits": "Visites IA",
     "Visits and leads stay blank until Google Analytics is connected.": "Les visites et les leads restent vides tant que Google Analytics n'est pas connecté.",
     "Google clicks and position stay blank until Search Console is connected.": "Les clics Google et la position restent vides tant que la Search Console n'est pas connectée.",

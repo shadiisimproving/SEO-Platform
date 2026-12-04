@@ -349,7 +349,7 @@ def _gsc_daily(conn, tracked: list, through: dict) -> dict:
     the keyword's own country when that country's rows reach the first day, otherwise every country (the panel's rule,
     metrics/keyword_timeline._series). {(site_id, keyword_id): [{day, p, i}]}, days with no impressions left out; and
     each line's move, {(site_id, keyword_id): moves.search_console answer or None}."""
-    from seo.metrics.keyword_timeline import _hashes
+    from seo.metrics.keyword_timeline import Spellings
 
     out: dict = {}
     moved: dict = {}
@@ -368,7 +368,9 @@ def _gsc_daily(conn, tracked: list, through: dict) -> dict:
         if not last:
             continue
         first = last - timedelta(days=SPARK_DAYS - 1)
-        hashes = {h: track for track in rows for h in _hashes(track["keyword"])}
+        # Every spelling Search Console sent that counts for the keyword (any case, any accent: the Impressions column's rule).
+        spelt = Spellings.many(conn, site_id, {track["keyword"] for track in rows}, first, last)
+        hashes = {h: track for track in rows for h in spelt[track["keyword"]].hashes}
         if not hashes:
             continue
         reach = {r["country"]: r["first"] for r in conn.execute(text("SELECT country, MIN(day) AS first FROM gsc_query_country WHERE site_id = :s GROUP BY country"), {"s": site_id}).mappings()}
@@ -625,7 +627,8 @@ def gsc_positions(engine: Engine, site_id: int | None, then_end: date, now_end: 
     last final day Search Console has when that is earlier (site_sources.data_through).
     Impression-weighted, like the table's own column. The keyword's own country when that country's rows reach back to the
     first window's days, otherwise every country for both numbers: one table never gives "before" and the other "now".
-    No impressions in a window: no position (None). Each row's "move" is the one Up / Down rule (moves.py): shown before
+    No impressions in a window: no position (None); a site with no Search Console rows at all still lists its keywords,
+    each with no position. Each row's "move" is the one Up / Down rule (moves.py): shown before
     and not at all now is "lost", the other way "new"."""
     if then_end > now_end:
         then_end = now_end
@@ -636,6 +639,10 @@ def gsc_positions(engine: Engine, site_id: int | None, then_end: date, now_end: 
         for site in sites:
             last = conn.execute(text("SELECT MAX(day) FROM gsc_query WHERE site_id = :s"), {"s": site["id"]}).scalar()
             if not last:
+                # No Search Console rows yet: its keywords are still tracked, each with no reading (never left out, which
+                # read as "No keywords tracked yet" on Today while Keywords listed them).
+                for track in conn.execute(text("SELECT keyword_id FROM site_keywords WHERE site_id = :s"), {"s": site["id"]}).mappings():
+                    rows[f"{site['id']}:{track['keyword_id']}"] = {"then": None, "then_impressions": 0, "now": None, "now_impressions": 0, "scope": "all", "move": None}
                 continue
             # After data_through come Google's early numbers, read again until final (collectors/gsc.py): left out.
             final = conn.execute(text("SELECT data_through FROM site_sources WHERE site_id = :s AND source = 'gsc'"), {"s": site["id"]}).scalar()

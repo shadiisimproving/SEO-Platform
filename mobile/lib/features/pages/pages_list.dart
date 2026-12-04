@@ -90,10 +90,20 @@ class _PagesListScreenState extends ConsumerState<PagesListScreen> {
     final clicks = pages.fold<num>(0, (a, r) => a + (r.n('clicks') ?? 0));
     final before = compare ? pages.fold<num>(0, (a, r) => a + (r.n('clicks_before') ?? 0)) : null;
     final change = compare && before != null && before > 0 ? ((clicks - before) / before * 100).round() : null;
+    // Search Console's per-page rows can start after the period does (gsc_window.rows_from.page): this total then counts
+    // fewer days than Search's whole-site clicks for the same period, so the card says from when.
+    final gw = d.m('gsc_window');
+    final pageFrom = gw.m('rows_from').s('page');
+    final late = Day.valid(pageFrom) && Day.valid(gw.s('from')) && pageFrom!.compareTo(gw.s('from')!) > 0 ? pageFrom : null;
+    final clicksSub = compare && before != null
+        ? '${tr('was')} ${Fmt.n(before)}'
+        : late != null
+            ? trf('Since {day}', {'day': Fmt.dayShort(late)})
+            : tr('No earlier period');
     void go(String f) => setState(() => _filter = f);
     final kpis = KpiGrid([
       Kpi(label: tr('Pages'), value: Fmt.n(counts['']), sub: Text('${Fmt.n(counts['clicks'])} ${tr('get clicks')}'), onTap: () => go(''), selected: _filter == ''),
-      Kpi(label: tr('Google clicks'), value: Fmt.n(clicks), change: change == null ? null : Change(change, unit: pctUnit), sub: Text(compare && before != null ? '${tr('was')} ${Fmt.n(before)}' : tr('No earlier period'))),
+      Kpi(label: tr('Google clicks'), value: Fmt.n(clicks), change: change == null ? null : Change(change, unit: pctUnit), sub: Text(clicksSub)),
       if (compare)
         Kpi(label: tr('Losing clicks'), value: Fmt.n(counts['losing']), sub: Text('${tr('of')} ${Fmt.n(counts['clicks'])} ${tr('with clicks')}'), warn: (counts['losing'] ?? 0) > 0, onTap: () => go('losing'), selected: _filter == 'losing')
       else
@@ -128,6 +138,7 @@ class _PagesListScreenState extends ConsumerState<PagesListScreen> {
     final title = tr(_filters.firstWhere((f) => f.$1 == _filter).$2);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       kpis,
+      if (late != null) Quiet(trf('Page data starts on {day}: too soon to compare pages.', {'day': Fmt.day(late)})),
       if (top.isNotEmpty)
         Panel(
           padding: const EdgeInsets.only(bottom: 8),

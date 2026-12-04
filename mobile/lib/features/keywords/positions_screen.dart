@@ -287,12 +287,16 @@ class _PositionsScreenState extends ConsumerState<PositionsScreen> with Automati
     final toolList = [for (final t in tools.map['tools'].list) t.map];
     final found = _searched(all, allSites);
     num? good(KwRow r) => r.view(e).good;
-    final counts = {
+    // Up / Down follow the chosen ranking (moves.py): with Search Console, gsc_move. When Search Console's data doesn't
+    // reach back to the first 7 days of 28 for any keyword, nothing was compared: the chips show no number, never 0.
+    final gscMoves = e == 'google' && src == 'gsc';
+    final noGscCompare = gscMoves && !found.any((r) => r.gscMove != null);
+    final counts = <String, int?>{
       'all': found.length,
       'top3': found.where((r) => (good(r) ?? 99) <= 3).length,
       'top10': found.where((r) => (good(r) ?? 99) <= 10).length,
-      'up': found.where((r) => movedOf(r, e, src) > 0).length,
-      'down': found.where((r) => movedOf(r, e, src) < 0).length,
+      'up': noGscCompare ? null : found.where((r) => movedOf(r, e, src) > 0).length,
+      'down': noGscCompare ? null : found.where((r) => movedOf(r, e, src) < 0).length,
       'none': found.where((r) => r.view(e).notRanked).length,
       'cited': found.where((r) => r.aiState == 'cited').length,
       'two': found.where((r) => r.twoPages).length,
@@ -359,11 +363,14 @@ class _PositionsScreenState extends ConsumerState<PositionsScreen> with Automati
       if (_view == 'bucket') BucketView(rows: all, engine: e, allSites: allSites),
       if (_view == 'queries') QueriesView(engine: e, rows: all, allSites: allSites),
       if (_view == 'positions') ...[
+        // Which ranking the arrows, Up and Down follow: the same switch as By bucket (rankSourceProvider).
+        if (e == 'google' && _engine != 'all')
+          Seg<String>(items: [('gsc', tr('Search Console')), ('checks', tr('Our checks'))], value: src, onChanged: (v) => ref.read(rankSourceProvider.notifier).set(v)),
         ChipRow(items: chips, selected: _filter, onSelect: (id) => setState(() {
               _filter = id;
               if (id != 'run') ref.read(kwRunFilterProvider.notifier).set(const {});
             })),
-        if (_filter == 'up' || _filter == 'down') _ruleLine(context, e, src),
+        if (_filter == 'up' || _filter == 'down') _ruleLine(context, e, src, noGscCompare),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: Row(children: [
@@ -381,7 +388,9 @@ class _PositionsScreenState extends ConsumerState<PositionsScreen> with Automati
                     _q = '';
                     _search.clear();
                   }))
-              : Empty(tr('No keyword matches'), detail: tr('Try another filter.'), action: tr('Show all'), onAction: () => setState(() => _filter = 'all'))
+              : (_filter == 'up' || _filter == 'down') && noGscCompare
+                  ? Empty(tr("No comparison: Search Console doesn't keep that far back."), action: tr('Our checks'), onAction: () => ref.read(rankSourceProvider.notifier).set('checks'))
+                  : Empty(tr('No keyword matches'), detail: tr('Try another filter.'), action: tr('Show all'), onAction: () => setState(() => _filter = 'all'))
         else ...[
           if (_selected.isNotEmpty && !_allPages && shown.length > _selected.length)
             Padding(
@@ -416,8 +425,9 @@ class _PositionsScreenState extends ConsumerState<PositionsScreen> with Automati
     ];
   }
 
-  Widget _ruleLine(BuildContext context, String e, String src) {
+  Widget _ruleLine(BuildContext context, String e, String src, bool noGscCompare) {
     final gsc = e == 'google' && src == 'gsc';
+    if (noGscCompare) return const SizedBox.shrink(); // nothing to list: the empty card below says why
     final words = _filter == 'up'
         ? (gsc ? 'Search Console: up 1 place or more, last 7 days against the first 7 of 28, or newly shown.' : 'Our checks: up 1 place or more since the check before, or newly found.')
         : (gsc ? 'Search Console: down 1 place or more, last 7 days against the first 7 of 28, or lost (not shown now).' : 'Our checks: down 1 place or more since the check before, or lost (not found now).');
@@ -600,15 +610,16 @@ class _KwCard extends StatelessWidget {
     final local = e == 'google' ? row.ownCountry : null;
     final style = TextStyle(fontSize: 12, color: c.text2);
     final label = ownTool[e]!;
+    final moved = _gscMode ? _gscChange() : null;
     if (local != null) {
       return TapTip(
         message: v.own == null ? tr("Search Console's average position in the keyword's own country.") : '${tr('All countries')}: ${dec1(v.own)}',
-        child: Row(mainAxisSize: MainAxisSize.min, children: [Text('${tr(label)} ${dec1(local['position'].number)} ', style: style), Flag(local['country'].str, size: 12)]),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [Text('${tr(label)} ${dec1(local['position'].number)} ', style: style), Flag(local['country'].str, size: 12), if (moved != null) ...[const SizedBox(width: 5), moved]]),
       );
     }
     // A blank says nothing on the card (never 0); the details page says why.
-    if (worldCol || v.own == null) return const SizedBox.shrink();
-    return Text('${tr(label)} ${dec1(v.own)}', style: style);
+    if (worldCol || v.own == null) return moved ?? const SizedBox.shrink();
+    return Row(mainAxisSize: MainAxisSize.min, children: [Text('${tr(label)} ${dec1(v.own)}', style: style), if (moved != null) ...[const SizedBox(width: 5), moved]]);
   }
 
   Widget _position(BuildContext context, KwView v) {
@@ -638,7 +649,21 @@ class _KwCard extends StatelessWidget {
     return Semantics(label: words, child: number);
   }
 
+  /// The keyword's move on the chosen ranking: the one Up / Down counts (moves.py), so a row never shows ↑ where Up says 0.
+  bool get _gscMode => e == 'google' && src == 'gsc' && engine != 'all';
+
+  /// Search Console's move (gsc_move): +places / −places, New or Lost; nothing when it couldn't be compared.
+  Widget? _gscChange() {
+    final m = row.gscMove;
+    final kind = m?['kind'];
+    if (kind == 'up' || kind == 'down') return Change(m!['places'].number, decimals: 1);
+    if (kind == 'new') return Tag(tr('New|move').split('|').first, tone: Tone.up, icon: LucideIcons.arrowUp);
+    if (kind == 'lost') return Tag(tr('Lost|move').split('|').first, tone: Tone.down, icon: LucideIcons.arrowDown);
+    return null;
+  }
+
   Widget? _change(BuildContext context, KwView v) {
+    if (_gscMode) return null; // the move shown is Search Console's, beside its number (_ownText)
     final ch = v.change;
     if (ch != null) return Change(ch);
     if (v.changeNote != null) return Tag(tr(v.changeNote!));

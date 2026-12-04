@@ -207,6 +207,16 @@ def test_a_page_panel_lists_the_searches_that_bring_it(engine, site):
     assert queries[1]["clicks_before"] == 0 and queries[1]["change"] == 2
 
 
+def test_a_page_panel_counts_its_searches_only_when_search_console_sent_any(engine, site):
+    """"Searches that bring it 0" for a page with 40 clicks (phone app check, 2026-12-04): no query-by-page row at all
+    for the site in the period is nothing read, a blank; a site that has them and none for this page is a real 0."""
+    _shown(engine, site, D1, "https://mine.example/visa/", 4, 40, 4)
+    panel = service.page_detail(_scope(engine), "/visa/", "mine.example")
+    assert panel["queries"] == [] and panel["queries_total"] is None
+    _search(engine, site, D1, "contact us", "https://mine.example/contact/", 9, 90, 1)
+    assert service.page_detail(_scope(engine), "/visa/", "mine.example")["queries_total"] == 0
+
+
 def test_a_page_panel_leaves_a_source_with_nothing_for_it_blank(engine, site):
     _shown(engine, site, D1, "https://mine.example/x/", 3, 9, 4)
     panel = service.page_detail(_scope(engine), "/x/", "mine.example")

@@ -180,10 +180,13 @@
     const clicks = rows.reduce((s, r) => s + (r.clicks || 0), 0);
     const before = compare ? rows.reduce((s, r) => s + (known(r.clicks_before) ? r.clicks_before : 0), 0) : null;
     const change = compare && before ? Math.round(((clicks - before) / before) * 100) : null;
+    // Search Console's per-page rows can start after the period does: this total then counts fewer days than Search's
+    // whole-site clicks, so the card says from when (phone app check, 2026-12-04).
+    const pageFrom = d.gsc_window?.rows_from?.page, late = pageFrom && d.gsc_window?.from && pageFrom > d.gsc_window.from ? pageFrom : null;
     const go = (id) => `data-pg-filter="${id}" aria-pressed="${filter === id}"`;
     const kpis = `<div class="cb-grid cb-kpis okp-kpis okp-pg-kpis">
       ${kpi({ tag: "button", attrs: go(""), label: t("Pages"), value: num(counts[""]), sub: `<b>${num(counts.clicks)}</b> ${t("get clicks")}`, extra: share(pctOf(counts.clicks, counts[""])) })}
-      ${kpi({ label: t("Google clicks"), value: num(clicks), change: pill(change, "%"), sub: compare && before !== null ? `${t("was")} <b>${num(before)}</b>` : t("No earlier period") })}
+      ${kpi({ label: t("Google clicks"), value: num(clicks), change: pill(change, "%"), sub: compare && before !== null ? `${t("was")} <b>${num(before)}</b>` : late ? esc(t("Since {day}").replace("{day}", UI().fmtDay ? UI().fmtDay(late, { day: "numeric", month: "short" }) : late)) : t("No earlier period") })}
       ${compare ? kpi({ tag: "button", attrs: go("losing"), cls: counts.losing ? "okp-warn" : "", label: t("Losing clicks"), value: num(counts.losing), sub: `${t("of")} ${num(counts.clicks)} ${t("with clicks")}` }) : kpi({ tag: "button", attrs: go("noclicks"), label: t("No clicks"), value: num(counts.noclicks), sub: `${t("of")} ${num(counts[""])}` })}
       ${kpi({ tag: "button", attrs: go("noindex"), cls: counts.noindex ? "okp-warn" : "", label: t("Not indexed"), value: num(counts.noindex), sub: `${num(counts.tasks)} ${t(counts.tasks === 1 ? "open task" : "open tasks")} · ${num(counts.links)} ${t("with backlinks")}` })}
     </div>`;
@@ -208,7 +211,7 @@
     const v = (k) => (has(k) ? num(Math.round(sum(k))) : "—");
     const visits = sum("sessions");
     const kpis = `<div class="cb-grid cb-kpis okp-kpis">
-      ${kpi({ label: t("Pages"), value: num(d.total_pages || rows.length), sub: `<b>${num(rows.filter((r) => r.sessions).length)}</b> ${t("with visits")}`, extra: share(pctOf(rows.filter((r) => r.sessions).length, d.total_pages || rows.length)) })}
+      ${kpi({ label: t("Pages"), value: num(d.total_pages || rows.length), sub: rows.some((r) => r.sessions !== null && r.sessions !== undefined) ? `${t("in this period")} · <b>${num(rows.filter((r) => r.sessions).length)}</b> ${t("with visits")}` : t("in this period"), extra: share(pctOf(rows.filter((r) => r.sessions).length, d.total_pages || rows.length)) })}
       ${kpi({ label: t("Visits"), value: v("sessions"), sub: esc(t("Google Analytics")) })}
       ${kpi({ label: esc(t(leadsWord)), value: v("leads"), sub: has("leads") && visits ? `${dec(Math.round((sum("leads") / visits) * 1000) / 10)}${fr() ? " %" : "%"} ${t("of visits")}` : "" })}
       ${kpi({ label: t("Google clicks"), value: v("clicks"), sub: esc(t("Search Console")) })}
@@ -258,6 +261,9 @@
     const kids = d.boxes.filter((b) => b.parent === 0 && b.kind !== "page");
     const loose = d.boxes.filter((b) => b.parent === 0 && b.kind === "page").length;
     const list = kids.map((b) => [esc(t(b.kind === "group" ? "Pages with no folder" : b.label)), b.pages || 0]).concat(loose ? [[esc(t("Pages with no folder")), loose]] : []).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+    // The map's top box (the home page) is one of the Pages counted: its own row, so the rows add up to Pages.
+    const rest = (d.pages || 0) - list.reduce((s, [, n]) => s + n, 0);
+    if (rest > 0) list.push([esc(t(rest === 1 && d.boxes.some((b) => b.kind === "home") ? "Home page" : "Other pages")), rest]);
     const notes = d.boxes.reduce((s, b) => s + (b.notes || 0), 0);
     const total = list.reduce((s, [, n]) => s + n, 0);
     const read = d.links || { read: 0, of: 0 };
@@ -303,8 +309,11 @@
     if (!on() || !sites?.length) return "";
     const upN = sites.filter((s) => s.state === "up").length, downN = sites.filter((s) => s.state === "down").length;
     const outages = sites.reduce((s, x) => s + (x.incidents?.length || 0), 0);
-    const pcts = sites.map((s) => s.uptime_percent).filter(known);
-    const avg = pcts.length ? Math.round((pcts.reduce((s, v) => s + v, 0) / pcts.length) * 10) / 10 : null;
+    // Every check of every site counted once, and never rounded up to 100% when a check failed ("100% · 1 outage").
+    let ups = 0, downs = 0;
+    sites.filter((s) => known(s.uptime_percent)).forEach((s) => (s.days || []).forEach((d) => { ups += d.up || 0; downs += d.down || 0; }));
+    let avg = ups + downs ? Math.round((ups * 1000) / (ups + downs)) / 10 : null;
+    if (avg !== null && downs > 0 && avg >= 100) avg = Math.min(99.99, Math.floor((ups * 10000) / (ups + downs)) / 100);
     const soonest = (key) => sites.map((s) => s[key]).filter((e) => e?.expires).sort((a, b) => a.expires.localeCompare(b.expires))[0];
     const cert = soonest("certificate"), dom = soonest("domain");
     const daysTo = (iso) => Math.round((new Date(`${iso.slice(0, 10)}T00:00:00Z`) - Date.now()) / 86400000);

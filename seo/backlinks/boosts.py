@@ -146,9 +146,13 @@ def _result(conn, row: dict, last_final: date | None, ga4_through: date | None, 
             "days": days, "through": str(end),
         }
     positions = []
+    from seo.metrics.keyword_timeline import Spellings
+
+    # The queries that count for each keyword, any case and any accent (the Keywords columns' rule).
+    spelt = Spellings.many(conn, row["site_id"], set(row["keywords"]), row["started"] - timedelta(days=28), last_final) if last_final and row["keywords"] else {}
     for word in row["keywords"]:
         code3 = codes.get(store.clean_keyword(word).casefold())
-        positions.append({"keyword": word, **_compare(conn, row["site_id"], word, code3, row["started"], last_final)})
+        positions.append({"keyword": word, **_compare(conn, row["site_id"], spelt[word].hashes if word in spelt else [], code3, row["started"], last_final)})
     return {"visits": visits, "positions": positions, "running": row["ended"] is None or row["ended"] >= today}
 
 

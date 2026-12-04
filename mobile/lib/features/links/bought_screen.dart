@@ -27,6 +27,19 @@ String money(num? value, String? currency) {
   return switch (currency) { 'USD' => '\$$n', 'GBP' => '£$n', 'EUR' => '$n €', _ => '$n $currency' };
 }
 
+/// One amount per currency, never added across currencies (bought.py by_currency): ['240 €', '500 AED'], or [] when
+/// no link has that price.
+List<String> perCurrency(Object? groups, String field) => [
+      for (final g in groups.list)
+        if (g.map[field].number != null) money(g.map[field].number, g.map['currency'].str),
+    ];
+
+/// The amounts on one line: "240 € + 500 AED" would read as a sum, so a middle dot; a blank is "—", never 0.
+String moneyLine(Object? groups, String field) {
+  final parts = perCurrency(groups, field);
+  return parts.isEmpty ? '—' : parts.join(' · ');
+}
+
 /// A keyword's Search Console position before → after, with the move (bought-links.js effectCell).
 class EffectText extends StatelessWidget {
   const EffectText(this.e, {super.key});
@@ -72,31 +85,27 @@ class _BoughtSectionState extends ConsumerState<BoughtSection> {
       final budget = d['budget'].map;
       final total = budget['total'].number;
       final t = d['totals'].map;
-      final billed = t['billed'].number ?? 0;
+      final by = t['by_currency'].list;
+      // The budget bar compares only what was billed in the budget's own currency.
+      final billed = by.map((g) => g.map).where((g) => g['currency'].str == cur).map((g) => g['billed'].number).whereType<num>().fold<num>(0, (a, b) => a + b);
+      final pending = t['pending'].integer ?? 0;
+      Widget figure(String label, List<String> lines, {String? note}) => Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: TextStyle(fontSize: 12.5, color: c.text2, fontWeight: FontWeight.w600)),
+              if (lines.isEmpty) Text('—', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: c.muted)),
+              for (final l in lines) Text(l, style: TextStyle(fontSize: lines.length > 1 ? 17 : 22, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()])),
+              if (note != null) Text(note, style: TextStyle(fontSize: 12.5, color: c.muted)),
+            ]),
+          );
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Panel(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(tr('Billed'), style: TextStyle(fontSize: 12.5, color: c.text2, fontWeight: FontWeight.w600)),
-                  Text(money(billed, cur), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                  if (total != null) Text(trf('of {total}', {'total': money(total, cur)}), style: TextStyle(fontSize: 12.5, color: c.muted)),
-                ]),
-              ),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(tr('Real cost'), style: TextStyle(fontSize: 12.5, color: c.text2, fontWeight: FontWeight.w600)),
-                  Text(money(t['cost'].number, cur), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                ]),
-              ),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(tr('Bought links'), style: TextStyle(fontSize: 12.5, color: c.text2, fontWeight: FontWeight.w600)),
-                  Text(Fmt.n(t['links'].number), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                ]),
-              ),
+              figure(tr('Billed'), perCurrency(by, 'billed'), note: total != null ? trf('of {total}', {'total': money(total, cur)}) : null),
+              figure(tr('Real cost'), perCurrency(by, 'cost')),
+              // Pending links (not placed yet) count here but not in Backlinks' Total, which counts placed links only.
+              figure(tr('Bought links'), [Fmt.n(t['links'].number)], note: pending > 0 ? trf('{n} pending', {'n': Fmt.n(pending)}) : null),
             ]),
             if (total != null && total > 0)
               Padding(
@@ -110,7 +119,7 @@ class _BoughtSectionState extends ConsumerState<BoughtSection> {
               TextButton(onPressed: () => _budget(context, site, d), child: Text(total != null ? tr('Change') : tr('Set an overall budget'))),
           ]),
         ),
-        if ((t['billed'].number ?? 0) == 0 && (t['cost'].number ?? 0) == 0)
+        if (by.isEmpty)
           Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: Note(tr('No prices yet: Edit a link to add what you were billed and what it really cost.'))),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -141,7 +150,7 @@ class _BoughtSectionState extends ConsumerState<BoughtSection> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(kw.isEmpty ? tr('No keyword') : kw, style: TextStyle(fontWeight: FontWeight.w700, color: kw.isEmpty ? c.muted : c.text)),
-                    Text('${n == 1 ? tr('1 link') : trf('{n} links', {'n': Fmt.n(n)})} · ${(card['billed'].number ?? 0) != 0 || (card['cost'].number ?? 0) != 0 ? '${money(card['billed'].number, cur)} / ${money(card['cost'].number, cur)}' : '—'}',
+                    Text('${n == 1 ? tr('1 link') : trf('{n} links', {'n': Fmt.n(n)})} · ${card['by_currency'].list.isEmpty ? '—' : '${moneyLine(card['by_currency'], 'billed')} / ${moneyLine(card['by_currency'], 'cost')}'}',
                         style: TextStyle(fontSize: 12.5, color: c.text2)),
                   ]),
                 ),

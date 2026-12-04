@@ -20,7 +20,7 @@ from sqlalchemy import Engine, text
 from seo.backlinks import protect
 from seo.competitors.keywords import require_own
 from seo.metrics import countries
-from seo.metrics.keyword_timeline import _hashes
+from seo.metrics.keyword_timeline import Spellings
 from seo.serp import store
 
 DAYS = 28
@@ -48,9 +48,9 @@ def _last_final(conn, site_id: int) -> date | None:
     return min(found) if found else None
 
 
-def _position(conn, site_id: int, keyword: str, code3: str | None, start: date, end: date) -> dict:
+def _position(conn, site_id: int, hashes: list[str], code3: str | None, start: date, end: date) -> dict:
     """The keyword's impression-weighted position from start to end: its own country when that has rows by `start`."""
-    params = {"s": site_id, "a": start, "b": end, "h": tuple(_hashes(keyword))}
+    params = {"s": site_id, "a": start, "b": end, "h": tuple(hashes) or ("",)}
     if code3:
         first = conn.execute(text("SELECT MIN(day) FROM gsc_query_country WHERE site_id = :s AND country = :c"), {"s": site_id, "c": code3}).scalar()
         if first and first <= start:
@@ -66,7 +66,8 @@ def _position(conn, site_id: int, keyword: str, code3: str | None, start: date, 
     return {"p": round(float(row["p"]), 1) if row["p"] is not None else None, "impressions": int(row["n"] or 0), "scope": "all"}
 
 
-def _compare(conn, site_id: int, keyword: str, code3: str | None, pivot: date, last_final: date | None, after_end: date | None = None) -> dict:
+def _compare(conn, site_id: int, hashes: list[str], code3: str | None, pivot: date, last_final: date | None, after_end: date | None = None) -> dict:
+    """hashes: the md5 of every Search Console query that counts for the keyword (keyword_timeline.Spellings)."""
     """Before = the DAYS days before `pivot`; after = the DAYS days from it (or the DAYS days ending on after_end)."""
     if last_final is None:
         return {"state": "no_data"}
@@ -74,7 +75,7 @@ def _compare(conn, site_id: int, keyword: str, code3: str | None, pivot: date, l
     after = (after_end - timedelta(days=DAYS - 1), after_end) if after_end else (pivot, pivot + timedelta(days=DAYS - 1))
     if after[1] > last_final:
         return {"state": "waiting", "ready_on": str(after[1] + timedelta(days=3))}
-    was, now = _position(conn, site_id, keyword, code3, *before), _position(conn, site_id, keyword, code3, *after)
+    was, now = _position(conn, site_id, hashes, code3, *before), _position(conn, site_id, hashes, code3, *after)
     if was["impressions"] < MIN_IMPRESSIONS or now["impressions"] < MIN_IMPRESSIONS or was["p"] is None or now["p"] is None:
         return {"state": "few", "before": was["p"], "after": now["p"]}
     return {"state": "ok", "before": was["p"], "after": now["p"], "change": round(was["p"] - now["p"], 1), "windows": {"before": [str(d) for d in before], "after": [str(d) for d in after]}}
@@ -86,7 +87,27 @@ def _sum(values) -> float | None:
     return round(sum(known), 2) if known else None
 
 
+def _by_currency(links: list[dict], default: str | None) -> list[dict]:
+    """Prices added up per currency, never across currencies (150 € + AED 500 is not 650 of anything). A price with no
+    currency mark counts in the site's currency (`default`), the one the screen shows it in. Currencies with a price
+    come first, the site's own currency leading."""
+    groups: dict[str | None, list[dict]] = {}
+    for x in links:
+        if x["billed"] is None and x["cost"] is None:
+            continue
+        groups.setdefault(x["currency"] or default, []).append(x)
+    out = [{"currency": cur, "billed": _sum(x["billed"] for x in rows), "cost": _sum(x["cost"] for x in rows), "links": len(rows)} for cur, rows in groups.items()]
+    return sorted(out, key=lambda g: (g["currency"] != default, g["currency"] or ""))
+
+
+def _one_currency(groups: list[dict], field: str) -> float | None:
+    """The plain total, only when every known price of that field is in one currency; otherwise None (see by_currency)."""
+    known = [g for g in groups if g[field] is not None]
+    return known[0][field] if len(known) == 1 else None
+
+
 def bought(engine: Engine, site_id: int) -> dict:
+    budget = protect.get_budget(engine, site_id)
     with engine.connect() as conn:
         site = require_own(conn, site_id)
         links = conn.execute(
@@ -101,6 +122,13 @@ def bought(engine: Engine, site_id: int) -> dict:
             for r in conn.execute(text("SELECT k.id, k.keyword, k.country FROM site_keywords sk JOIN keywords k ON k.id = sk.keyword_id WHERE sk.site_id = :s"), {"s": site_id}).mappings()
         }
         last_final = _last_final(conn, site_id)
+        # Search Console's queries that count for each keyword: any case, any accent, as the Keywords columns count them.
+        dated = [d for d in (_day(link["placed"]) for link in links) if d]
+        spelt = Spellings.many(conn, site_id, {store.clean_keyword(link["keyword"] or "") for link in links} - {""}, min(dated) - timedelta(days=DAYS), last_final) if dated and last_final else {}
+
+        def hashes_of(words: str) -> list[str]:
+            return spelt[words].hashes if words in spelt else []
+
         groups: dict[str, dict] = {}
         for link in links:
             words = store.clean_keyword(link["keyword"] or "")
@@ -115,28 +143,36 @@ def bought(engine: Engine, site_id: int) -> dict:
                 "price_text": link["price_text"], "cost": float(link["cost"]) if link["cost"] is not None else None,
                 "billed_text": link["billed_text"], "billed": float(link["billed"]) if link["billed"] is not None else None,
                 "currency": currency_in(link["price_text"]) or currency_in(link["billed_text"]),
-                "effect": _compare(conn, site_id, words, code3, placed, last_final) if words and placed else {"state": "no_keyword" if not words else "no_date"},
+                "effect": _compare(conn, site_id, hashes_of(words), code3, placed, last_final) if words and placed else {"state": "no_keyword" if not words else "no_date"},
             })
+        seen = defaultdict(int)
+        for group in groups.values():
+            for x in group["links"]:
+                if x["currency"]:
+                    seen[x["currency"]] += 1
+        currency = (budget or {}).get("currency") or (max(seen, key=seen.get) if seen else None)
         cards = []
         for key, group in groups.items():
             dated = [d for d in (_day(x["placed"]) for x in group["links"]) if d]
             first = min(dated) if dated else None
-            billed, cost = _sum(x["billed"] for x in group["links"]), _sum(x["cost"] for x in group["links"])
-            effect = _compare(conn, site_id, group["keyword"], group["code3"], first, last_final, after_end=last_final) if group["keyword"] and first and last_final and last_final >= first else {"state": "no_date" if group["keyword"] else "no_keyword"}
+            money = _by_currency(group["links"], currency)
+            effect = _compare(conn, site_id, hashes_of(group["keyword"]), group["code3"], first, last_final, after_end=last_final) if group["keyword"] and first and last_final and last_final >= first else {"state": "no_date" if group["keyword"] else "no_keyword"}
             cards.append({
                 "keyword": group["keyword"], "keyword_id": group["keyword_id"], "links": group["links"], "count": len(group["links"]),
-                "billed": billed, "cost": cost, "first_placed": str(first) if first else None, "effect": effect,
+                "pending": sum(1 for x in group["links"] if x["status"] == "planned"),
+                "billed": _one_currency(money, "billed"), "cost": _one_currency(money, "cost"), "by_currency": money,
+                "first_placed": str(first) if first else None, "effect": effect,
             })
-    cards.sort(key=lambda c: (-(c["billed"] or c["cost"] or 0), -c["count"], c["keyword"] or "~"))
-    budget = protect.get_budget(engine, site_id)
-    seen = defaultdict(int)
-    for card in cards:
-        for x in card["links"]:
-            if x["currency"]:
-                seen[x["currency"]] += 1
-    currency = (budget or {}).get("currency") or (max(seen, key=seen.get) if seen else None)
+    def at_home(card: dict) -> float:  # the card's price in the site's currency, for the order
+        return max([g["billed"] or g["cost"] or 0 for g in card["by_currency"] if g["currency"] == currency] or [0])
+
+    cards.sort(key=lambda c: (-at_home(c), not c["by_currency"], -c["count"], c["keyword"] or "~"))
+    every = [x for c in cards for x in c["links"]]
+    money = _by_currency(every, currency)
+    # links counts every bought link, pending ones (status planned, not placed yet) too; the Backlinks numbers count only
+    # placed ones (live + lost), so the screen says how many of these are still pending.
     return {
         "site_id": site_id, "host": site["host"], "last_final": str(last_final) if last_final else None, "days": DAYS,
-        "totals": {"links": sum(c["count"] for c in cards), "billed": _sum(c["billed"] for c in cards), "cost": _sum(c["cost"] for c in cards)},
+        "totals": {"links": len(every), "pending": sum(c["pending"] for c in cards), "billed": _one_currency(money, "billed"), "cost": _one_currency(money, "cost"), "by_currency": money},
         "budget": budget, "currency": currency, "currencies": sorted(seen), "cards": cards,
     }

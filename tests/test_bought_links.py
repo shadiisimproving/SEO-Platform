@@ -54,7 +54,8 @@ def test_cards_group_by_keyword_with_both_prices_and_never_found_links(engine, s
     assert [c["keyword"].casefold() for c in answer["cards"]] == ["sofa repair"]
     [card] = answer["cards"]
     assert (card["count"], card["billed"], card["cost"]) == (2, 150.0, 300.0)
-    assert answer["totals"] == {"links": 2, "billed": 150.0, "cost": 300.0} and answer["currency"] == "EUR"
+    assert answer["totals"] == {"links": 2, "pending": 1, "billed": 150.0, "cost": 300.0, "by_currency": [{"currency": "EUR", "billed": 150.0, "cost": 300.0, "links": 2}]}
+    assert answer["currency"] == "EUR" and card["pending"] == 1
 
 
 def test_a_price_nobody_typed_is_blank_never_0(engine, site):
@@ -62,11 +63,30 @@ def test_a_price_nobody_typed_is_blank_never_0(engine, site):
     save(engine, site, domain="a.example", keyword="sofa repair", placed="2026-09-01")
     save(engine, site, domain="b.example", keyword="chairs", placed="2026-09-02", price_text="80 €")
     answer = bought.bought(engine, site)
-    assert answer["totals"] == {"links": 2, "billed": None, "cost": 80.0}
+    assert answer["totals"] == {"links": 2, "pending": 0, "billed": None, "cost": 80.0, "by_currency": [{"currency": "EUR", "billed": None, "cost": 80.0, "links": 1}]}
     cards = {c["keyword"]: c for c in answer["cards"]}
     assert (cards["sofa repair"]["billed"], cards["sofa repair"]["cost"]) == (None, None)
     assert (cards["chairs"]["billed"], cards["chairs"]["cost"]) == (None, 80.0)
     assert [c["keyword"] for c in answer["cards"]] == ["chairs", "sofa repair"]  # the priced card first, as before
+
+
+def test_prices_in_two_currencies_are_never_added_together(engine, site):
+    """Real cost read 740 € for 240 € + AED 500 (phone app check, 2026-12-04): one total per currency, the plain total
+    only when there is one currency. A price with no mark counts in the site's currency."""
+    save(engine, site, domain="a.example", keyword="sofa repair", placed="2026-09-01", price_text="150 €")
+    save(engine, site, domain="b.example", keyword="sofa repair", placed="2026-09-02", price_text="90 €")
+    save(engine, site, domain="c.example", keyword="sofa repair", placed="2026-09-03", price_text="AED 500")
+    save(engine, site, domain="e.example", keyword="sofa repair", placed="2026-09-04", price_text="30")
+    save(engine, site, domain="d.example", keyword="chairs", status="planned")
+    answer = bought.bought(engine, site)
+    assert answer["currency"] == "EUR"
+    assert answer["totals"] == {
+        "links": 5, "pending": 1, "billed": None, "cost": None,
+        "by_currency": [{"currency": "EUR", "billed": None, "cost": 270.0, "links": 3}, {"currency": "AED", "billed": None, "cost": 500.0, "links": 1}],
+    }
+    card = next(c for c in answer["cards"] if c["keyword"] == "sofa repair")
+    assert (card["billed"], card["cost"], [g["currency"] for g in card["by_currency"]]) == (None, None, ["EUR", "AED"])
+    assert [c["keyword"] for c in answer["cards"]] == ["sofa repair", "chairs"]
 
 
 def test_position_before_and_after_each_link_from_search_console(engine, site):

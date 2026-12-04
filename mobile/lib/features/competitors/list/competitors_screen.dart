@@ -317,6 +317,14 @@ class _CompetitorsScreenState extends ConsumerState<CompetitorsScreen> {
     );
   }
 
+  /// "keywords · of 12 tracked": different keywords. When some are tracked on several sites, Keywords' Tracked counts a
+  /// row per site (14), so this says "different keywords" and the reader sees why the two differ.
+  String _ofTracked(Map<String, Object?> cov) {
+    final n = cov['keywords'].number ?? 0, rows = cov['tracked_rows'].number;
+    if (rows != null && rows > n) return trf('of {n} different keywords', {'n': Fmt.n(n)});
+    return '${tr('keywords')} · ${tr('of')} ${Fmt.n(n)} ${tr('tracked')}';
+  }
+
   /// ocean-market.js summaryTop: unknown is unknown (—), never 0; still loading is "…".
   Widget _numbers(BuildContext context, List<Map<String, Object?>> rivals, Map<String, Object?>? kw, Map<String, Object?>? mv, Map<String, Object?>? ln, bool noneOn) {
     final c = C.of(context);
@@ -335,7 +343,7 @@ class _CompetitorsScreenState extends ConsumerState<CompetitorsScreen> {
       NumCard(
         label: tr('They beat you on'),
         value: val(kwTotal, loading: kw == null),
-        under: kw == null ? null : Text(kwTotal == null ? (noneOn ? tr('None tracked for keywords') : tr('None checked yet')) : '${tr('keywords')} · ${tr('of')} ${Fmt.n(kw['coverage'].m['keywords'].number ?? 0)} ${tr('tracked')}', style: TextStyle(color: kwTotal != null && kwTotal > 0 ? c.themText : null)),
+        under: kw == null ? null : Text(kwTotal == null ? (noneOn ? tr('None tracked for keywords') : tr('None checked yet')) : _ofTracked(kw['coverage'].m), style: TextStyle(color: kwTotal != null && kwTotal > 0 ? c.themText : null)),
         selected: _low == 'keywords',
         onTap: () => _jump('keywords'),
       ),

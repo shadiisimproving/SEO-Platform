@@ -64,7 +64,9 @@ def _coverage(checks: list[store.Check], tracked: dict[int, set[int]]) -> dict:
     """What the numbers rest on, said once at the top of the page."""
     dates = sorted(c.checked_at for c in checks)
     return {
-        "keywords": len(tracked), "checked": len({c.keyword_id for c in checks}), "tools": sorted({c.tool for c in checks}),
+        # keywords: different keywords; tracked_rows: one per site that tracks each, as Keywords' Tracked counts them
+        # (a keyword on two sites is one here, two there), so a screen can say why the two differ.
+        "keywords": len(tracked), "tracked_rows": sum(len(sites) for sites in tracked.values()), "checked": len({c.keyword_id for c in checks}), "tools": sorted({c.tool for c in checks}),
         "newest": _iso(dates[-1]) if dates else None, "oldest": _iso(dates[0]) if dates else None,
     }
 

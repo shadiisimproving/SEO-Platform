@@ -96,7 +96,8 @@ class _ContentScreenState extends ConsumerState<ContentScreen> {
     final withVisits = rows.where((r) => (r.n('sessions') ?? 0) > 0).length;
     final leads = leadWord('Leads', d);
     final kpis = KpiGrid([
-      Kpi(label: tr('Pages'), value: Fmt.n(total), sub: Text('${Fmt.n(withVisits)} ${tr('with visits')}')),
+      // Pages with visits or clicks in this period, not every page known (the Pages tab's count): said in the sub.
+      Kpi(label: tr('Pages'), value: Fmt.n(total), sub: Text(has('sessions') ? '${tr('in this period')} · ${Fmt.n(withVisits)} ${tr('with visits')}' : tr('in this period'))),
       Kpi(label: tr('Visits'), value: v('sessions'), sub: Text(tr('Google Analytics'))),
       Kpi(label: tr(leads), value: v('leads'), sub: has('leads') && visits > 0 ? Text('${Fmt.n((sum('leads') / visits * 1000).round() / 10, decimals: 1)}$pctUnit ${tr('of visits')}') : null),
       Kpi(label: tr('Google clicks'), value: v('clicks'), sub: Text(tr('Search Console'))),

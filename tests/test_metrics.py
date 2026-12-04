@@ -159,6 +159,8 @@ def test_conversions_says_when_key_events_are_not_set_up(engine, site):
     _ga4(engine, site, D1, "Direct", "(direct)", "(none)", 20)
     answer = service.conversions(_scope(engine))
     assert answer["key_events_set_up"] is False and answer["sessions"] == 20 and answer["pages"] == []
+    # No page rows from Google Analytics at all: "not read", never "no page had a key event" (phone app check, 2026-12-04).
+    assert answer["pages_read"] is False
 
 
 def test_content_joins_ga4_and_search_console_whatever_the_slash(engine, site):
@@ -176,8 +178,8 @@ def test_content_puts_not_set_last_and_marks_it(engine, site):
     rows = service.content(_scope(engine))["pages"]
     assert [r["path"] for r in rows] == ["/visa/", "/", "(not set)"]  # as Google Analytics wrote them
     assert [r["unknown"] for r in rows] == [False, False, True]
-    pages = service.conversions(_scope(engine))["pages"]
-    assert pages[-1]["unknown"] and not pages[0]["unknown"]
+    answer = service.conversions(_scope(engine))
+    assert answer["pages"][-1]["unknown"] and not answer["pages"][0]["unknown"] and answer["pages_read"] is True
 
 
 def test_content_groups_social_sources_by_network(engine, site):

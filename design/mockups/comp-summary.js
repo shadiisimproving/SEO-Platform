@@ -447,7 +447,8 @@
   const pagesWords = (r) => {
     const c = r.crawl || {};
     if (c.status === "blocked") return t("can't read its pages");
-    const n = c.pages_known ?? c.pages_read;
+    // Pages read and still there, as the competitor's page counts "theirs" (pages_now); the sitemap's count before that.
+    const n = c.pages_now || (c.pages_known ?? c.pages_read);
     return n ? plural(n, "{n} page", "{n} pages") : "";
   };
   /* Who leads, on the card's last line beside Open: three short counts, never a sentence. */

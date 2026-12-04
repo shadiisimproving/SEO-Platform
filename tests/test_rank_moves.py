@@ -124,3 +124,12 @@ def test_by_bucket_positions_match_a_keyword_without_accents_as_rank_trends_does
     row = rankings.gsc_positions(engine, site, END - timedelta(days=14), END)["rows"][f"{site}:{kid}"]
     assert (row["now"], row["now_impressions"]) == (5.0, 280)
     assert row["then"] is None and row["then_impressions"] == 0
+
+
+def test_positions_list_a_sites_keywords_before_search_console_has_any_row(engine, site):
+    """Today said "No keywords tracked yet" for a site whose 5 keywords Keywords listed (phone app check, 2026-12-04): a
+    site without Search Console rows was left out. Its keywords are listed now, each with no position (never 0)."""
+    kid = keyword(engine, site, "golden visa")
+    found = rankings.gsc_positions(engine, site, END - timedelta(days=14), END)
+    assert found["rows"] == {f"{site}:{kid}": {"then": None, "then_impressions": 0, "now": None, "now_impressions": 0, "scope": "all", "move": None}}
+    assert found["through"] == {}

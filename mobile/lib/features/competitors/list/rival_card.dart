@@ -35,7 +35,9 @@ bool firstReadOnly(Map<String, Object?> r, Map<String, Object?>? list) {
 String pagesWords(Map<String, Object?> r) {
   final c = r['crawl'].m;
   if (c['status'] == 'blocked') return tr("can't read its pages");
-  final n = c['pages_known'].integer ?? c['pages_read'].integer;
+  // Pages read and still there: the count the competitor's page shows as "theirs" (profile.crawl_states pages_now).
+  final now = c['pages_now'].integer;
+  final n = now != null && now > 0 ? now : c['pages_known'].integer ?? c['pages_read'].integer;
   return n != null && n > 0 ? plural(n, '{n} page', '{n} pages') : '';
 }
 

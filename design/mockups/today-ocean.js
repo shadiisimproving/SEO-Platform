@@ -75,6 +75,8 @@
   }
   const BUCKETS = [["Top 3", 0, 3.5], ["4 – 10", 3.5, 10.5], ["11 – 20", 10.5, 20.5], ["Lower", 20.5, Infinity]];
   const countIn = (rows, field, lo, hi) => rows.filter((r) => r[field] !== null && r[field] !== undefined && r[field] > lo && r[field] <= hi).length;
+  // A window with no Search Console reading for any keyword is a blank, never 0 (phone app check, 2026-12-04).
+  const hasReading = (rows, field) => rows.some((r) => r[field] !== null && r[field] !== undefined);
   // Keywords on page 1: Search Console average position at most 10.5, now against the day before the period.
   function pageOne(w) {
     const e = ask(positionsPath(w));
@@ -82,11 +84,15 @@
     let body;
     if (e.error) body = `<span class="cb-s">${esc(e.error)}</span>`;
     else if (!rows) body = `<span class="cb-v"><b>—</b></span><span class="cb-s">${t("Loading…")}</span>`;
+    else if (!rows.length) body = `<span class="cb-v"><b>—</b></span><span class="cb-s">${t("No keywords tracked yet.")}</span>`;
+    else if (!hasReading(rows, "now")) body = `<span class="cb-v"><b>—</b></span><span class="cb-s">${t("No Search Console impressions in these 7 days")}</span>`;
     else {
+      const knewThen = hasReading(rows, "then");
       const now = countIn(rows, "now", 0, 10.5), then = countIn(rows, "then", 0, 10.5);
       const share = rows.length ? Math.round((now / rows.length) * 100) : 0, was = rows.length ? Math.round((then / rows.length) * 100) : 0;
-      body = `<span class="cb-v"><b>${num(now)}</b>${pill(now - then)}</span><span class="cb-s">${t("was")} <b>${num(then)}</b> · ${t("of")} ${num(rows.length)} ${t("tracked")}</span>
-        <span class="cb-share" aria-hidden="true"><i class="now" style="width:${share}%"></i><i class="was" style="width:${was}%"></i></span>`;
+      // Search Console's 7-day average, not our rank checks (Keywords' Top 10), so the card says where it comes from.
+      body = `<span class="cb-v"><b>${num(now)}</b>${knewThen ? pill(now - then) : ""}</span><span class="cb-s">Search Console · ${knewThen ? `${t("was")} <b>${num(then)}</b> · ` : ""}${t("of")} ${num(rows.length)} ${t("tracked")}</span>
+        <span class="cb-share" aria-hidden="true"><i class="now" style="width:${share}%"></i>${knewThen ? `<i class="was" style="width:${was}%"></i>` : ""}</span>`;
     }
     return `<a class="card cb-kpi" id="cb-p1" href="#keywords"><span class="cb-l">${t("Keywords on page 1")}</span>${body}</a>`;
   }
@@ -174,7 +180,8 @@
       const rows = Object.values(e.data.rows || {});
       const counts = BUCKETS.map(([label, lo, hi]) => [label, countIn(rows, "now", lo, hi), countIn(rows, "then", lo, hi)]);
       const max = Math.max(1, ...counts.flatMap(([, a, b]) => [a, b]));
-      body = rows.length ? `<div class="cb-ladder">${counts.map(([label, now, then]) => `<div class="cb-rung"><span>${t(label)}</span><span class="cb-pair"><i class="now" style="width:${Math.round((now / max) * 100)}%"></i><i class="was" style="width:${Math.round((then / max) * 100)}%"></i></span><b>${num(now)}<small>${t("was")} ${num(then)}</small></b></div>`).join("")}</div>
+      body = rows.length && !hasReading(rows, "now") && !hasReading(rows, "then") ? `<p class="cb-s">${t("No Search Console impressions in these 7 days")}</p>`
+        : rows.length ? `<div class="cb-ladder">${counts.map(([label, now, then]) => `<div class="cb-rung"><span>${t(label)}</span><span class="cb-pair"><i class="now" style="width:${Math.round((now / max) * 100)}%"></i><i class="was" style="width:${Math.round((then / max) * 100)}%"></i></span><b>${num(now)}<small>${t("was")} ${num(then)}</small></b></div>`).join("")}</div>
         <div class="cb-legend cb-legend-under"><span><i></i>${t("Now")}</span><span><i class="was"></i>${esc(day(shift(w.from, -1)))}</span></div>`
         : `<p class="cb-s">${t("No keywords tracked yet.")}</p>`;
     }
