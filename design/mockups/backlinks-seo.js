@@ -920,6 +920,7 @@
     noteSite: (host, facts) => { if (host && facts) S.sites.set(host, facts); },
     filterRows, filterChips, viewSwitch, trafficTotals, byWebsite, websiteTable, searchBox, resetPages, sortRows, sortHead, nextSort, PAGES, trafficHead, trafficCell, anchorTag, anchorWord, anchorOptions,
     badge, liveNote, authorityCell, authorityOf, authoritySort, scoreCell, panelBlocks, repaint, foundTools, foundButton, foundSeen, reclaimBody, reclaimCount, budgetBar, duplicateNote,
+    answerHtml, needsYou, goTo, // the Links Dashboard's What needs you, and its rows' way into Backlinks (dash-market.js)
     forget: () => { S.reclaim.clear(); S.budgets.clear(); S.effects.clear(); },
   };
 

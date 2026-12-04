@@ -88,8 +88,8 @@
     return card("cbm-moved", "Competitors moved", total ? `${fill("last {n} days", { n: num(st.moveDays) })} · ${num(total)} ${t("changes")}` : "", `<button type="button" class="cb-more" data-cs-jump="moves">${t("All changes")}${icon("chevron-right")}</button>`, body, "cbm-moved-card");
   }
 
-  function summaryTop() {
-    const st = window.COMP?.summaryState?.();
+  function summaryTop(given) {
+    const st = given || window.COMP?.summaryState?.(); // the Competitors Dashboard (dash-market.js) hands its own answers
     if (!st) return "";
     const d = st.data, rivals = st.rivals;
     const kw = d.keywords ? (d.keywords.coverage?.checked > 0 && !st.noneOn ? d.keywords.total : undefined) : null;
@@ -128,10 +128,20 @@
     const total = cons + todo + live + lost;
     const here = UI().state.blSection;
     const btn = ([v, cls, label, go]) => `<button type="button" class="cbm-pipe-b" ${go === "lost" ? 'data-bl-go="lost"' : `data-bl-section="${go}"${go === here ? ' aria-current="true"' : ""}`}><i class="${cls}"></i><span>${esc(t(label))}</span><b>${num(v)}</b>${go === "lost" && v ? `<span class="cbm-st-down">${icon("arrow-down")}${t("lost")}</span>` : ""}</button>`;
-    const html = card("cbm-bl-pipe", "Where your links stand", total ? `${num(total)} ${t("links")}` : "", "",
-      `${split(parts.map(([v, cls, l]) => [v, cls, l]))}<div class="cbm-pipe">${parts.map(btn).join("")}</div>`, "cbm-pipe-card");
+    const html = pipeCard(parts, total, btn);
     top.classList.add("cbm-bl-top");
     top.append(UI().fragment(html));
+  }
+
+  /* The same card from the counts alone (the Links Dashboard, dash-market.js, holds no Backlinks screen to read them from). */
+  function pipeCard(parts, total, btn) {
+    return card("cbm-bl-pipe", "Where your links stand", total ? `${num(total)} ${t("links")}` : "", "",
+      `${split(parts.map(([v, cls, l]) => [v, cls, l]))}<div class="cbm-pipe">${parts.map(btn).join("")}</div>`, "cbm-pipe-card");
+  }
+  function pipe({ cons = 0, todo = 0, live = 0, lost = 0 }) {
+    const parts = [[cons, "cons", "In consideration", "consideration"], [todo, "todo", "To do", "todo"], [live, "live", "Live", "done"], [lost, "lost", "Lost", "lost"]];
+    const btn = ([v, cls, label, go]) => `<button type="button" class="cbm-pipe-b" ${go === "lost" ? 'data-bl-go="lost"' : `data-bl-section="${go}"`}><i class="${cls}"></i><span>${esc(t(label))}</span><b>${num(v)}</b>${go === "lost" && v ? `<span class="cbm-st-down">${icon("arrow-down")}${t("lost")}</span>` : ""}</button>`;
+    return pipeCard(parts, cons + todo + live + lost, btn);
   }
 
   /* ================= Link gaps (comp-gaps.js summaryLine) ================= */
@@ -205,7 +215,7 @@
       <div class="cbm-legend cbm-leg-btns">${parts.map(btn).join("")}</div></div></section>`;
   }
 
-  window.OceanMarket = { on, summaryTop, vsBar, backlinks, gapsTop, aiTop, probeTop, pairsTop, kpi, split, legend, card, mini };
+  window.OceanMarket = { on, summaryTop, vsCard, movedCard, pipe, vsBar, backlinks, gapsTop, aiTop, probeTop, pairsTop, kpi, split, legend, card, mini };
 
   const words = {
     "You vs them": "Vous contre eux", "keywords both of you rank for": "mots-clés où vous êtes tous deux classés", "You ahead": "Vous devant", "They're ahead": "Eux devant",

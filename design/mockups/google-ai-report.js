@@ -44,6 +44,8 @@
     }, 2000);
   };
   // A report for the site picked (or any site, on All sites): the fifth tab shows.
+  // The AI search Dashboard asks the same address (dash-market.js): its answer is kept here, so the area's tab shows.
+  G.seed = (site, d) => { if (G.loading || (G.site === site && G.data)) return; G.site = site; G.data = d; G.error = ""; };
   G.has = () => G.site === (UI().siteIdPicked() || null) && Boolean(G.data?.sites?.length);
 
   const uploadForm = (again) => UI().siteIdPicked()

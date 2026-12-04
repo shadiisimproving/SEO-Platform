@@ -343,6 +343,10 @@
   const brandTab = () => (window.AIBrand ? window.AIBrand.tab() : "");
   /* The simpler screens: each tab's small print goes to the (i) in the card's head instead of a line above the table
      (keep: true for a line that asks for something). Its words, with any hover tip's, as plain sentences. */
+  /* The new side menu (new-menu.js) lists these tabs as the area's own tabs (Dashboard · What AI says · … · Questions to win):
+     the screen then shows the picked tab's full content, and the answer, cards and charts live on the Dashboard (dash-market.js). */
+  const areaTabs = () => simple() && Boolean(window.NEWMENU?.on?.());
+  const TAB_IDS = new Set([...TABS.map(([id]) => id), "report"]);
   let tabInfo = [];
   const plainOf = (html) => {
     const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
@@ -549,6 +553,13 @@
     const counts = { brand: window.AIBrand?.count?.() ?? null, assistants: ga4On ? d.sources.length : null, types: ga4On ? (d.page_types || []).length : null, pages: ga4On ? d.pages.length : null, cited: c.sites.length ? c.sites.reduce((n, x) => n + x.pages.length, 0) : null, questions: c.sites.some((x) => x.queries) ? c.sites.reduce((n, x) => n + (x.queries?.length || 0), 0) : null };
     const badge = (id) => (counts[id] ? ` <span class="n-badge">${num(counts[id])}</span>` : "");
     const info = A.tab === "report" ? tabInfo : A.tab === "brand" ? window.AIBrand?.info?.() || [] : ["Some AI visits show as Direct or Organic Search.", "AI apps often send no referrer, so their visits show as Direct. Clicks from Google's AI Overviews count as Organic Search.", ...tabInfo];
+    // The new side menu: the area's tab row (new-menu.js) holds these tabs, so the card shows the picked one's name and its tools only.
+    if (areaTabs()) {
+      const word = tabs.find(([id]) => id === A.tab)?.[1] || "";
+      return `<section class="card ai-tabs-card ai-tabs-simple ai-tabs-area"><div class="card-head ai-tabs-head"><h2 class="ai-tab-title">${t(word)}${badge(A.tab)}</h2>
+      <span class="end ai-tabs-tools">${UI.info(info)}${A.tab === "brand" ? "" : `<button class="link-btn" data-ai-list>${t("Edit the AI list")}</button><span data-tt-slot=""></span>`}</span></div>
+      <div class="${A.tab === "brand" ? "ab-tab" : ""}" ${A.tab === "report" ? "" : "data-tt-own-count"}>${body}</div></section>`;
+    }
     return `<section class="card ai-tabs-card ai-tabs-simple"><div class="card-head ai-tabs-head"><div class="page-tabs in-card" role="tablist" aria-label="${t("AI search")}">${tabs.map(([id, word]) => `<button class="page-tab tab" role="tab" id="ai-tab-${id}" data-ai-tab="${id}" aria-selected="${A.tab === id}" tabindex="${A.tab === id ? 0 : -1}">${t(word)}${badge(id)}</button>`).join("")}</div>
       <span class="end ai-tabs-tools">${UI.info(info)}${A.tab === "brand" ? "" : `<button class="link-btn" data-ai-list>${t("Edit the AI list")}</button><span data-tt-slot=""></span>`}</span></div>
       <div role="tabpanel" aria-labelledby="ai-tab-${A.tab}" class="${A.tab === "brand" ? "ab-tab" : ""}" ${A.tab === "report" ? "" : "data-tt-own-count"}>${body}</div></section>`;
@@ -628,8 +639,8 @@
   }
 
   // ---- the sources panel -------------------------------------------------------------------------
-  function sourcesPanel(opener) {
-    const d = current(); if (!d) return;
+  function sourcesPanel(opener, given) {
+    const d = given || current(); if (!d) return; // given: the Dashboard's own answer (dash-market.js)
     const row = (src) => {
       const sites = src.sites.length > 1 ? `<ul class="ai-src-sites">${src.sites.map((s) => `<li><span class="mono" dir="ltr">${esc(s.host)}</span> ${chip({ ...src, state: s.state, sites: [s] }, { fix: false, bare: true })}</li>`).join("")}</ul>` : "";
       const bad = src.sites.find((s) => s.state === "failing");
@@ -733,6 +744,7 @@
         const want = A.refocus.tab;
         setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) UI.$(`[data-ai-tab="${want}"]`)?.focus({ preventScroll: true }); }, 0);
       }
+      if (areaTabs()) return wrap(refreshOne(), `<div class="ai-depth">${tabsCard(d)}${A.tab === "brand" ? aioCard(d) : ""}</div>`, d);
       // The new design (Cobalt, ocean-ai-work.js) lays the same parts out its own way: number cards, bars, you vs them.
       if (document.documentElement.dataset.brand === "ocean" && window.OceanAIWork?.ai) {
         return wrap(refreshOne(), window.OceanAIWork.ai(d, { answer, actionsCard, tabsCard, aioCard, ga4Half, clarityHalf, chartCard, stateOf, notReady, mark, pct, share, copilotSpan, NOT_ON }), d);
@@ -842,6 +854,10 @@
     }, 4000);
   }
 
+  // The AI search Dashboard (dash-market.js) draws the same parts, from the same answer.
+  A.parts = { answer, actionsCard, tabsCard, aioCard, ga4Half, clarityHalf, chartCard, stateOf, notReady, mark, pct, share, copilotSpan, NOT_ON, donut, sourcesPanel };
+  A.tabIds = TAB_IDS;
+
   window.SCREENS = window.SCREENS || {};
   window.SCREENS.ai = {
     init(helpers) {
@@ -852,6 +868,9 @@
       window.SCREEN_DATA?.learn?.("ai", (path, d) => { if (path.startsWith("metrics/ai?") && d?.through) UI.range.end("ai", d.through, "Google Analytics"); });
     },
     page: aiPage,
+    // #ai?tab=assistants opens that tab (the area's tabs, new-menu.js); What AI says, the first, needs none.
+    address: () => (A.tab && A.tab !== "brand" ? { tab: A.tab } : {}),
+    fromAddress: (q) => { const id = q.get("tab"); A.tab = id && TAB_IDS.has(id) ? id : "brand"; },
   };
 
   const fr = {

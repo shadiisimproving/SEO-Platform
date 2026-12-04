@@ -813,6 +813,7 @@
   }
 
   // For the address bar: which pair is open, and opening or closing one from an address.
+  COMP.pairVerdict = verdictOf; // the Competitors Dashboard counts who's ahead the same way (dash-market.js)
   COMP.pairShown = () => (COMP.tab !== "pairs" ? null : tab.openPairId ?? S.loadingPair ?? (S.view === "detail" ? S.detail?.id : null));
   /* The pair open inside a profile's Page vs page, for its address (comp-profile-tabs.js), and opening one there. */
   COMP.embedPairShown = () => (COMP.embedded("pairs") ? tab.openPairId ?? S.loadingPair ?? (S.view === "detail" ? S.detail?.id : null) : null);

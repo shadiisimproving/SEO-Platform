@@ -4605,6 +4605,7 @@
     /* export.js: the rows on screen, in their order, and the links scan that is open. */
     exportSeen: () => ({ done: ((rows) => (window.BacklinkSeo.byWebsite() ? rows : blSearched(rows)))(window.BacklinkSeo.filterRows(siteLinks().filter((b) => b.status !== "planned" && (!state.blMediator || b.mediator === state.blMediator)), state.blFilter)).map((b) => b.id), consideration: prospectList().map((p) => p.id), scan: lc.open?.scan?.id ?? null }),
     siteIdPicked: () => (state.site === "all" ? null : window.SITES.find((x) => x.id === state.site)?.realId || null), toBacklink,
+    backlinksState: () => ({ ready: bl.ready, error: bl.error, asked: Boolean(bl.asked), server: bl.server }), // the Links Dashboard (dash-market.js)
     reloadBacklinks: loadRealBacklinks, // another screen moved links into Backlinks (Link gaps → To do), so its lists read again
     siteComing: () => Boolean(wantedSite), // an address named a site that hasn't joined the list yet
     replaceNextUrl: () => { replaceNext = true; }, // the next address replaces this one, so Back doesn't land on a step nobody chose

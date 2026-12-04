@@ -278,7 +278,7 @@
     if (e.target.closest?.("[data-ow-write]")) document.getElementById("nv-write")?.click();
   });
 
-  window.OceanAIWork = { on, ai, tasksSummary };
+  window.OceanAIWork = { on, ai, aiKpis, aiHero, vsCard, tasksSummary };
 
   const words = {
     "Week of {d}": "Semaine du {d}", "Week": "Semaine", "Show table": "Voir le tableau", "Which assistants": "Quels assistants", "Source": "Source", "You vs them": "Vous ou eux", "in AI answers": "dans les réponses des IA",
