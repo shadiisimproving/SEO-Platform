@@ -610,9 +610,10 @@ class _RivalRowState extends ConsumerState<_RivalRow> {
                                 siteId: asInt(r['site_id']),
                                 about: TaskAbout(
                                   pages: [myPath],
-                                  main: 'competitor',
+                                  // The server links a task to a competitor by its id (seo/tasks/service.py), as the web's COMP.aboutRival does.
+                                  main: asInt(r['competitor_id']) == null ? 'page' : 'competitor',
                                   items: [
-                                    {'kind': 'competitor', 'ref': host, 'label': host},
+                                    if (asInt(r['competitor_id']) != null) {'kind': 'competitor', 'ref': '${asInt(r['competitor_id'])}', 'label': host},
                                   ],
                                   source: {
                                     'type': 'competitor',
