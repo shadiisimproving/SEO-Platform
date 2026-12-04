@@ -305,6 +305,7 @@
     after: () => drawChart(),
   };
   COMP.addTab(tab);
+  window.CompAI = { trendBlock, chartSvg }; // the Keywords Dashboard tab draws the same Over time chart (2026-12-04)
 
   Object.assign(window.FR, {
     "AI Overview watch": "Suivi des aperçus IA",

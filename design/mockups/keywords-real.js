@@ -2491,6 +2491,15 @@
       $("#dlg").addEventListener("close", () => { if (back?.isConnected) back.focus({ preventScroll: true }); }, { once: true });
       return true;
     },
+    /* The Keywords Dashboard tab (dash-keywords-pages.js): what OceanKP.keywords needs, from a rankings answer, on one engine. */
+    dashArgs(data, e = "google") {
+      const host = UI.siteHostPicked();
+      const all = (data?.rows || []).filter((row) => !host || row.site === host);
+      const view = (row) => row.engines?.[e] || {}, good = (row) => (view(row).main?.status === "ok" ? view(row).main.p : null);
+      let change = 0, compared = 0;
+      all.forEach((r) => { if (!view(r).move) return; compared += 1; change += top10Step(view(r)); });
+      return { all, e, engine: e, good, moved: { change, compared }, gsc: e === "google" && kwbSource() === "gsc", through: data?.data_through, engineName: name(e), brand: brandLabel };
+    },
     /* Open one keyword's panel from anywhere: Keywords opens on its site, and the panel opens once the rows are in. */
     open({ keywordId = null, keyword = "", host = null } = {}) {
       if (host) UI.pickSite(host);

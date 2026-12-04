@@ -316,8 +316,9 @@
     const urgent = vm.todo.filter((item) => item.severity !== "info").length;
     const hasData = r.leads.value !== null || r.visits.value !== null || r.clicks.value !== null;
     const stopped = vm.googleStopped && r.through ? ` ${t("Google numbers stop at")} ${esc(day(r.through))}.` : "";
-    // Keywords moved to the Keywords by ranking card (2026-11-20), so the pair below keeps the pages.
-    const ranks = window.RankTrends ? window.RankTrends.card("today") : "";
+    // Keywords moved to the Keywords by ranking card (2026-11-20), so the pair below keeps the pages. The card itself lives on
+    // the Keywords Dashboard tab since 2026-12-04 (owner: shown only on Keywords): Today keeps one line that leads to it.
+    const ranks = window.RankTrends ? `<p class="today-rank-link"><button type="button" class="link-btn" data-go="keywords-dash" data-nm-route="keywords-dash">${esc(t("Keywords by ranking"))}${UI().icon("arrow-right")}</button></p>` : "";
     const pagesOnly = (mixed, pages) => (ranks ? pages || mixed.filter((m) => m.type !== "keyword") : mixed);
     const goingDown = pagesOnly(vm.goingDown, vm.pagesDown), goingUp = pagesOnly(vm.goingUp, vm.pagesUp);
     const anyMove = goingDown.length || goingUp.length;

@@ -60,10 +60,12 @@
   /* ================= Keywords ================= */
   const held = new Map(); // Search Console positions, per address, asked once
   function ask(path, redraw) {
-    if (held.has(path)) return held.get(path);
-    const entry = { data: undefined, error: null };
+    // Each screen that asked is told when the answer lands (Keywords, and the Keywords Dashboard tab since 2026-12-04).
+    if (held.has(path)) { const known = held.get(path); if (known.data === undefined && !known.error) known.told.add(redraw); return known; }
+    const entry = { data: undefined, error: null, told: new Set([redraw]) };
     held.set(path, entry);
-    window.COMP.api("GET", path).then((d) => { entry.data = d; redraw(); }).catch((e) => { entry.error = e.message; redraw(); });
+    const tell = () => entry.told.forEach((f) => { try { f(); } catch (err) { console.error(err); } });
+    window.COMP.api("GET", path).then((d) => { entry.data = d; tell(); }).catch((e) => { entry.error = e.message; tell(); });
     return entry;
   }
   ["seocc:sources-changed", "seocc:site-added", "keywords:changed"].forEach((name) => window.addEventListener(name, () => held.clear()));
@@ -76,13 +78,13 @@
   /* Where the positions come from: Search Console on the Google tab when the ranking chosen is Search Console (the same
      rule as the Up / Down chips), our own checks otherwise. Each answer: [{ row, now, was }] with now/was a position,
      Infinity for "checked, not found", null for no reading. */
-  function readings(c) {
+  function readings(c, redraw = kwFill) {
     if (c.gsc) {
       const through = String(c.through || "").slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(through)) return { state: "none" };
       const site = UI().siteIdPicked?.();
       const path = `rankings/positions?${site ? `site_id=${site}&` : ""}then=${shift(through, -28)}&to=${through}`;
-      const e = ask(path, () => kwFill());
+      const e = ask(path, redraw);
       if (e.error) return { state: "error", error: e.error };
       if (!e.data) return { state: "loading" };
       const rows = e.data.rows || {};
@@ -156,6 +158,14 @@
     </section>`;
     const r = readings(c);
     return `${kpis}<div class="cb-grid okp-row2" id="okp-kw-row">${ladderCard(c, r)}${movesCard(c, r)}</div>`;
+  }
+  /* The Keywords Dashboard tab (dash-keywords-pages.js): the same four cards, ladder and biggest moves, each on its own. */
+  function keywordsDash(c, redraw) {
+    if (!on()) return null;
+    const html = keywords(c);
+    const kpis = html.slice(0, html.indexOf('<div class="cb-grid okp-row2"'));
+    const r = readings(c, redraw);
+    return { kpis, ladder: ladderCard(c, r), moves: movesCard(c, r) };
   }
   function kwFill() {
     if (!kwLast || !on() || UI().state.route !== "keywords") return;
@@ -368,6 +378,7 @@
   wrapContent();
 
   window.OceanKP = { on, keywords, pages, siteMap, healthTop, uptimeTop };
+  Object.assign(window.OceanKP, { keywordsDash, contentTop }); // the Keywords and Pages Dashboard tabs (2026-12-04)
 
   const words = {
     "Keyword positions": "Positions des mots-clés", "Biggest moves": "Plus gros mouvements", "Going down": "En baisse", "Lower": "Plus bas", "Lower or not found": "Plus bas ou absent",

@@ -1,4 +1,5 @@
-// The Keywords by ranking card on Today, Keywords and Overview, the way a person uses it, with screenshots to look at.
+// The Keywords by ranking card on the Keywords Dashboard tab, Keywords and Overview (on Today since 2026-12-04 only a line
+// that leads to it: the owner shows the card on Keywords only), the way a person uses it, with screenshots to look at.
 // Needs the real app on the fake internet, on a database of your own:
 //   DB_NAME_TEST=test_ranktrends_ui_test .venv/bin/python tests/ui/app_server.py --port 8296 --slow 0
 // Run: SEOCC_REAL_DEFAULT=1 node tests/ui/flow_rank_trends.cjs <screenshots folder> http://127.0.0.1:8296/
@@ -38,27 +39,36 @@ const facts = (page) => page.evaluate((sel) => {
   await page.evaluate(() => { try { localStorage.removeItem("seocc2-kwb-source"); } catch { /* none kept */ } });
   await page.reload();
 
-  // ---- Today ----------------------------------------------------------------------------------------
+  // ---- Today: one line that leads to the card, on the Keywords Dashboard tab (2026-12-04) --------------
+  await page.waitForSelector(".today-rank-link [data-go], .today-moves, .cb-kpis", { timeout: 15000 });
+  await page.waitForTimeout(800);
+  const today = await page.evaluate((sel) => ({ copies: document.querySelectorAll(sel).length, link: document.querySelector(".today-rank-link [data-go]")?.textContent.trim() || "", keywordInMoves: [...document.querySelectorAll(".today-moves .rows li")].some((li) => li.querySelector("[data-today-keyword]")) }), CARD);
+  check(today.copies === 0 && /Keywords by ranking/.test(today.link), `Today: no card, one line "Keywords by ranking" instead (${today.copies}, ${today.link})`);
+  check(!today.keywordInMoves, "Today: Going down and Going up keep the pages only");
+  await page.click(".today-rank-link [data-go]");
+  await page.waitForFunction(() => location.hash.startsWith("#keywords-dash"), null, { timeout: 10000 });
+  check(true, "Today's line opens the Keywords Dashboard tab");
+
+  // ---- the card, on the Keywords Dashboard tab --------------------------------------------------------
   await ready(page);
   let f = await facts(page);
-  check(f.copies === 1 && f.tab === "top" && f.source === "gsc" && /Top · Search Console/.test(f.face), `Today: one card, on Top, on Search Console by default (${f.copies}, ${f.tab}, ${f.source})`);
-  check(f.note.includes("Search Console"), "Today: on Search Console the foot says so");
+  check(f.copies === 1 && f.tab === "top" && f.source === "gsc" && /Top · Search Console/.test(f.face), `Keywords dashboard: one card, on Top, on Search Console by default (${f.copies}, ${f.tab}, ${f.source})`);
+  check(f.note.includes("Search Console"), "Keywords dashboard: on Search Console the foot says so");
   await choose(page, "data-rt-source", "checks");
   f = await facts(page);
   check(f.source === "checks", "Our checks from the View menu");
-  check(f.rows.length > 0 && f.rows.length <= 5, `Today: at most 5 rows first (${f.rows.length})`);
+  check(f.rows.length > 0 && f.rows.length <= 5, `Keywords dashboard: at most 5 rows first (${f.rows.length})`);
   const places = f.rows.map((r) => Number(r.pos.slice(1)));
-  check(places.every((p, i) => !i || p >= places[i - 1]), `Today: Top is best placed first (${places.join(", ")})`);
-  check(f.note.includes("Google"), "Today: the foot says where the numbers come from");
-  check(f.atRest === 1 && /Top · Our checks/.test(f.face), `Today: one control at rest besides the keywords, View, naming what is shown (${f.atRest}, ${f.face})`);
+  check(places.every((p, i) => !i || p >= places[i - 1]), `Keywords dashboard: Top is best placed first (${places.join(", ")})`);
+  check(f.note.includes("Google"), "Keywords dashboard: the foot says where the numbers come from");
+  check(f.atRest === 1 && /Top · Our checks/.test(f.face), `Keywords dashboard: one control at rest besides the keywords, View, naming what is shown (${f.atRest}, ${f.face})`);
   await openView(page);
   const menuWords = await page.locator("#popover").innerText();
   check(/Trending up/.test(menuWords) && /Search Console/.test(menuWords) && /All keywords/.test(menuWords) && await page.evaluate(() => document.activeElement?.dataset.rtTab === "top"), `View opens the menu on the chosen list (${menuWords.replace(/\s+/g, " ")})`);
-  await page.locator("#popover").screenshot({ path: `${out}/today-menu.png` });
+  await page.locator("#popover").screenshot({ path: `${out}/kwdash-menu.png` });
   await page.keyboard.press("Escape"); await page.waitForTimeout(200);
   check(!(await page.$("#popover")) && await page.evaluate(() => document.activeElement?.hasAttribute("data-rt-view")), "Escape closes it, back on View");
-  check(!f.keywordInMoves, "Today: Going down and Going up keep the pages only");
-  await page.locator(CARD).screenshot({ path: `${out}/today-top.png` });
+  await page.locator(CARD).screenshot({ path: `${out}/kwdash-top.png` });
 
   await choose(page, "data-rt-tab", "up");
   f = await facts(page);
@@ -69,7 +79,7 @@ const facts = (page) => page.evaluate((sel) => {
   await page.click('#popover [data-rt-tab="down"]'); await page.waitForTimeout(300);
   f = await facts(page);
   check(f.tab === "down" && f.rows.every((r) => r.down), "Trending down from the keyboard-opened menu, and every row went down");
-  await page.locator(CARD).screenshot({ path: `${out}/today-down.png` });
+  await page.locator(CARD).screenshot({ path: `${out}/kwdash-down.png` });
 
   // ---- the switch -------------------------------------------------------------------------------------
   await choose(page, "data-rt-source", "gsc");
@@ -78,7 +88,7 @@ const facts = (page) => page.evaluate((sel) => {
   const allGo = await page.getAttribute("#popover .rt-all", "data-go").catch(() => null);
   await page.keyboard.press("Escape");
   check(f.source === "gsc" && f.note.includes("Search Console") && allGo === "overview", `Search Console: its own note, and All queries goes to Overview (${allGo})`);
-  await page.locator(CARD).screenshot({ path: `${out}/today-search-console.png` });
+  await page.locator(CARD).screenshot({ path: `${out}/kwdash-search-console.png` });
 
   // ---- Keywords: the one choice is remembered, the table follows it, and the card doesn't link to the screen it is on -----
   const chipTip = () => page.getAttribute('.kw-chips [data-filter="up"], #kw-tiles [data-filter="up"], [data-filter="up"]', "data-tip").catch(() => "");
