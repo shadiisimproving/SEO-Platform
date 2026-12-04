@@ -448,6 +448,7 @@
     return head + failed + reader + (ordinary ? verdict(run) : "") + `<div class="ab-pick-row">${aiSwitch(run)}</div>` + (ordinary ? aiTable(run) + pickedLine(run) + points(run) : "") + headToHead(d, run) + (ordinary ? rivals(run) + sourcesBlock(run) + sinceBlock(d) : "") + note;
   }
   B.tab = tab;
+  B.verdict = verdict; // the AI search Dashboard's What AI says card (dash-market.js)
   B.info = () => ["Each AI is asked your questions once, signed out, only when you press the button.", "Tone: each answer that names you counts positive 1, neutral ½, negative 0; the score is their average.", "Sources: every site an answer cites, yours marked You.",
     "On your site?: each point is looked for in the pages of your site the app has read. Said: a page says it. Hinted: a page touches on it. Missing: no page says it.",
     "You or them?: x / y counts the points your site says or hints at, of the points the AIs made."];

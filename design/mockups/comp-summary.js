@@ -1130,6 +1130,9 @@
   };
   COMP.addTab(tab);
   /* What the new design's summary cards read (ocean-market.js): the same answers, never asked again. */
+  /* The Competitors Dashboard's See all: the part of the lower card to open on (dash-market.js), and its small graph. */
+  COMP.summaryLow = (part) => { if (LOW.some(([id]) => id === part)) S.low = part; };
+  COMP.movesLine = movesLine;
   COMP.summaryState = () => ({ data: S.data, rivals: S.data.rivals ? allRivals() : null, site: S.site, low: S.low, moveDays: S.data.moves?.days || S.mvDays, line: movesLine(S.data.moves), noneOn: S.data.keywords ? noneOn() : false });
 
   function bindEvents() {

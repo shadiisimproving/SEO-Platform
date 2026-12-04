@@ -40,7 +40,8 @@
     { group: "Market" },
     { id: "competitors", label: "Competitors", icon: "crosshair", tabs: [["Dashboard", "competitors-dash"], ["Competitors", "competitors"]] },
     { id: "links", label: "Links", icon: "link-2", tabs: [["Dashboard", "links-dash"], ["Backlinks", "backlinks"], ["Link gaps", "competitors", "gaps"]] },
-    { id: "ai", label: "AI search", icon: "sparkles", tabs: [["Dashboard", "ai-dash"], ["AI search", "ai"]] },
+    // AI search's own tabs are the area's tabs (2026-12-04): the third part is the screen's tab (ai-search-view.js A.tab).
+    { id: "ai", label: "AI search", icon: "sparkles", tabs: [["Dashboard", "ai-dash"], ["What AI says", "ai", "brand"], ["Assistants", "ai", "assistants"], ["Page types", "ai", "types"], ["Landing pages", "ai", "pages"], ["Cited pages", "ai", "cited"], ["Questions to win", "ai", "questions"], ["Google AI report", "ai", "report"]] },
     { group: "Team" },
     { id: "work", label: "Work", icon: "square-check", tabs: [["Tasks", "tasks"], ["Notes", "notes"], ["Resources", "resources"], ["Social", "social"]] },
   ];
@@ -61,15 +62,25 @@
     }
     return null;
   };
-  const areaOf = (route) => tabOf(route, route === "competitors" ? compTab() : null)?.area || null;
+  const aiTab = () => (window.AISearch?.tab && window.AISearch.tabIds?.has(window.AISearch.tab) ? window.AISearch.tab : "brand");
+  const subOf = (route) => (route === "competitors" ? compTab() : route === "ai" ? aiTab() : null);
+  const areaOf = (route) => tabOf(route, subOf(route))?.area || null;
   const mayRoute = (route, built) => built.has(route) && (!window.ACCESS || window.ACCESS.can(route));
-  const tabsFor = (a, built) => a.tabs.filter(([, r]) => mayRoute(r, built));
+  // Google's AI report is a tab once one is uploaded (google-ai-report.js).
+  const shown = ([, r, c]) => !(r === "ai" && c === "report") || Boolean(window.GoogleAIReport?.has?.());
+  const tabsFor = (a, built) => a.tabs.filter((tab) => mayRoute(tab[1], built) && shown(tab));
 
   /* Open a tab: a Competitors tab is chosen first, then the screen opens as the side menu always did (go keeps the site). */
   /* A Competitors tab opens through its address (#competitors/gaps?site=…), exactly as the app's own links to it always did:
      on All sites that address takes a site, where setting the tab directly fell back to the All-my-sites summary. */
   function open(route, comp) {
     const UI = window.UI;
+    // An AI search tab: the screen opens on it, on the site (or All sites) already picked.
+    if (route === "ai" && comp) {
+      if (window.AISearch) window.AISearch.tab = comp;
+      if (UI.state.route === "ai") UI.render(); else UI.go("ai");
+      return;
+    }
     let host = UI.siteHostPicked?.();
     // These tabs work on one site. On All sites, the site last used (or the oldest) is picked, and said out loud, as
     // Competitors already does when one of its tabs moves the app to one site.
@@ -100,7 +111,7 @@
   /* The area's tabs, under the screen's head. One tab only: no row. */
   function decorate(page, route, built) {
     if (!on() || !page) return;
-    const found = tabOf(route, route === "competitors" ? compTab() : null);
+    const found = tabOf(route, subOf(route));
     if (!found) return;
     const tabs = tabsFor(found.area, built);
     if (tabs.length < 2) return;
@@ -138,7 +149,7 @@
 
   // Words for the areas and tabs that the app didn't have yet.
   window.FR = window.FR || {};
-  Object.entries({ Dashboard: "Tableau de bord", Results: "Résultats", Market: "Marché", Team: "Équipe", Traffic: "Trafic", Search: "Recherche", Links: "Liens", Work: "Travail", Leads: "Demandes", "Check any keyword": "Vérifier un mot-clé", "{n} to fix in Site health": "{n} à corriger dans Santé du site", "Open Site health": "Ouvrir Santé du site" })
+  Object.entries({ Dashboard: "Tableau de bord", Results: "Résultats", Market: "Marché", Team: "Équipe", Traffic: "Trafic", Search: "Recherche", Links: "Liens", Work: "Travail", Leads: "Demandes", "Check any keyword": "Vérifier un mot-clé", "{n} to fix in Site health": "{n} à corriger dans Santé du site", "Open Site health": "Ouvrir Santé du site", "What AI says": "Ce que dit l'IA", "Assistants": "Assistants", "Page types": "Types de pages", "Landing pages": "Pages d'arrivée", "Cited pages": "Pages citées", "Questions to win": "Questions à gagner", "Google AI report": "Rapport IA de Google" })
     .forEach(([k, v]) => { if (!(k in window.FR)) window.FR[k] = v; });
 
   /* The way back (owner, 2026-11-26: "we will have option to return to the old design"): one item in the account menu
