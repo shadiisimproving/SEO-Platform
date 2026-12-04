@@ -216,7 +216,35 @@
   function recordOf(table, tr) {
     const head = headRowOf(table), labels = dataCells(head).map(headLabel), cells = dataCells(tr), texts = cells.map(cellText);
     const lines = labels.map((label, i) => (label && !EMPTY.test(texts[i] || "") ? `${label}: ${texts[i]}` : null)).filter(Boolean);
-    return { where: whereOf(table, tr, labels, texts), context: lines.join("\n") };
+    return { where: whereOf(table, tr, labels, texts), context: lines.join("\n"), nums: numsOf(labels, texts) };
+  }
+  /* The totals the "N selected" bar adds up (owner, 2026-12-04: "I want a number when I select"). Only columns that count
+     things: a position, a rate, a share, a change or a score added up means nothing, so those are left out. */
+  const NOT_SUMMED = /position|pos\.?$|rate|share|change|ctr|authority|\bDA\b|\bPA\b|spam|score|rank|depth|age|since|checked|trend|%|#|vs|was|before/i;
+  function toNumber(text) {
+    let v = String(text || "").replace(/[\s\u00a0\u202f]/g, "");
+    if (!/^[+−-]?[\d.,]+$/.test(v)) return null;
+    v = v.replace("−", "-");
+    if (v.includes(",") && v.includes(".")) v = v.replace(/,/g, "");
+    else if (/^-?\d{1,3}(,\d{3})+$/.test(v)) v = v.replace(/,/g, "");
+    else v = v.replace(",", ".");
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+  function numsOf(labels, texts) {
+    const out = {};
+    labels.forEach((label, i) => {
+      if (!label || NOT_SUMMED.test(label)) return;
+      const n = toNumber(texts[i]);
+      if (n !== null) out[label] = n;
+    });
+    return out;
+  }
+  function totalsOf(records) {
+    const list = [...records];
+    if (!list.length) return [];
+    const labels = Object.keys(list[0].nums || {}).filter((label) => list.every((r) => r.nums && label in r.nums));
+    return labels.slice(0, 4).map((label) => [label, list.reduce((sum, r) => sum + r.nums[label], 0)]);
   }
   /* A screen whose own picks reach past the page on show (Keywords' "Select all") names the picked rows itself. Each is read
      through the screen's own row drawing, the way a filter reads rows that aren't shown, so its note matches a ticked row's. */
@@ -238,11 +266,13 @@
 
   function paintBar() {
     let bar = document.getElementById("tt-bar");
-    if (window.ACCESS && !window.ACCESS.canEdit("notes")) { bar?.remove(); return; } // "Add a note" needs Notes, Can edit
+    const canNote = !window.ACCESS || window.ACCESS.canEdit("notes"); // "Add a note" needs Notes, Can edit
     if (!picked.size) { bar?.remove(); return; }
-    if (!bar) { bar = document.createElement("div"); bar.id = "tt-bar"; bar.className = "selbar cg-selbar tt-bar"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", t("selected")); document.body.append(bar); }
-    U().setHTML(bar, `<b class="cg-sel-count">${num(picked.size)} ${t("selected")}</b>
-      <button type="button" class="btn btn-main btn-small" data-tt-note>${U().icon("pencil")}${t("Add a note")}</button>
+    if (!bar) { bar = document.createElement("div"); bar.id = "tt-bar"; bar.className = "selbar cg-selbar tt-bar"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", t("selected")); bar.setAttribute("aria-live", "polite"); document.body.append(bar); }
+    const fmt = (n) => (Number.isInteger(n) ? num(n) : num(Math.round(n * 10) / 10));
+    const totals = totalsOf(picked.values()).map(([label, n]) => `<span class="tt-total"><span>${esc(label)}</span><b>${fmt(n)}</b></span>`).join("");
+    U().setHTML(bar, `<b class="cg-sel-count">${num(picked.size)} ${t("selected")}</b>${totals ? `<span class="tt-totals">${totals}</span>` : ""}
+      ${canNote ? `<button type="button" class="btn btn-main btn-small" data-tt-note>${U().icon("pencil")}${t("Add a note")}</button>` : ""}
       <button type="button" class="icon-btn" data-tt-clear-picks aria-label="${t("Clear selection")}" data-tip="${t("Clear selection")}">${U().icon("x")}</button>`);
   }
   function paintTicks(table, key, rows) {
@@ -495,7 +525,6 @@
     });
   }
   function addTicks(table, head, rows) {
-    if (window.ACCESS && !window.ACCESS.canEdit("notes")) return; // the ticks only lead to "Add a note"
     if (!head.querySelector(":scope > .tt-pick")) {
       const th = document.createElement("th");
       th.scope = "col";
@@ -563,12 +592,31 @@
       table._ttArranged = active(st);
     }
     if (!ownTicks) paintTicks(table, key, rows);
+    numberRows(table, rows);
     const quiet = simple(), host = quiet ? slotFor(table, key) || cardHeadFor(table) : null;
     if (canArrange) paintTools(table, key, st, paged ? st.all.length : rows.length, host, !!table.closest("[data-tt-filter-off]"));
     if (!quiet) return;
     if (ownTicks) markOwnTicks(head, rows);
     const total = paged ? Number(footOf(table)?.dataset.tpTotal ?? st.count ?? st.all.length) : rows.filter((tr) => !tr.hidden).length;
     paintCount(table, key, total, host);
+  }
+  /* Row numbers (owner, 2026-12-04: "a numbers row so I can know"): 1, 2, 3… in the order shown, after sorting and
+     filtering; page 2 of 25 rows starts at 26. Drawn in the tick cell, so no column is added and nothing that reads the
+     cells (Filter, Export, notes) sees them. */
+  function numberRows(table, rows) {
+    const from = Number(footOf(table)?.dataset.tpFrom) || 0;
+    const set = new Set(rows);
+    let n = from;
+    [...table.tBodies].flatMap((body) => [...body.rows]).forEach((tr) => {
+      if (!set.has(tr)) return;
+      const cell = tr.querySelector(":scope > .tt-pick, :scope > .tt-own-pick") || tr.querySelector(":scope > td:first-child:has(input[type=checkbox])");
+      if (!cell) return;
+      if (tr.hidden) { delete cell.dataset.n; return; }
+      n += 1;
+      cell.dataset.n = num(n);
+      cell.classList.add("tt-num");
+    });
+    table.classList.add("tt-numbered");
   }
   function syncOwn(table, key, rows) {
     rows.forEach((tr) => {

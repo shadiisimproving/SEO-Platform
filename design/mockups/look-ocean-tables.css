@@ -216,3 +216,29 @@ html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr { scr
   html[data-brand="ocean"] table.data:is(.pt-vs, .cp-facts):not(#tb) > :is(thead, tbody) > tr > :first-child { padding-left: 0; }
 }
 html[data-brand="ocean"] table.data.pt-vs:not(#tb) > tbody > tr > th[scope="row"] { font-size: 13px; }
+
+/* Row numbers and the totals of ticked rows (owner, 2026-12-04: "a number when I select", "a numbers row so I can know").
+   table-tools.js writes each row's number in its tick cell (data-n). At rest the number shows; pointing at the row, ticking
+   one, or a ticked row shows the box in its place. Touch screens show both. */
+table.tt-numbered > tbody > tr > .tt-num { position: relative; min-width: 34px; }
+table.tt-numbered > tbody > tr > .tt-num::before {
+  content: attr(data-n); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 11.5px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none;
+  transition: opacity 120ms ease;
+}
+table.tt-numbered > tbody > tr > .tt-num input[type="checkbox"] { position: relative; z-index: 1; opacity: 0 !important; transition: opacity 120ms ease; }
+table.tt-numbered > tbody > tr:is(:hover, :focus-within, .is-picked) > .tt-num::before,
+table.tt-numbered.tt-some > tbody > tr > .tt-num::before,
+table.tt-numbered > tbody > tr > .tt-num:has(input:checked)::before { opacity: 0; }
+table.tt-numbered > tbody > tr:is(:hover, :focus-within, .is-picked) > .tt-num input[type="checkbox"],
+table.tt-numbered.tt-some > tbody > tr > .tt-num input[type="checkbox"],
+table.tt-numbered > tbody > tr > .tt-num input[type="checkbox"]:checked { opacity: 1 !important; }
+@media (hover: none), (pointer: coarse) {
+  table.tt-numbered > tbody > tr > .tt-num { min-width: 52px; }
+  table.tt-numbered > tbody > tr > .tt-num::before { opacity: 1 !important; justify-content: flex-start; padding-left: 4px; }
+  table.tt-numbered > tbody > tr > .tt-num input[type="checkbox"] { opacity: 1 !important; margin-left: 22px !important; }
+}
+.tt-bar .tt-totals { display: inline-flex; align-items: center; gap: 14px; margin: 0 6px; }
+.tt-bar .tt-total { display: inline-flex; align-items: baseline; gap: 5px; font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
+.tt-bar .tt-total b { font-size: 13.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .tt-bar .tt-totals { display: none; } }

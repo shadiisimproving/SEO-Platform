@@ -65,7 +65,7 @@
     const per = v.total > PER[0] ? `<label class="tp-per"><span class="sr">${t("Rows per page")}</span><select class="select" data-tp-key="${k}" data-tp-per>${PER.map((n) => `<option value="${n}" ${s.per === n ? "selected" : ""}>${num(n)} ${t("per page")}</option>`).join("")}</select></label>` : "";
     const cut = capped ? `<span class="tp-capped">${esc(capped)}</span>` : "";
     const quiet = v.pages === 1 && v.total <= PER[0] && !capped;
-    return `<div class="tp-foot" data-tp-foot="${k}"${footMarks(v, quiet)}><span class="tp-range">${num(v.from + 1)}–${num(v.from + v.rows.length)} ${t("of")} ${num(v.total)}${noun ? ` ${esc(noun)}` : ""}</span>${pager}${per}${cut}</div>`;
+    return `<div class="tp-foot" data-tp-foot="${k}" data-tp-from="${v.from}"${footMarks(v, quiet)}><span class="tp-range">${num(v.from + 1)}–${num(v.from + v.rows.length)} ${t("of")} ${num(v.total)}${noun ? ` ${esc(noun)}` : ""}</span>${pager}${per}${cut}</div>`;
   }
 
   function search(key, placeholder) {

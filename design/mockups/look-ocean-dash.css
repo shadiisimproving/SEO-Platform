@@ -199,3 +199,5 @@ html[data-simple="1"] .ai-tabs-simple.ai-tabs-area .ai-tabs-head { padding: 14px
 .dash-updates-more .dash-more { margin-left: 0; }
 .dash-saved { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
 .dash-saved .dash-more { margin-left: auto; }
+/* where a section's numbers come from (owner, 2026-12-04) */
+.dashb-note { margin: -4px 2px 10px; font-size: 12px; color: var(--muted); }

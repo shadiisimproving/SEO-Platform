@@ -21,8 +21,9 @@
 
   /* ---- shared bits ---- */
   // A section of the dashboard: its title, the one-site chip, and its "See all".
-  function section(D, title, { chip = "", more = null } = {}) {
-    return `<div class="dash-section-title dashb-sec"><h2>${D.esc(D.t(title))}</h2>${chip ? `<span class="dashb-chip">${chip}</span>` : ""}${more ? D.more(more) : ""}</div>`;
+  // note: one line under the title saying where its numbers come from, so two counts of "pages" never clash unexplained.
+  function section(D, title, { chip = "", more = null, note = "" } = {}) {
+    return `<div class="dash-section-title dashb-sec"><h2>${D.esc(D.t(title))}</h2>${chip ? `<span class="dashb-chip">${chip}</span>` : ""}${more ? D.more(more) : ""}</div>${note ? `<p class="dashb-note">${D.esc(D.t(note))}</p>` : ""}`;
   }
   const empty = (D, words, act = "") => `<p class="cb-s dashb-empty">${D.esc(D.t(words))}${act}</p>`;
   // Opens a tab by its address, keeping the site and the dates of the address shown now (#health/links?site=…).
@@ -125,7 +126,7 @@
 
   /* =============================== Pages =============================== */
   function pagesBlock(D) {
-    const head = section(D, "Pages", { more: { route: "pages", label: "All pages" } });
+    const head = section(D, "Pages", { more: { route: "pages", label: "All pages" }, note: "Every page we know of: from Search Console, Google Analytics and our page reader." });
     const e = D.get(`site-pages?${D.q("pages")}`);
     const waiting = D.wait(e, { what: "Pages" });
     if (waiting) return `${head}<section class="card cb-card dash-card"><div class="cb-body">${waiting}</div></section>`;
@@ -138,7 +139,7 @@
   }
 
   function contentBlock(D) {
-    const head = section(D, "Content", { more: { route: "content", label: "All content" } });
+    const head = section(D, "Content", { more: { route: "content", label: "All content" }, note: "Only pages Google Analytics saw in this period, so it counts fewer pages than above." });
     // The address Content asks (screens-live.js INCLUDE["metrics/content"]), so both share one answer.
     const e = D.get(`metrics/content?${D.q("content")}&include=clarity,speed,clarity_reports`);
     const waiting = D.wait(e, { what: "Content" });
@@ -318,7 +319,7 @@
     You: "Vous", "You: not there": "Vous : absent", keyword: "mot-clé", keywords: "mots-clés",
     "No keyword checked yet. Add your keywords, then check them.": "Aucun mot-clé vérifié. Ajoutez vos mots-clés, puis vérifiez-les.",
     "Open AI Overview watch": "Ouvrir le suivi des aperçus IA", "Over time": "Dans le temps", "Share of keywords checked each day.": "Part des mots-clés vérifiés chaque jour.",
-    Keywords: "Mots-clés", Pages: "Pages", "All pages": "Toutes les pages", Content: "Contenu", "All content": "Tout le contenu",
+    Keywords: "Mots-clés", Pages: "Pages", "All pages": "Toutes les pages", Content: "Contenu", "All content": "Tout le contenu", "Every page we know of: from Search Console, Google Analytics and our page reader.": "Toutes les pages connues : Search Console, Google Analytics et notre lecteur de pages.", "Only pages Google Analytics saw in this period, so it counts fewer pages than above.": "Seulement les pages vues par Google Analytics sur la période, donc moins de pages qu'au-dessus.",
     "Pages show here once Search Console or Google Analytics sends data, or once the page reader has read your site.": "Les pages s'affichent ici dès que Search Console ou Google Analytics envoie des données, ou dès que le lecteur de pages a lu votre site.",
     "No data in this period.": "Aucune donnée sur cette période.", "Data through": "Données jusqu'au",
     "Site health": "Santé du site", "Open Site health": "Ouvrir Santé du site", "Health score": "Score de santé", "This site has no health test yet.": "Ce site n'a pas encore de test de santé.",
