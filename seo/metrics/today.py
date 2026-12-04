@@ -383,6 +383,7 @@ def _page_moves(engine: Engine, site_id: int | None, windows: list | None = None
                 ),
                 {**bounds, "floor": floor},
             ).mappings().all()
+            month = _month_changes(conn, site["id"], end, first, [row["page_hash"] for row in rows])
             for row in rows:
                 was, now = int(row["was_c"]), int(row["now_c"])
                 change = round((now - was) / was * 100) if was else None
@@ -396,8 +397,39 @@ def _page_moves(engine: Engine, site_id: int | None, windows: list | None = None
                 moves.append({
                     "type": "page", "page": row["page"], "url": row["page"], "path": _path(row["page"]), "host": site["host"], "site_id": site["id"], "change": change, "new": not was,
                     "clicks": now, "was": was, "key": digest("drop", str(site["id"]), row["page_hash"]), "cause": likely_cause(facts, down=now < was), **_week_bounds(end),
+                    **month.get(row["page_hash"], {"month_change": None, "month_clicks": None, "month_was": None}),
                 })
     return moves
+
+
+def _month_changes(conn, site_id: int, end: date, first, page_hashes: list) -> dict:
+    """The same pages over the last 28 days against the 28 before, ending on the week's own last day, so Today can say
+    both periods in one row ("7 days +200% · 28 days −41%") and a page Do these first calls losing never reads as only
+    going up (owner, 2026-12-04). None when the 56 days aren't all stored, or nothing was clicked the 28 days before."""
+    month_from, before_from = end - timedelta(days=27), end - timedelta(days=55)
+    if not page_hashes or first is None or str(first) > before_from.isoformat():
+        return {}
+    rows = conn.execute(
+        text("SELECT page_hash, SUM(IF(day >= :mf, clicks, 0)) now_c, SUM(IF(day < :mf, clicks, 0)) was_c FROM gsc_page "
+             "WHERE site_id = :s AND day BETWEEN :bf AND :e AND page_hash IN :hashes GROUP BY page_hash").bindparams(bindparam("hashes", expanding=True)),
+        {"s": site_id, "mf": month_from, "bf": before_from, "e": end, "hashes": list(page_hashes)},
+    ).mappings().all()
+    out = {}
+    for row in rows:
+        now, was = int(row["now_c"] or 0), int(row["was_c"] or 0)
+        out[row["page_hash"]] = {"month_change": round((now - was) / was * 100) if was else None, "month_clicks": now, "month_was": was}
+    return out
+
+
+def _same_month_as_todo(moves: list[dict], todo: list[dict]) -> None:
+    """A page that Do these first names with its own 28-day fall ("−41% Google clicks") shows that very number beside
+    its week, so the two can never disagree on screen."""
+    said = {(row.get("host"), row.get("page")): row["words"]["title"][1].get("percent") for row in todo
+            if row.get("finding") == "page_down" and row.get("page") and row.get("words", {}).get("title")}
+    for move in moves:
+        percent = said.get((move.get("host"), move.get("page")))
+        if percent:
+            move["month_change"] = -abs(int(percent))
 
 
 def _keyword_moves(engine: Engine, site_id: int | None) -> list[dict]:
@@ -1065,6 +1097,7 @@ def today(engine: Engine, site_id: int | None = None, args: dict | None = None) 
     todo, named = _todo(engine, site_id, pages, until)
     pages = [move for move in pages if move["key"] not in named]
     _say_this_week(todo, keywords)
+    _same_month_as_todo(pages, todo)
     going_down = _mix([m for m in pages if m["clicks"] < m["was"]], [m for m in keywords if m["places"] < 0])
     pages_down = _mix([m for m in pages if m["clicks"] < m["was"]], [])
     _add_rival_changes(engine, [*todo, *going_down, *[m for m in pages_down if not any(m is g for g in going_down)]])
