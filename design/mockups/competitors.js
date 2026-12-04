@@ -546,7 +546,9 @@
     const all = COMP.siteId === ALL;
     const allOption = COMP.canShowAll() ? `<option value="${ALL}" ${all ? "selected" : ""}>${t("All my sites")}</option>` : "";
     if (simple) {
-      return `${head}<div class="content page-enter comp-simple">
+      // simplify T1: the head is drawn again here, after the side menu's site was followed above, so its site menu says the
+      // site really shown (it said creer-societe-dubai.fr over All my sites when the side menu was on All sites).
+      return `${simpleHead(tab)}<div class="content page-enter comp-simple">
       ${all ? "" : simpleTabs(tab)}
       <div id="comp-setup">${COMP.setup?.html?.() ?? ""}</div>
       <div id="comp-body">${tab.loadedFor === COMP.siteId ? tab.body() : COMP.loading()}</div>

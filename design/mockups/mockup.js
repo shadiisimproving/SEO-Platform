@@ -236,6 +236,11 @@
     on(fn) { rangeListeners.add(fn); return () => rangeListeners.delete(fn); },
     // Called while a page is being drawn, so the picker is brought up to date just after, once the new top bar is in.
     end(route, day, source = "") {
+      // simplify T1: the server ends every screen's period on the one shared end (Search Console's last final day,
+      // seo/metrics/period.py one_period), even when GA4 has later days. A later "through" (Channels, AI search: 25 Nov)
+      // moved only the head to 29 Oct – 25 Nov over a chart of 27 Oct – 23 Nov. The head now ends where the data does.
+      const shared = sharedEnd();
+      if (validDay(day) && shared && day > shared) { day = shared; source = "Search Console"; }
       if (source) rangeSources[route] = source;
       if (!validDay(day) || rangeEnds[route] === day) return;
       const asked = rangeGet().from;
@@ -352,10 +357,12 @@
     const nowArea = newMenu ? window.NEWMENU.areaOf(state.route)?.id : null;
     const areaItem = (n) => {
       const current = nowArea === n.id ? 'aria-current="page"' : "";
-      const healthAlerts = n.id === "pages" ? (window.HealthTest?.openAlerts?.() || 0) : 0;
+      const healthAlerts = n.id === "pages" && (!window.ACCESS || ACCESS.can("health")) ? (window.HealthTest?.openAlerts?.() || 0) : 0;
       const countN = n.id === "today" && urgent ? urgent : healthAlerts;
-      const countWords = !countN ? "" : t(n.id === "today" ? "{n} to do" : "{n} to fix").replace("{n}", num(countN));
-      const badge = countN ? `<span class="count" aria-hidden="true">${num(countN)}</span>` : "";
+      const countWords = !countN ? "" : t(n.id === "today" ? "{n} to do" : "{n} to fix in Site health").replace("{n}", num(countN));
+      // simplify T1: the Pages count is Site health's, so a click on it opens Site health (new-menu.js), not the Pages list.
+      const toHealth = healthAlerts && n.id === "pages";
+      const badge = countN ? `<span class="count" aria-hidden="true"${toHealth ? ` data-nm-count-route="health" title="${esc(t("Open Site health"))}"` : ""}>${num(countN)}</span>` : "";
       const tip = state.rail ? `data-tip="${esc(t(n.label))}"` : "";
       return `<button class="nav-item" data-nm-route="${n.route}" ${n.comp ? `data-nm-comp="${n.comp}"` : ""} data-area="${n.id}" ${current} ${tip} aria-label="${esc(t(n.label))}${countWords ? `, ${esc(countWords)}` : ""}">${icon(n.icon)}<span class="label">${t(n.label)}</span>${badge}</button>`;
     };
@@ -2110,6 +2117,7 @@
     const now = urlNow(), was = location.hash;
     const host = state.site === "all" ? null : window.SITES.find((s) => s.id === state.site)?.host;
     if (host) store.set("lastSite", host);
+    store.set("startSite", host || "all"); // simplify T1: the app opens on the site used last (All sites included)
     if (now === was) return;
     // Only a step inside the same screen can be replaced: never the screen someone came from.
     const sameScreen = now.split("/")[0].split("?")[0] === was.split("/")[0].split("?")[0];
@@ -4615,7 +4623,10 @@
   applyFirstRun();
 
   // ---- start -----------------------------------------------------------------------
-  if (!applyUrl() && !mayOpen(state.route)) state.route = ACCESS.first();
+  const startedAt = applyUrl();
+  // simplify T1: an address without a site opens on the site used last in this browser (the owner works one site at a time).
+  if (!/[?&]site=/.test(location.hash)) { const kept = store.get("startSite") || store.get("lastSite"); if (kept && kept !== "all") applySite(kept); }
+  if (!startedAt && !mayOpen(state.route)) state.route = ACCESS.first();
   else if (!mayOpen(state.route) && window.ACCESS?.limited) {
     // The first load of a tab they can't open: the same area's tab they can, as followUrl does, once the app is drawn.
     const area = window.NEWMENU?.on?.() ? window.NEWMENU.areaOf?.(state.route) : null, tab = area?.tabs?.find(([, route]) => mayOpen(route));

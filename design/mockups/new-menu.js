@@ -130,12 +130,15 @@
     if (!b || !on()) return;
     e.preventDefault();
     e.stopPropagation();
+    // simplify T1: the red count on Pages counts Site health problems, so a click on the count opens Site health.
+    const count = e.target.closest?.("[data-nm-count-route]");
+    if (count && b.contains(count)) { open(count.dataset.nmCountRoute, null); return; }
     open(b.dataset.nmRoute, b.dataset.nmComp || null);
   }, true);
 
   // Words for the areas and tabs that the app didn't have yet.
   window.FR = window.FR || {};
-  Object.entries({ Results: "Résultats", Market: "Marché", Team: "Équipe", Traffic: "Trafic", Search: "Recherche", Links: "Liens", Work: "Travail", Leads: "Demandes", "Check any keyword": "Vérifier un mot-clé" })
+  Object.entries({ Results: "Résultats", Market: "Marché", Team: "Équipe", Traffic: "Trafic", Search: "Recherche", Links: "Liens", Work: "Travail", Leads: "Demandes", "Check any keyword": "Vérifier un mot-clé", "{n} to fix in Site health": "{n} à corriger dans Santé du site", "Open Site health": "Ouvrir Santé du site" })
     .forEach(([k, v]) => { if (!(k in window.FR)) window.FR[k] = v; });
 
   /* The way back (owner, 2026-11-26: "we will have option to return to the old design"): one item in the account menu

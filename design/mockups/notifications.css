@@ -66,3 +66,7 @@
   .bell-ev { grid-template-columns: 10px minmax(0, 1fr); }
   .bell-ev .bell-acts { grid-column: 2; }
 }
+
+/* simplify T1: the bell counts news (new searches, updates), not problems, so its count is grey, not red. Red stays for
+   counts that need you (Today's to do, Site health). */
+.bell-btn .bell-count { background: var(--text-2); color: var(--glass-2, #fff); }
