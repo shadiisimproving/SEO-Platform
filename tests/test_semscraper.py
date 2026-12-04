@@ -48,7 +48,7 @@ CITED = [
 
 
 class FakeSemscraper:
-    """The API as its documentation shows it: POST /v1/serp makes a task, GET /v1/serp?ids= gives it once done."""
+    """The API as it really answers (2026-12-04): POST /v1/serp makes a task with 201 Created, GET /v1/serp?ids= gives it once done."""
 
     def __init__(self, result=None, pending=0, post_status=200, post_body=None, get_status=200, cost="0.0003", balance=12.5):
         self.result, self.pending, self.post_status, self.post_body, self.get_status = result, pending, post_status, post_body, get_status
@@ -68,7 +68,7 @@ class FakeSemscraper:
             if self.post_status != 200:
                 return httpx.Response(self.post_status, json=self.post_body or {"error": "Bad Request", "message": "nope", "code": 400})
             data = [{"id": f"t-{len(self.posts)}", "status": "pending", **task, "cost": self.cost} for task in body]
-            return httpx.Response(200, json={"status": "ok", "count": len(data), "currency": "EUR", "total_cost": self.cost, "data": data})
+            return httpx.Response(201, json={"status": "ok", "count": len(data), "currency": "EUR", "total_cost": self.cost, "data": data})
         self.gets += 1
         if self.get_status != 200:
             return httpx.Response(self.get_status, json={"error": "nope"})

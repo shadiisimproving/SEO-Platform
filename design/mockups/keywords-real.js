@@ -409,7 +409,11 @@
     return `<span class="pos pos-none" role="img" data-tip="${esc(words)}" aria-label="${esc(words)}">&gt;${view.depth}</span>`;
   }
   const flagged = (view) => (view.status === "suspect" ? `<span class="warn" role="img" data-tip="${t("Suspect result")}" aria-label="${t("Suspect result")}">${icon("shield-question")}</span>` : "");
-  const line = (view, extra = "") => `<span class="res-line">${logoMark(view.tool, t(view.tool))}${posBadge(view)}${flagged(view)}${extra}<span class="res-meta">· ${age(view.age_days)}</span></span>`;
+  /* A ranking's tool logo shows only when it isn't the main tool's (owner, 2026-12-04): the main tool is the default, so
+     its logo said nothing; another tool's logo is the one thing worth seeing. Without a main tool, every logo stays. */
+  const notMain = (tool) => !K.settings?.main_tool || tool !== K.settings.main_tool;
+  const toolMark = (tool) => (notMain(tool) ? logoMark(tool, t(tool)) : "");
+  const line = (view, extra = "") => `<span class="res-line">${toolMark(view.tool)}${posBadge(view)}${flagged(view)}${extra}<span class="res-meta">· ${age(view.age_days)}</span></span>`;
 
   /* "Tools disagree", and what settled it: a third tool siding with the one shown, or nothing (both answers are then shown). */
   function disagreeMark(view) {
@@ -431,10 +435,10 @@
     }
     const differs = disagreeMark(view);
     // Tools that disagree with no third tool to settle it (rankings.engine_view, store.settle): both answers, side by side.
-    const also = view.disagree?.also ? `<span class="pos-also"><span class="pos-sep" aria-hidden="true">/</span>${K.oneTool ? "" : logoMark(view.disagree.also.tool, t(view.disagree.also.tool))}${posBadge({ ...view.disagree.also, status: "ok" })}</span>` : "";
+    const also = view.disagree?.also ? `<span class="pos-also"><span class="pos-sep" aria-hidden="true">/</span>${K.oneTool ? "" : toolMark(view.disagree.also.tool)}${posBadge({ ...view.disagree.also, status: "ok" })}</span>` : "";
     // The simpler screens: the badge only (and its warnings). The tool's logo stays when the rows don't all share one tool;
     // the age, the other tools and Check deeper are in the panel, and the ages are said once under the table.
-    if (simple()) return `<span class="res"><span class="res-line">${K.oneTool && !also ? "" : logoMark(view.main.tool, t(view.main.tool))}${posBadge(view.main)}${flagged(view.main)}${also}${differs}${oldMark(view.main)}</span></span>`;
+    if (simple()) return `<span class="res"><span class="res-line">${K.oneTool && !also ? "" : toolMark(view.main.tool)}${posBadge(view.main)}${flagged(view.main)}${also}${differs}${oldMark(view.main)}</span></span>`;
     const shownAlso = view.disagree?.also?.check_id;
     const rest = [...view.suspects.slice(-1), ...view.others.filter((x) => x.check_id !== shownAlso)].slice(0, 2).map((x) => line(x)).join("");
     const deeper = view.main.p || view.main.status !== "ok" || also ? "" : `<button class="link-btn" data-kwr-deeper="${esc(row.id)}" data-engine-id="${e}">${t("Check deeper")}</button>`;

@@ -1085,7 +1085,7 @@ class Semscraper:
             raise ToolStopped("Semscraper has no credit left.")
         if reply.status_code == 429:
             raise ToolStopped("Semscraper asked us to slow down, so this tool stopped.")
-        if reply.status_code != 200:
+        if not 200 <= reply.status_code < 300:  # POST /serp answers 201 Created (live, 2026-12-04)
             said = ""
             try:
                 data = reply.json()

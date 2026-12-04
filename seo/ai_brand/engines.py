@@ -246,8 +246,8 @@ class Semscraper:
         by_id = {str(r.get("id")): r for r in _list(rows) if isinstance(r, dict)}
         for answer_id, (job, prompt) in wanted.items():
             row = by_id.get(job)
-            if not job or row is None or str(row.get("status") or "").lower() in ("pending", "processing"):
-                continue
+            if not job or row is None or str(row.get("status") or "").lower() in ("pending", "processing", "awaiting_goto"):
+                continue  # awaiting_goto: Semscraper is still filling in some addresses, so it's asked again next time
             out[answer_id] = read_serp(prompt, row)
         return out
 
