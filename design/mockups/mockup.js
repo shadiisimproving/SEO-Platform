@@ -145,7 +145,7 @@
   const RANGE_COMPARES = [["prev", "vs previous period"], ["yoy", "vs last year"], ["custom", "Custom dates…"], ["none", "No comparison"]];
   const RANGE_DEFAULT = { preset: "28d", from: null, to: null, compare: "prev", cfrom: null };
   const HOURLY_SCREENS = new Set(["overview"]); // only these can show the last 24 hours hour by hour
-  const DATED_SCREENS = new Set(["today", "overview", "insights", "channels", "conversions", "content", "ai", "backlinks"]);
+  const DATED_SCREENS = new Set(["today", "overview", "insights", "channels", "conversions", "content", "ai", "backlinks", "traffic-dash", "search-dash", "keywords-dash", "pages-dash", "competitors-dash", "links-dash", "ai-dash"]);
   const validDay = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && iso(parseDay(v)) === v;
   function cleanRange(r = {}) {
     const out = { ...RANGE_DEFAULT };
@@ -2009,7 +2009,8 @@
     // ("Link gaps", not "Competitors"; full-app test 2026-11-26).
     const movedTab = state.route === "competitors" && window.NEWMENU?.on?.() && window.NEWMENU.isMoved?.(window.COMP?.tab)
       ? window.NEWMENU.AREAS.flatMap((a) => a.tabs || []).find(([, r, c]) => r === "competitors" && c === window.COMP.tab)?.[0] : null;
-    document.title = `${state.route === "settings" ? t("Settings") : t(movedTab || NAV.find((n) => n.id === state.route)?.label || "Today")} · SEO Command Center`;
+    const dashArea = window.AreaDash?.areaOfRoute?.(state.route); // an area's Dashboard tab: "Traffic · Dashboard"
+    document.title = `${state.route === "settings" ? t("Settings") : dashArea ? `${t(window.AreaDash.AREAS[dashArea].label)} · ${t("Dashboard")}` : t(movedTab || NAV.find((n) => n.id === state.route)?.label || "Today")} · SEO Command Center`;
     store.set("look", state.look); store.set("theme", state.theme); store.set("lang", state.lang);
     syncUrl();
     if (state.route === "today") refreshSetup();

@@ -24,6 +24,8 @@
     sections: ORDER,
     can(section) {
       if (!chosen) return true;
+      // An area's Dashboard (area-dash.js) opens for someone who may open any tab of that area; each block checks its own tab.
+      if (/-dash$/.test(section || "") && window.AreaDash) return window.AreaDash.tabsOf(section).some((s) => Boolean(level(s)));
       if (section === "settings") return true; // their own account only: settings-live.js shows nothing else
       return Boolean(level(section));
     },

@@ -1,0 +1,38 @@
+/* The areas' Dashboard tabs (area-dash.js, 2026-12-04). Built on the Ocean cards (.cb-card, .cb-grid, look-ocean.css). */
+.dash-page .cb-grid { margin-bottom: 14px; }
+.dash-section-title { margin: 22px 2px 10px; font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--text-2); display: flex; align-items: center; gap: 8px; }
+.dash-section-title:first-child { margin-top: 4px; }
+.dash-section-title .dash-more { margin-left: auto; }
+.dash-card .cb-body { padding: 12px 16px 16px; }
+.dash-card .cb-ch .dash-site { margin-left: 6px; }
+.dash-card .cb-ch .dash-site + .dash-more { margin-left: auto; }
+
+/* "For example.com": a one-site block on All sites */
+.dash-site { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px 0 5px; border-radius: 999px; background: var(--cb-sunk, #F8F9F7); color: var(--text-2); font-size: 11.5px; font-weight: 550; text-decoration: none; white-space: nowrap; }
+.dash-site:hover { color: var(--text); background: var(--cb-soft, #E8EDFB); }
+.dash-site img, .dash-site .logo { width: 14px; height: 14px; border-radius: 3px; }
+
+/* A short top list: name on the left, number and change on the right */
+.dash-top { list-style: none; margin: 0; padding: 0; counter-reset: dt; }
+.dash-top li { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--line, #E6E9E4) 70%, transparent); }
+.dash-top li:first-child { border-top: 0; }
+.dash-top-l { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13px; color: var(--text); }
+.dash-top-l > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-top-l small { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-top-v { font-size: 13px; font-weight: 620; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+.dash-top .cb-d { flex: none; }
+
+/* Loading: three soft bars, no spinner */
+.dash-wait { display: grid; gap: 8px; padding: 4px 0; }
+.dash-wait i { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--cb-sunk, #F3F4F2) 0%, #ECEFF3 50%, var(--cb-sunk, #F3F4F2) 100%); background-size: 200% 100%; animation: dash-shine 1.4s ease-in-out infinite; }
+.dash-wait i:nth-child(2) { width: 82%; }
+.dash-wait i:nth-child(3) { width: 64%; }
+@keyframes dash-shine { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .dash-wait i { animation: none; } }
+.dash-fail { display: inline-flex; align-items: center; gap: 6px; color: var(--cb-down, #C93B3B); }
+.dash-fail svg.i { width: 13px; height: 13px; }
+
+@media (max-width: 900px) {
+  .dash-page .cb-row2, .dash-page .cb-row3, .dash-page .cb-row4 { grid-template-columns: minmax(0, 1fr); }
+  .dash-page .cb-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

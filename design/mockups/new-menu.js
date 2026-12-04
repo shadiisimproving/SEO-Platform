@@ -33,14 +33,14 @@
   const AREAS = [
     { id: "today", label: "Today", icon: "layout-dashboard", tabs: [["Today", "today"]] },
     { group: "Results" },
-    { id: "traffic", label: "Traffic", icon: "activity", tabs: [["Channels", "channels"], ["Leads", "conversions"]] },
-    { id: "search", label: "Search", icon: "search", tabs: [["Overview", "overview"], ["Insights", "insights"]] },
-    { id: "keywords", label: "Keywords", icon: "key-round", tabs: [["Positions", "keywords"], ["Check any keyword", "competitors", "check"], ["AI Overview watch", "competitors", "ai"]] },
-    { id: "pages", label: "Pages", icon: "layers", tabs: [["Pages", "pages"], ["Content", "content"], ["Site map", "map"], ["Site health", "health"]] },
+    { id: "traffic", label: "Traffic", icon: "activity", tabs: [["Dashboard", "traffic-dash"], ["Channels", "channels"], ["Leads", "conversions"]] },
+    { id: "search", label: "Search", icon: "search", tabs: [["Dashboard", "search-dash"], ["Overview", "overview"], ["Insights", "insights"]] },
+    { id: "keywords", label: "Keywords", icon: "key-round", tabs: [["Dashboard", "keywords-dash"], ["Positions", "keywords"], ["Check any keyword", "competitors", "check"], ["AI Overview watch", "competitors", "ai"]] },
+    { id: "pages", label: "Pages", icon: "layers", tabs: [["Dashboard", "pages-dash"], ["Pages", "pages"], ["Content", "content"], ["Site map", "map"], ["Site health", "health"]] },
     { group: "Market" },
-    { id: "competitors", label: "Competitors", icon: "crosshair", tabs: [["Competitors", "competitors"]] },
-    { id: "links", label: "Links", icon: "link-2", tabs: [["Backlinks", "backlinks"], ["Link gaps", "competitors", "gaps"]] },
-    { id: "ai", label: "AI search", icon: "sparkles", tabs: [["AI search", "ai"]] },
+    { id: "competitors", label: "Competitors", icon: "crosshair", tabs: [["Dashboard", "competitors-dash"], ["Competitors", "competitors"]] },
+    { id: "links", label: "Links", icon: "link-2", tabs: [["Dashboard", "links-dash"], ["Backlinks", "backlinks"], ["Link gaps", "competitors", "gaps"]] },
+    { id: "ai", label: "AI search", icon: "sparkles", tabs: [["Dashboard", "ai-dash"], ["AI search", "ai"]] },
     { group: "Team" },
     { id: "work", label: "Work", icon: "square-check", tabs: [["Tasks", "tasks"], ["Notes", "notes"], ["Resources", "resources"], ["Social", "social"]] },
   ];
@@ -138,7 +138,7 @@
 
   // Words for the areas and tabs that the app didn't have yet.
   window.FR = window.FR || {};
-  Object.entries({ Results: "Résultats", Market: "Marché", Team: "Équipe", Traffic: "Trafic", Search: "Recherche", Links: "Liens", Work: "Travail", Leads: "Demandes", "Check any keyword": "Vérifier un mot-clé", "{n} to fix in Site health": "{n} à corriger dans Santé du site", "Open Site health": "Ouvrir Santé du site" })
+  Object.entries({ Dashboard: "Tableau de bord", Results: "Résultats", Market: "Marché", Team: "Équipe", Traffic: "Trafic", Search: "Recherche", Links: "Liens", Work: "Travail", Leads: "Demandes", "Check any keyword": "Vérifier un mot-clé", "{n} to fix in Site health": "{n} à corriger dans Santé du site", "Open Site health": "Ouvrir Santé du site" })
     .forEach(([k, v]) => { if (!(k in window.FR)) window.FR[k] = v; });
 
   /* The way back (owner, 2026-11-26: "we will have option to return to the old design"): one item in the account menu
