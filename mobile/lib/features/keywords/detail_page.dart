@@ -256,7 +256,7 @@ class _KeywordDetailPageState extends ConsumerState<KeywordDetailPage> {
     final words = switch (kind) {
       'link' || 'found' => '${m['text'] ?? ''}${(m['count'].integer ?? 1) > 1 ? ' +${(m['count'].integer ?? 1) - 1}' : ''}${m['detail'] != null ? ' · ${m['detail']}' : ''}',
       'edit' => '${tr('Changed')}: ${m['text'] ?? ''}',
-      'google' || 'boost' => '${m['text'] ?? m['url'] ?? ''} · ${m['rolling'] == true ? tr('still rolling out') : '${tr('until')} ${m['end'] == null ? '' : Fmt.dayShort(m['end'].str!.substring(0, 10))}'}',
+      'google' || 'boost' => '${m['kind'] == 'google' ? googleUpdateName('${m['text'] ?? ''}') : m['text'] ?? m['url'] ?? ''} · ${m['rolling'] == true ? tr('still rolling out') : '${tr('until')} ${m['end'] == null ? '' : Fmt.dayShort(m['end'].str!.substring(0, 10))}'}',
       _ => '${m['text'] ?? ''}',
     };
     final day = m['day'].str;
@@ -451,7 +451,7 @@ class _KeywordDetailPageState extends ConsumerState<KeywordDetailPage> {
     String key(Map<String, Object?> x) => '${x['tool']}|${x['location']}|${x['depth']}';
     return [
       SubHead(tr('Position history')),
-      Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 6), child: Text(tr('1 = top. One dot per check.'), style: TextStyle(fontSize: 12, color: c.muted))),
+      Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 6), child: Text(tr('1 = top. One row per check, newest first.'), style: TextStyle(fontSize: 12, color: c.muted))), // a list here, not the web's dotted chart
       if (shown == null)
         Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(tr('None yet'), style: TextStyle(color: c.muted)))
       else ...[

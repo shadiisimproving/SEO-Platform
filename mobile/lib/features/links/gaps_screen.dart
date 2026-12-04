@@ -1294,7 +1294,7 @@ class _Gaps {
                 Row(children: [stat('Rows', r['total']), stat('Domains', r['domains']), stat('Flagged as spam', r['flagged'] ?? r['removed_spam']), stat('No address', r['removed_no_url'])]),
                 Note(tr('Next, each home page is read once to flag spam. Nothing is removed; only good ones can be added.')),
                 const SizedBox(height: 8),
-                FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Done'))),
+                FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(doneWord())),
                 TextButton(onPressed: () => set(() => result = null), child: Text(tr('Upload another'))),
               ],
             );

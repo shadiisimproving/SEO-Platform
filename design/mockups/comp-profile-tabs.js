@@ -1010,7 +1010,7 @@
     "Shared keywords": "Mots-clés communs", "You're ahead on {mine}, they're ahead on {they}.": "Vous êtes devant sur {mine}, eux sur {they}.", "Authority": "Autorité", "Moz Domain Authority.": "Domain Authority de Moz.",
     "Mark the domain important under Backlinks to get its Moz score.": "Marquez le domaine comme important dans Backlinks pour obtenir son score Moz.", "Yours are counted once your site is read.": "Les vôtres sont comptées une fois votre site lu.",
     "They hold the featured snippet": "Ils ont l'extrait optimisé", "You hold the featured snippet": "Vous avez l'extrait optimisé", "Snippet": "Extrait", "Your snippet": "Votre extrait", "Rich result": "Résultat enrichi",
-    "AI Overview shown": "AI Overview affiché", "Different pages of theirs ranked across checks.": "Plusieurs de leurs pages se sont classées selon les vérifications.",
+    "AI Overview shown": "Aperçu IA affiché", "Different pages of theirs ranked across checks.": "Plusieurs de leurs pages se sont classées selon les vérifications.",
     "Star rating": "Note en étoiles", "FAQ": "FAQ", "Sitelinks": "Liens de site", "Video": "Vidéo",
     "Their page": "Leur page", "Best position": "Meilleure position", "Your page": "Votre page", "No page": "Pas de page", "Write a page against {url}": "Écrire une page face à {url}",
     "None yet: they appear after a ranking check.": "Rien pour l'instant : elles apparaissent après une vérification des classements.",

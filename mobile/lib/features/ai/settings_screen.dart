@@ -63,6 +63,9 @@ class ConnState {
 }
 
 /// The brand file for a connection's logo (the two keyless tools use their engine's and the browser's).
+/// What the phone adds to the web's words for a tool that doesn't run here: the browser tool works on the owner's Mac.
+String? connWhere(Conn c) => c.id == 'browser' ? tr("Runs on the owner's Mac, where the app's server runs. Nothing runs on this phone.") : null;
+
 String connLogo(Conn c) => const {'DuckDuckGo direct': 'duckduckgo', 'Browser on this Mac': 'chrome'}[c.logo] ?? c.logo;
 
 const sourceOf = {'bing': 'bing', 'yandex': 'yandex', 'pagespeed': 'pagespeed'};
@@ -255,6 +258,7 @@ class _ConnRow extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tr(conn.name), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
               Padding(padding: const EdgeInsets.only(top: 2), child: Text(tr(conn.desc), style: TextStyle(color: c.text2, fontSize: 12.5))),
+              if (connWhere(conn) != null) Padding(padding: const EdgeInsets.only(top: 2), child: Text(connWhere(conn)!, style: TextStyle(color: c.muted, fontSize: 12.5))),
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [

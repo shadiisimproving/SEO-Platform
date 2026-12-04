@@ -60,7 +60,7 @@ Future<void> showTempPassword(BuildContext context, String name, String password
           const SizedBox(height: 8),
           CopyRow(password, big: true),
         ]),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Done')))],
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(doneWord()))],
       ),
     );
 
@@ -85,7 +85,7 @@ class TeamTab extends ConsumerWidget {
           final users = t['users'].list.map((e) => e.map).toList();
           final owner = t['owner_id'].integer;
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            PanelHead(tr('Team'), trailing: FilledButton.icon(onPressed: () => context.push('/settings/team/new'), icon: const Icon(LucideIcons.plus, size: 16), label: Text(tr('Add a person')))),
+            PanelHead(tr('Team'), trailing: Padding(padding: const EdgeInsets.only(right: 10), child: FilledButton.icon(onPressed: () => context.push('/settings/team/new'), icon: const Icon(LucideIcons.plus, size: 16), label: Text(tr('Add a person'))))), // 16 from the edge
             const SizedBox(height: 6),
             GrowingList<Map<String, Object?>>(
               items: users,
@@ -102,7 +102,7 @@ class TeamTab extends ConsumerWidget {
                   title: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     Text('${u['name']}'),
                     if (u['id'] == owner) StatusPill(tr('Owner'), tone: Tone.info, icon: LucideIcons.crown),
-                    if (u['id'] == me) const Who('You', you: true),
+                    if (u['id'] == me) Who(tr('You'), you: true),
                   ]),
                   sub: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${u['email']}', style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5)),
@@ -138,6 +138,37 @@ class _PersonPageState extends ConsumerState<PersonPage> {
   final levels = <String, String>{};
   bool spend = false, filled = false, busy = false;
   String error = '';
+  // Which field the server's refusal is about ('name' / 'email'), so it shows under that field, not at the page's end.
+  String errorField = '';
+  bool nameTouched = false, emailTouched = false;
+  static final _emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$'), _userRe = RegExp(r'^[a-z0-9][a-z0-9._-]{2,59}$');
+  // The username's check shows once the person leaves the field (not on the first letter typed).
+  final FocusNode emailFocus = FocusNode();
+  final scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    emailFocus.addListener(() {
+      if (!emailFocus.hasFocus && email.text.isNotEmpty && mounted) setState(() => emailTouched = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    emailFocus.dispose();
+    scroll.dispose();
+    name.dispose();
+    email.dispose();
+    super.dispose();
+  }
+
+  /// The same checks as the server (seo/accounts/service.py _name, _email), in its words.
+  String nameWhy() => name.text.trim().isEmpty ? 'Enter a name.' : '';
+  String emailWhy() {
+    final e = email.text.trim().toLowerCase();
+    return (_emailRe.hasMatch(e) || _userRe.hasMatch(e)) && e.length <= 190 ? '' : 'Enter a username of at least 3 letters or numbers, or an email address.';
+  }
 
   void fill(Map<String, Object?>? u, List<Site> own) {
     if (filled) return;
@@ -154,6 +185,10 @@ class _PersonPageState extends ConsumerState<PersonPage> {
   }
 
   String why() {
+    if (widget.userId == null) {
+      final w = nameWhy().isNotEmpty ? nameWhy() : emailWhy();
+      if (w.isNotEmpty) return w;
+    }
     if (role != 'chosen') return '';
     final noSite = sitesPicked.isEmpty, noSection = !levels.values.any((v) => v == 'view' || v == 'edit');
     return noSite && noSection ? 'Pick at least one website and one section.' : noSite ? 'Pick at least one website.' : noSection ? 'Pick at least one section.' : '';
@@ -176,6 +211,7 @@ class _PersonPageState extends ConsumerState<PersonPage> {
     setState(() {
       busy = true;
       error = '';
+      errorField = '';
     });
     try {
       if (widget.userId != null) {
@@ -193,7 +229,13 @@ class _PersonPageState extends ConsumerState<PersonPage> {
         if (mounted) leave(context);
       }
     } on ApiError catch (e) {
-      setState(() => error = tr(e.message));
+      final m = e.message;
+      setState(() {
+        error = tr(m);
+        errorField = m.toLowerCase().contains('name') && !m.contains('username') ? 'name' : (m.contains('username') || m.contains('account with')) ? 'email' : '';
+      });
+      // A refusal about the name or username: back up to that field, which now says what's wrong.
+      if (errorField.isNotEmpty && scroll.hasClients) scroll.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -234,7 +276,11 @@ class _PersonPageState extends ConsumerState<PersonPage> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (w.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 6), child: Semantics(liveRegion: true, child: Text(tr(w), style: TextStyle(color: c.warn, fontSize: 12.5)))),
+            // What's missing, or the server's refusal, sits right above Add: never hidden at the end of a long form.
+            if (error.isNotEmpty)
+              Padding(padding: const EdgeInsets.only(bottom: 6), child: Semantics(liveRegion: true, child: Text(error, style: TextStyle(color: c.down, fontSize: 12.5))))
+            else if (w.isNotEmpty)
+              Padding(padding: const EdgeInsets.only(bottom: 6), child: Semantics(liveRegion: true, child: Text(tr(w), style: TextStyle(color: c.text2, fontSize: 12.5)))),
             FilledButton(onPressed: busy || w.isNotEmpty ? null : save, child: Text(tr(busy ? (widget.userId == null ? 'Adding…' : 'Saving…') : widget.userId == null ? 'Add' : 'Save'))),
           ]),
         ),
@@ -266,12 +312,37 @@ class _PersonPageState extends ConsumerState<PersonPage> {
         ]),
       ));
     }
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+    return ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
       if (u == null) ...[
         Text(tr('They get a temporary password, and choose their own at first login.'), style: TextStyle(color: c.text2)),
         const SizedBox(height: 14),
-        LabeledField(label: tr('Name'), child: TextField(controller: name, autofocus: true)),
-        LabeledField(label: tr('Username or email'), child: TextField(controller: email, autocorrect: false, keyboardType: TextInputType.emailAddress, textCapitalization: TextCapitalization.none)),
+        LabeledField(
+          label: tr('Name'),
+          child: TextField(
+            controller: name,
+            autofocus: true,
+            textInputAction: TextInputAction.next,
+            onChanged: (_) => setState(() {
+              nameTouched = true;
+              if (errorField == 'name') error = errorField = '';
+            }),
+            decoration: InputDecoration(errorText: errorField == 'name' ? error : nameTouched && nameWhy().isNotEmpty ? tr(nameWhy()) : null),
+          ),
+        ),
+        LabeledField(
+          label: tr('Username or email'),
+          child: TextField(
+            controller: email,
+            focusNode: emailFocus,
+            autocorrect: false,
+            keyboardType: TextInputType.emailAddress,
+            textCapitalization: TextCapitalization.none,
+            onChanged: (_) => setState(() {
+              if (errorField == 'email') error = errorField = '';
+            }),
+            decoration: InputDecoration(errorMaxLines: 3, errorText: errorField == 'email' ? error : emailTouched && emailWhy().isNotEmpty ? tr(emailWhy()) : null),
+          ),
+        ),
       ] else ...[
         Text('${u['name']}', style: Theme.of(context).textTheme.headlineSmall),
         Text('${u['email']}', style: TextStyle(color: c.text2, fontFamily: 'monospace')),
@@ -319,7 +390,6 @@ class _PersonPageState extends ConsumerState<PersonPage> {
         NoteLine(tr("A person without every website can't change things all sites share (link gaps, mediators, competitor page reads)."), padding: const EdgeInsets.only(top: 4)),
       ],
       if (u != null) NoteLine(tr('Taking access away signs them out everywhere.'), padding: const EdgeInsets.only(top: 8)),
-      if (error.isNotEmpty) NoteLine(error, tone: Tone.crit, padding: const EdgeInsets.only(top: 8)),
       if (u != null) ...[
         const Divider(height: 28),
         Wrap(spacing: 8, runSpacing: 8, children: [

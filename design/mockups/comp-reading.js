@@ -234,7 +234,7 @@
     "How well the app reads this site": "Ce que l'appli arrive à lire sur ce site",
     "Firecrawl can read it once connected in Settings.": "Firecrawl peut le lire une fois connecté dans les réglages.",
     "Open Settings": "Ouvrir les réglages",
-    "Blocks bots: edits can't be tracked. Rankings and AI Overviews still work.": "Bloque les robots : modifications non suivies. Positions et AI Overviews fonctionnent toujours.",
+    "Blocks bots: edits can't be tracked. Rankings and AI Overviews still work.": "Bloque les robots : modifications non suivies. Positions et aperçus IA fonctionnent toujours.",
     "Title changes in results still show, as “Search title changed”.": "Les changements de titre dans les résultats s'affichent toujours, en « Titre dans les résultats modifié ».",
     "When its title changes in your ranking checks, the timeline shows “Search title changed” for that page.": "Quand son titre change dans vos suivis de positions, la chronologie affiche « Titre dans les résultats modifié » pour cette page.",
     "Firecrawl can read it when you click.": "Firecrawl peut le lire quand vous cliquez.",

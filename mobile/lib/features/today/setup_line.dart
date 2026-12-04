@@ -200,7 +200,7 @@ class _ChecklistState extends ConsumerState<_Checklist> {
             if (s.id == 'site')
               Text(tr('Added'), style: TextStyle(color: c.up, fontWeight: FontWeight.w600, fontSize: 13))
             else if (s.done)
-              Text(tr('Done'), style: TextStyle(color: c.up, fontWeight: FontWeight.w600, fontSize: 13))
+              Text(doneWord(), style: TextStyle(color: c.up, fontWeight: FontWeight.w600, fontSize: 13))
             else ...[
               Semantics(
                 label: '${tr('Not used')}: ${tr(s.word)}',

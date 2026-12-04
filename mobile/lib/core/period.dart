@@ -128,7 +128,7 @@ class Period {
       case 'lm':
         return tr('Last month');
       default:
-        return Fmt.range(from!, to!);
+        return Fmt.rangeShort(from!, to!); // the top bar's chip: short, so the site beside it stays readable
     }
   }
 

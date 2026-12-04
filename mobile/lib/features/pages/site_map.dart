@@ -234,10 +234,14 @@ class _SiteMapScreenState extends ConsumerState<SiteMapScreen> {
       return ListView(
         padding: const EdgeInsets.only(top: 12, bottom: 24),
         children: [
-          Empty(tr('Pick a website'), detail: tr('A map shows one website at a time.'), icon: LucideIcons.network),
+          // As on the web (site-map.js data-sm-pick → UI.pickSite), picking here sets the app's site: said before and after.
+          Empty(tr('Pick a website'), detail: '${tr('A map shows one website at a time.')} ${tr('Picking one here switches the whole app to it, as the site menu at the top does.')}', icon: LucideIcons.network),
           for (final s in boot?.sites ?? const <Site>[])
             Panel(
-              onTap: () => ref.read(siteProvider.notifier).set(s.id),
+              onTap: () {
+                ref.read(siteProvider.notifier).set(s.id);
+                toast(context, trf('The whole app now shows {site}. Change it in the site menu at the top.', {'site': s.host}));
+              },
               padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
@@ -312,7 +316,7 @@ class _SiteMapScreenState extends ConsumerState<SiteMapScreen> {
           chip(
             on: mine,
             you: true,
-            semantic: '${tr('You')}: $host',
+            semantic: labelled(tr('You'), host),
             onTap: () => setState(() {
               _rival = null;
               _resetReading();

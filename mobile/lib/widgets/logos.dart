@@ -46,6 +46,20 @@ class BrandLogo extends StatelessWidget {
 
 final Map<String, Future<Uint8List?>> _domainCache = {};
 
+/// The domains the server holds a logo for (GET /api/logos), asked once, as the web's window.LOGOS_KNOWN: a domain not
+/// in it is never asked for, so sites without a logo cost no 404 (the server's 404 is its "no logo" answer).
+Future<Set<String>>? _known;
+Future<Set<String>> _knownLogos() => _known ??= () async {
+      try {
+        final d = await Api.instance.get('logos');
+        final list = d is Map ? d['domains'] : null;
+        return {for (final x in list is List ? list : const []) '$x'.toLowerCase().replaceFirst(RegExp(r'^www\.'), '')};
+      } catch (_) {
+        _known = null; // ask again next time (signed out, offline)
+        return <String>{};
+      }
+    }();
+
 /// A website's own logo (the server fetches and keeps it a day: /api/logos/<domain>), or its first letter until it loads.
 /// [them] colours the letter purple (a competitor), else blue (you).
 class DomainLogo extends StatelessWidget {
@@ -68,7 +82,12 @@ class DomainLogo extends StatelessWidget {
     if (host.isEmpty) return letter;
     final future = _domainCache.putIfAbsent(host, () async {
       try {
-        final b = await Api.instance.bytes('logos/$host');
+        // A subdomain with no logo of its own uses its parent's (m.facebook.com is Facebook), as the web's siteLogo.
+        final known = await _knownLogos();
+        final parts = host.toLowerCase().split('.');
+        final name = [for (var i = 0; i < parts.length - 1; i++) parts.sublist(i).join('.')].where(known.contains).firstOrNull;
+        if (name == null) return null; // no logo: the letter, and no request (a miss is kept, never asked again)
+        final b = await Api.instance.bytes('logos/$name');
         return b.length > 60 ? Uint8List.fromList(b) : null;
       } catch (_) {
         return null;

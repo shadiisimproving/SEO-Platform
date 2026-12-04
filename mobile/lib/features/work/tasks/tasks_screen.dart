@@ -54,7 +54,13 @@ class TasksScreen extends ConsumerWidget {
               children: [
                 Empty(
                   tr('No tasks yet'),
-                  detail: tr(viewOnly ? 'Tasks your team adds show here.' : 'Create one, or press Create task on a finding.'),
+                  // Findings (with their Task button) live in Today, Search, Keywords, Pages, Competitors and Links: only point at
+                  // them for someone who can open one of those.
+                  detail: tr(viewOnly
+                      ? 'Tasks your team adds show here.'
+                      : access.canAny(const ['today', 'overview', 'insights', 'keywords', 'pages', 'health', 'competitors', 'backlinks'])
+                          ? 'Create one here, or with the Task button next to a finding.'
+                          : 'Press New task to create one.'),
                   icon: LucideIcons.squareCheckBig,
                   action: viewOnly ? null : tr('New task'),
                   onAction: () => context.push('/work/task/new'),
@@ -213,7 +219,7 @@ class _Summary extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                card(Words.lang == 'fr' ? 'Ouvertes' : 'Open', open.length, // the web's own French for this card; the shared "Open" is the verb (Ouvrir)
+                card('Open tasks', open.length,
  Text('${tr('In progress')} ${Fmt.n(doing)} · ${tr('Blocked')} ${Fmt.n(blocked)}')),
                 const SizedBox(width: 10),
                 card(
@@ -639,8 +645,20 @@ class _KanbanState extends ConsumerState<_Kanban> {
   Future<void> _move(int id, String to) async {
     final t = ref.read(tasksProvider.notifier).byId(id);
     if (t == null || t.status == to) return;
-    await moveTask(context, ref, t, to);
+    await moveTask(context, ref, t, to, onMoved: _follow(id));
   }
+
+  /// After a card moves (dragged, or its status chip), follow it: the board scrolls to the column it went to (no more
+  /// staring at the column it left), and a message says where it went, with Undo.
+  void Function(String was, String now) _follow(int id) => (was, now) {
+      final i = statuses.indexWhere((s) => s.$1 == now);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && i >= 0) _go(i);
+      });
+      if (now != 'done' && mounted) {
+        toast(context, trf('Moved to {column}', {'column': columnWord(statuses[i].$2)}), action: tr('Undo'), onAction: () => ref.read(tasksProvider.notifier).setStatus(id, was).catchError((_) {}));
+      }
+    };
 
   /// While a card is held, the four statuses wait at the bottom of the screen, so a card can go to a column that's off screen.
   void _showDrop() {
@@ -723,7 +741,7 @@ class _KanbanState extends ConsumerState<_Kanban> {
         clipBehavior: Clip.antiAlias,
         child: Material(
           color: Colors.transparent,
-          child: TaskTile(t, view: 'board', showSite: widget.showSite, carried: v.carriedFrom(t), onOpen: () => _open(context, t)),
+          child: TaskTile(t, view: 'board', showSite: widget.showSite, carried: v.carriedFrom(t), onOpen: () => _open(context, t), onMoved: _follow(t.id)),
         ),
       );
       if (!canEdit) return tile;

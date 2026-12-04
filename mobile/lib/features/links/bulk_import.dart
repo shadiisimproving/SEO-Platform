@@ -356,7 +356,7 @@ class _ImportResult extends StatelessWidget {
           for (final x in oddDates) line(x, x.$2.oddDate),
         ],
       ]),
-      bottomNavigationBar: SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: FilledButton(onPressed: () => Navigator.pop(context), child: Text(tr('Done'))))),
+      bottomNavigationBar: SafeArea(child: Padding(padding: const EdgeInsets.all(12), child: FilledButton(onPressed: () => Navigator.pop(context), child: Text(doneWord())))),
     );
   }
 }

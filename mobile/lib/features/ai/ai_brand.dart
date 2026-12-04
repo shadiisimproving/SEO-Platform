@@ -840,7 +840,7 @@ class _AiBrandTabState extends ConsumerState<AiBrandTab> {
             leading: DomainLogo('${s['host']}', size: 18, them: s['mine'] != true),
             title: Row(children: [
               Flexible(child: Text('${s['host']}', textDirection: TextDirection.ltr)),
-              if (s['mine'] == true) const Padding(padding: EdgeInsets.only(left: 6), child: Who('You', you: true)),
+              if (s['mine'] == true) Padding(padding: const EdgeInsets.only(left: 6), child: Who(tr('You'), you: true)),
             ]),
             sub: Text([
               if (s['group'] == 'competitor') tr('Competitor'),
@@ -1012,7 +1012,7 @@ class BrandAnswersPage extends ConsumerWidget {
                           DomainLogo('${s['host']}', size: 14, them: s['mine'] != true),
                           const SizedBox(width: 8),
                           Expanded(child: Text('${s['title'] ?? s['url'] ?? s['host']}', style: TextStyle(color: c.blueText))),
-                          if (s['mine'] == true) const Who('You', you: true),
+                          if (s['mine'] == true) Who(tr('You'), you: true),
                         ]),
                       ),
                     ),
@@ -1128,7 +1128,7 @@ class BrandVsPage extends ConsumerWidget {
                   if (urls.length > 1) trf(urls.length == 2 ? '+{n} page' : '+{n} pages', {'n': urls.length - 1}),
                   plural(s['answers'].number, '{n} answer', '{n} answers'),
                 ].join(' · ')),
-                trailing: s['mine'] == true ? const Who('You', you: true) : null,
+                trailing: s['mine'] == true ? Who(tr('You'), you: true) : null,
                 onTap: () => openLink(first == null ? 'https://${s['host']}/' : '${first['url']}'),
               );
             },

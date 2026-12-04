@@ -147,7 +147,7 @@
     if (o.with_overview) {
       parts.push(`<div class="ow-vs-part"><h3>${t("Google AI Overviews")}</h3><p class="cb-s">${esc(fill("You're cited in {m} of {o}", { m: num(o.cited_me), o: num(o.with_overview) }))}</p>${split(o.cited_me, o.with_overview - o.cited_me, { youWord: t("Cite you"), themWord: t("Only others") })}</div>`);
     } else {
-      parts.push(`<div class="ow-vs-part"><h3>${t("Google AI Overviews")}</h3><p class="cb-s">${esc(t(!o.tracked ? "No keywords tracked, so no AI Overview checks yet." : "No AI Overview checks yet."))}</p></div>`);
+      parts.push(`<div class="ow-vs-part"><h3>${t("Google AI Overviews")}</h3><p class="cb-s">${esc(t(!o.tracked ? "No keywords tracked, so no AI Overview checks yet." : "Aucun mot-clé suivi : pas encore de relevé d'aperçu IA."))}</p></div>`);
     }
     return `<section class="card cb-card ow-vs"><div class="cb-ch"><h2>${t("You vs them")}</h2><span class="cb-meta">${t("in AI answers")}</span><button class="cb-more" data-ai-jump="brand">${t("What AI says about you")}${icon("chevron-right")}</button></div>
       <div class="cb-body ow-vs-body">${parts.join("")}</div></section>`;
@@ -171,7 +171,7 @@
     const card = (id, label, value, sub, foot = "", tone = "") => `<section class="card cb-kpi ow-kpi ${tone}" id="${id}"><span class="cb-l">${esc(t(label))}</span><span class="cb-v"><b>${num(value)}</b>${foot}</span><span class="cb-s">${sub}</span></section>`;
     const lateTag = late.length ? "" : `<span class="cb-d cb-up">${icon("check")}${esc(t("On time"))}</span>`;
     return `<div class="cb-grid cb-kpis ow-tk-sum" id="ow-tk-sum">
-      ${card("ow-tk-open", "Open", open.length, `${t("In progress")} <b>${num(doing)}</b> · ${t("Blocked")} <b>${num(blocked)}</b>`)}
+      ${card("ow-tk-open", "Open tasks", open.length, `${t("In progress")} <b>${num(doing)}</b> · ${t("Blocked")} <b>${num(blocked)}</b>`)}
       ${card("ow-tk-late", "Late", late.length, late.length ? `<span class="ow-late">${icon("triangle-alert")}${esc(t("Past their date, not done"))}</span>` : esc(t("Nothing past its date")), lateTag)}
       ${card("ow-tk-week", "Due this week", week.length, week.length ? esc(fill("Next: {d}", { d: day(week.map((x) => x.due).sort()[0]) })) : esc(t("Nothing due this week")))}
       ${card("ow-tk-done", "Done in 7 days", done.length, `${esc(fill("{p} of all tasks done", { p: pctWord(share) }))}`, "")}
@@ -286,7 +286,7 @@
     "Google AI Overviews": "Aperçus IA de Google", "You're cited in {m} of {o}": "Vous êtes cité dans {m} sur {o}", "Cite you": "Vous citent", "Only others": "Seulement d'autres",
     "a week with a key event": "une semaine avec un événement clé", "AI": "IA", "All {n}": "Tout ({n})",
     "Key events per AI visit. It shows from 30 AI visits: below that, one more or less swings it too far.": "Événements clés par visite IA. Affiché à partir de 30 visites IA : en dessous, un de plus ou de moins le fait trop varier.",
-    "Open": "Ouvertes", "Late": "En retard", "Due this week": "À faire cette semaine", "Done in 7 days": "Terminées en 7 jours", "On time": "À l'heure",
+    "Open tasks": "Tâches ouvertes", "Late": "En retard", "Due this week": "À faire cette semaine", "Done in 7 days": "Terminées en 7 jours", "On time": "À l'heure",
     "Past their date, not done": "Date passée, pas terminées", "Nothing past its date": "Rien en retard", "Next: {d}": "Prochaine : {d}", "Nothing due this week": "Rien cette semaine",
     "{p} of all tasks done": "{p} de toutes les tâches terminées", "Not connected": "Non connecté",
     "Step {n}": "Étape {n}", "{n} of {m} done": "{n} sur {m} faits",

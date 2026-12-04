@@ -138,7 +138,7 @@
   addEventListener("seocc:site-picked", () => { G.site = undefined; });
 
   const fr = {
-    "Google AI Overviews and AI Mode": "AI Overviews et AI Mode de Google", "from Search Console, uploaded": "de la Search Console, importé",
+    "Google AI Overviews and AI Mode": "Aperçus IA et mode IA de Google", "from Search Console, uploaded": "de la Search Console, importé",
     "How often Google shows your pages in its AI answers.": "Combien de fois Google montre vos pages dans ses réponses IA.",
     "In Search Console: Performance → Generative AI → Export → Download CSV. Then upload the zip here.": "Dans la Search Console : Performances → IA générative → Exporter → Télécharger CSV. Puis importez le zip ici.",
     "Upload the export": "Importer l'export", "Upload a newer one": "En importer un plus récent", "Reading…": "Lecture…", "Pick a site to upload its report.": "Choisissez un site pour importer son rapport.",

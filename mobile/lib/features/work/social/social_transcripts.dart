@@ -541,6 +541,7 @@ class _VideoTranscriptsState extends ConsumerState<VideoTranscripts> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         CardHead(tr('Add videos'), sub: tr('Instagram and TikTok, up to 200 at a time')),
         ChipRow(
+          wrap: true,
           padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
           items: [for (final m in modes) ChipItem(m.$1, tr(m.$2), leading: Icon(m.$3, size: 15, color: _mode == m.$1 ? c.onInk : c.text2))],
           selected: _mode,

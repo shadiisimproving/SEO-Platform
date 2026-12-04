@@ -274,7 +274,7 @@ class _AddFormState extends State<_AddForm> {
           onPressed: _busy || _site == null ? null : _submit,
           child: Text(n > 1 ? plural(n, 'Add {n} competitor', 'Add {n} competitors') : tr('Add')),
         ),
-        if (_pendingAdded != null) TextButton(onPressed: () => Navigator.pop(context, _pendingAdded), child: Text(tr('Done'))),
+        if (_pendingAdded != null) TextButton(onPressed: () => Navigator.pop(context, _pendingAdded), child: Text(doneWord())),
       ]),
     );
   }

@@ -141,15 +141,15 @@ class _AiWatchScreenState extends ConsumerState<AiWatchScreen> with AutomaticKee
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
         child: Row(children: [
-          card(tr('With AI Overview'), Text(Fmt.n(withO)), '${tr('of')} ${Fmt.n(s['captured'].number)} ${tr('checked')}${tools.isNotEmpty ? ' · ${tools.join(', ')}' : ''}', onTap: () => setState(() => _filter = 'overview')),
+          card(tr('With AI Overview'), Text(Fmt.n(withO)), '${trf('of {n} checked', {'n': Fmt.n(s['captured'].number)})}${tools.isNotEmpty ? ' · ${tools.join(', ')}' : ''}', onTap: () => setState(() => _filter = 'overview')),
           const SizedBox(width: 8),
-          card(tr("You're cited"), Text(Fmt.n(s['cited_me'].number)), '${tr('of')} ${Fmt.n(withO)} ${tr('overviews')}', onTap: () => setState(() => _filter = 'cited'), tone: c.blueText),
+          card(tr("You're cited"), Text(Fmt.n(s['cited_me'].number)), trf('of {n} AI Overviews', {'n': Fmt.n(withO)}), onTap: () => setState(() => _filter = 'cited'), tone: c.blueText),
         ]),
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         child: Row(children: [
-          card(tr('Not checked'), Text(Fmt.n(s['not_captured'].number)), '${tr('of')} ${Fmt.n(s['tracked'].number)} ${tr('keywords')}', onTap: () => setState(() => _filter = 'notcaptured')),
+          card(tr('Not checked'), Text(Fmt.n(s['not_captured'].number)), trf('of {n} keywords', {'n': Fmt.n(s['tracked'].number)}), onTap: () => setState(() => _filter = 'notcaptured')),
           const SizedBox(width: 8),
           card(
             tr('Competitor cited most'),
@@ -162,7 +162,7 @@ class _AiWatchScreenState extends ConsumerState<AiWatchScreen> with AutomaticKee
       Panel(
         padding: const EdgeInsets.only(bottom: 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          PanelHead(tr('Who AI Overviews cite'), trailing: withO > 0 ? Padding(padding: const EdgeInsets.only(right: 8), child: Text('${tr('out of')} ${Fmt.n(withO)} ${tr('overviews')}', style: TextStyle(fontSize: 12, color: c.muted))) : null),
+          PanelHead(tr('Who AI Overviews cite'), trailing: withO > 0 ? Padding(padding: const EdgeInsets.only(right: 8), child: Text(trf('of {n} AI Overviews', {'n': Fmt.n(withO)}), style: TextStyle(fontSize: 12, color: c.muted))) : null),
           if (withO == 0)
             Padding(padding: const EdgeInsets.all(14), child: Text(tr('No AI Overview found yet.'), style: TextStyle(color: c.text2)))
           else ...[
@@ -279,7 +279,7 @@ class _AiWatchScreenState extends ConsumerState<AiWatchScreen> with AutomaticKee
         ? Tag(tr('AI Overview'), tone: Tone.blue, icon: LucideIcons.sparkles)
         : state == 'not_captured'
             ? Tag(tr('Not checked'), icon: LucideIcons.shieldQuestion)
-            : Tag('${tr('AI Overview')}: ${tr('No')}');
+            : Tag(tr('No AI Overview'));
     final others = [for (final o in r['others_cited'].list) '$o'];
     return RowTile(
       onTap: () => context.push('/keywords/keyword/${r['keyword_id']}?site_id=${workingSite(ref)}&engine=google'),
@@ -288,7 +288,7 @@ class _AiWatchScreenState extends ConsumerState<AiWatchScreen> with AutomaticKee
         Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           overview,
           if (state != 'not_captured' && r['cited_me'] != null)
-            r['cited_me'] == true ? Tag('${tr('You cited')} ✓', tone: Tone.blue) : Text('${tr('You cited')}: ${tr('No')}', style: TextStyle(fontSize: 12, color: c.muted)),
+            r['cited_me'] == true ? Tag("${tr("You're cited")} ✓", tone: Tone.blue) : Text(tr("You're not cited"), style: TextStyle(fontSize: 12, color: c.muted)),
           if (!once && r['tool'] != null) Row(mainAxisSize: MainAxisSize.min, children: [BrandLogo(r['tool'].str!, size: 13), const SizedBox(width: 4), Text(Fmt.ago(r['checked_at'].str), style: TextStyle(fontSize: 12, color: c.muted))]),
         ]),
         for (final u in r['my_cited_urls'].list) Padding(padding: const EdgeInsets.only(top: 2), child: PageLinkText('$u', label: Uri.tryParse('$u')?.path ?? '$u', size: 12)),

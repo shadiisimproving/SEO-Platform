@@ -207,17 +207,23 @@ class NumCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 11, 12, 8),
       decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: selected ? c.blue : c.line, width: selected ? 2 : 1)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.text2, fontWeight: FontWeight.w600))),
-          if (tip != null) TapTip(message: tip!, child: Padding(padding: const EdgeInsets.only(left: 4, right: 4), child: Icon(LucideIcons.info, size: 13, color: c.muted))),
-          ?change,
+        // The label gets the card's whole width (long French and "Key event rate, at most" wrap, never cut); the change
+        // sits beside the number instead.
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.25, color: c.text2, fontWeight: FontWeight.w600))),
+          if (tip != null) TapTip(message: tip!, child: Padding(padding: const EdgeInsets.only(left: 4), child: Icon(LucideIcons.info, size: 13, color: c.muted))),
         ]),
         const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -.8, height: 1.15, color: value == '—' ? c.muted : c.text, fontFeatures: const [FontFeature.tabularFigures()])),
-        ),
+        Row(children: [
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -.8, height: 1.15, color: value == '—' ? c.muted : c.text, fontFeatures: const [FontFeature.tabularFigures()])),
+            ),
+          ),
+          if (change != null) ...[const SizedBox(width: 6), change!],
+        ]),
         if (sub != null && sub!.isNotEmpty) Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted)),
         if (now != null && now!.whereType<num>().length > 1) Padding(padding: const EdgeInsets.only(top: 6), child: MiniArea(now: now!, was: was, height: 30, invert: invert)),
       ]),

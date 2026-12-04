@@ -324,7 +324,7 @@ class _HealthTestViewState extends ConsumerState<HealthTestView> {
           value: a?['score'] == null ? '—' : '${Fmt.n(a!.n('score'))}/100',
           change: change == null ? null : Change(change),
           sub: Text(sub),
-          extra: graded.length >= 2 ? Padding(padding: const EdgeInsets.only(top: 6), child: Spark(graded, width: 110, height: 24, invert: false)) : null,
+          extra: graded.length >= 2 ? Padding(padding: const EdgeInsets.only(top: 6), child: SizedBox(width: double.infinity, height: 24, child: MiniArea(now: graded, height: 24, invert: false))) : null, // the card's full width, as the other cards' lines
         ),
         Kpi(label: tr('Pages read'), value: a == null ? '—' : Fmt.n(a.n('pages_read') ?? 0), sub: a == null ? null : Text(dayWord(a.s('finished_at') ?? a.s('created_at')))),
         Kpi(label: tr('Problems'), value: Fmt.n(found.length + siteProblems), sub: Text(problemsSub), warn: crit > 0 || siteProblems > 0),

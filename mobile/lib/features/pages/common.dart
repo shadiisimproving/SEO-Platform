@@ -357,7 +357,7 @@ class SitePickButton extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      label: '${tr(label)}: $host',
+      label: labelled(tr(label), host),
       excludeSemantics: true,
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 12), alignment: Alignment.centerLeft),
@@ -564,7 +564,7 @@ class RelatedTasks extends ConsumerWidget {
         for (final t in list)
           RowTile(
             title: Text(t.s('title') ?? '', style: TextStyle(decoration: taskOpen(t) ? null : TextDecoration.lineThrough, color: taskOpen(t) ? c.text : c.muted)),
-            sub: Text([tr(_statusWord(t.s('status'))), t.s('owner_label'), if (t.s('due') != null && Day.valid(t.s('due'))) Fmt.dayShort(t.s('due')!)].whereType<String>().where((s) => s.isNotEmpty).join(' · ')),
+            sub: Text([t.s('status') == 'done' ? doneWord() : tr(_statusWord(t.s('status'))), t.s('owner_label'), if (t.s('due') != null && Day.valid(t.s('due'))) Fmt.dayShort(t.s('due')!)].whereType<String>().where((s) => s.isNotEmpty).join(' · ')),
             trailing: Icon(LucideIcons.chevronRight, size: 18, color: c.muted),
             onTap: t.i('id') == null ? null : () => context.push('/work/task/${t.i('id')}'),
           ),

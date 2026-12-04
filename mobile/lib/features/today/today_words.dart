@@ -35,6 +35,7 @@ String shownValue(Map<String, dynamic> row, String k, Object? v) {
   var shown = v is num ? Fmt.n(v) : '${v ?? ''}';
   if (k == 'segment' && asMap(row['words'])['segment_dim'] == 'device') shown = tr(_deviceWords['$v'.toUpperCase()] ?? shown);
   if (const ['a', 'b', 'was', 'now'].contains(k) && v is num && v != v.roundToDouble()) shown = Fmt.n(v, decimals: 1); // avg pos 4,2 in French
+  if ((k == 'from' || k == 'to') && Day.valid(shown)) shown = Fmt.dayShort(shown); // ISO days of a leads drop (today.py _leads_drops)
   if (k == 'day' && Day.valid(shown)) shown = DateFormat('d MMMM', Words.lang == 'fr' ? 'fr_FR' : 'en_GB').format(Day.parse(shown));
   return shown;
 }

@@ -292,7 +292,7 @@ class _SocialGuideState extends ConsumerState<SocialGuide> {
       Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           CardHead(tr('What you post about')),
-          field(_niche, hint: tr('For example: company setup in Dubai, visas, tax for entrepreneurs'), lines: 2, onChanged: (_) => _nicheTouched = true),
+          field(_niche, hint: tr('For example: coffee machines, grinders, brewing guides'), lines: 2, onChanged: (_) => _nicheTouched = true),
           _row([
             if (edit) OutlinedButton(onPressed: _busy == 'niche' ? null : _saveNiche, child: Text(tr('Save'))),
             Text(tr('Grok searches X for this each morning.'), style: TextStyle(fontSize: 12.5, color: c.muted)),

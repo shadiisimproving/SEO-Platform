@@ -25,7 +25,7 @@
     const top = s.rivals[0];
     return `<section class="tiles ca-tiles">
       ${UI.tile(t("With AI Overview"), UI.cnt(s.with_overview), `<span class="ab">${t("of")} ${UI.num(s.captured)} ${inPlace("checked|aio")}${s.tools && s.tools.length ? ` ${t("with")} ${esc(s.tools.join(", "))}` : ""}</span>`, { ic: "sparkles" })}
-      ${UI.tile(t("You're cited"), UI.cnt(s.cited_me), `<span class="ab">${t("of")} ${UI.num(s.with_overview)} ${t(s.with_overview === 1 ? "overview" : "overviews")}</span>`, { ic: "circle-check" })}
+      ${UI.tile(t("You're cited"), UI.cnt(s.cited_me), `<span class="ab">${t("of")} ${UI.num(s.with_overview)} ${t(s.with_overview === 1 ? "overview" : "aperçu IA")}</span>`, { ic: "circle-check" })}
       ${UI.tile(t("Not checked"), UI.cnt(s.not_captured), `<span class="ab">${t("of")} ${UI.num(s.tracked)} ${t(s.tracked === 1 ? "keyword" : "keywords")}</span>`, { ic: "shield-question" })}
       ${UI.tile(t("Competitor cited most"), top ? `<span class="ca-host" dir="auto">${esc(top.host)}</span>` : `<span class="muted">—</span>`, top ? `<span class="ab">${UI.num(top.keywords)} ${t(top.keywords === 1 ? "keyword" : "keywords")}</span>` : `<span class="ab">${t("None cited yet")}</span>`, { ic: "crosshair" })}
     </section>`;
@@ -243,7 +243,7 @@
     const changes = d.changes.filter((c) => String(c.competitor_id) === id);
     const oneTool = sharedTool(changes);
     return `<section class="tiles ca-tiles">
-        ${UI.tile(t("They're cited"), known ? UI.cnt(theirs.length) : unknown, `<span class="ab">${t("of")} ${UI.num(s.with_overview)} ${t(s.with_overview === 1 ? "overview" : "overviews")}</span>`, { ic: "crosshair" })}
+        ${UI.tile(t("They're cited"), known ? UI.cnt(theirs.length) : unknown, `<span class="ab">${t("of")} ${UI.num(s.with_overview)} ${t(s.with_overview === 1 ? "overview" : "aperçu IA")}</span>`, { ic: "crosshair" })}
         ${UI.tile(t("You're cited too"), known && theirs.length ? UI.cnt(both) : unknown, `<span class="ab">${theirs.length ? `${t("of")} ${UI.num(theirs.length)}` : t("None to compare")}</span>`, { ic: "circle-check" })}
         ${UI.tile(t("Not captured"), UI.cnt(s.not_captured), `<span class="ab">${t("of")} ${UI.num(s.tracked)} ${t(s.tracked === 1 ? "keyword" : "keywords")}</span>`, { ic: "shield-question" })}
       </section>
@@ -307,27 +307,27 @@
   COMP.addTab(tab);
 
   Object.assign(window.FR, {
-    "AI Overview watch": "Suivi des AI Overviews",
+    "AI Overview watch": "Suivi des aperçus IA",
     "Search keywords": "Chercher un mot-clé", "Competitor cited": "Concurrent cité", "All competitors": "Tous les concurrents",
     "Clear search": "Effacer la recherche",
-    "With AI Overview": "Avec AI Overview",
+    "With AI Overview": "Avec aperçu IA",
     "of": "sur",
     "captured": "captés",
     "checked|aio": "relevés", "with": "avec", "Not checked": "Non relevé",
-    "Not checked: no tool that sees AI Overviews (SerpApi) has checked the keyword yet. One may exist.": "Non relevé : aucun outil qui voit les AI Overviews (SerpApi) n'a encore relevé ce mot-clé. Il peut y en avoir un.",
+    "Not checked: no tool that sees AI Overviews (SerpApi) has checked the keyword yet. One may exist.": "Non relevé : aucun outil qui voit les aperçus IA (SerpApi) n'a encore relevé ce mot-clé. Il peut y en avoir un.",
     
-    "overview": "AI Overview",
-    "overviews": "AI Overviews",
+    "overview": "aperçu IA",
+    "overviews": "aperçus IA",
     "keyword": "mot-clé",
     "keywords": "mots-clés",
     "Competitor cited most": "Concurrent le plus cité",
     "None cited yet": "Aucun cité pour l'instant",
     "Updates with each check; never spends credits itself. Google only.": "Se met à jour à chaque relevé ; ne dépense jamais de crédits seul. Google uniquement.",
-    "Not captured: the tool can't see AI Overviews. One may still exist.": "Non capté : l'outil ne voit pas les AI Overviews. Il peut y en avoir un.",
+    "Not captured: the tool can't see AI Overviews. One may still exist.": "Non capté : l'outil ne voit pas les aperçus IA. Il peut y en avoir un.",
     "Connect a tool that can": "Connecter un outil qui les voit", "Connect SerpApi": "Connecter SerpApi",
     "Not checked yet: {n} keyword": "Pas encore contrôlé : {n} mot-clé", "Not checked yet: {n} keywords": "Pas encore contrôlés : {n} mots-clés",
     "Check them": "Les contrôler", "Checks them with {tool}. Shows the cost first.": "Les contrôle avec {tool}. Affiche le coût d'abord.",
-    "AI Overview": "AI Overview",
+    "AI Overview": "Aperçu IA",
     "You're cited": "Vous êtes cité",
     "You're not cited": "Vous n'êtes pas cité",
     "Yes": "Oui",
@@ -336,11 +336,11 @@
     "Filter keywords": "Filtrer les mots-clés",
     "No keywords here": "Aucun mot-clé ici",
     "No keyword matches.": "Aucun mot-clé ne correspond.",
-    "You cited": "Vous cité",
+    "You cited": "Vous êtes cité",
     "Competitors cited": "Concurrents cités",
     "Other sites cited": "Autres sites cités",
-    "New AI Overview for {keyword}": "Nouvel AI Overview pour {keyword}",
-    "AI Overview gone for {keyword}": "Plus d'AI Overview pour {keyword}",
+    "New AI Overview for {keyword}": "Nouvel aperçu IA pour {keyword}",
+    "AI Overview gone for {keyword}": "Plus d'aperçu IA pour {keyword}",
     "You're now cited for {keyword}": "Vous êtes désormais cité pour {keyword}",
     "You're no longer cited for {keyword}": "Vous n'êtes plus cité pour {keyword}",
     "{competitor} is now cited for {keyword}": "{competitor} est désormais cité pour {keyword}",
@@ -348,7 +348,7 @@
     "Something changed for {keyword}": "Quelque chose a changé pour {keyword}",
     "Nothing yet: needs two checks of a keyword by the same tool.": "Rien pour l'instant : il faut deux relevés d'un mot-clé par le même outil.",
     "Show all": "Tout afficher",
-    "{a} of {b} keywords had an AI Overview": "{a} mots-clés sur {b} avaient un AI Overview",
+    "{a} of {b} keywords had an AI Overview": "{a} mots-clés sur {b} avaient un aperçu IA",
     "{a} cited you": "{a} vous citaient",
     
     "A trend needs checks on 2 different days.": "Une tendance demande des relevés sur 2 jours différents.",

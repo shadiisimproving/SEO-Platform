@@ -491,6 +491,7 @@ class _ConnectionPageState extends ConsumerState<ConnectionPage> {
         ]),
       ),
       if (st.status == 'failing' && st.error.isNotEmpty) NoteLine(tr(st.error), tone: Tone.crit, padding: const EdgeInsets.only(bottom: 12)),
+      if (connWhere(c) != null) NoteLine(connWhere(c)!, padding: const EdgeInsets.only(bottom: 12)),
       if (c.note != null) NoteLine(tr(c.note!), padding: const EdgeInsets.only(bottom: 12)),
       ..._paidSwitch(c, tool, admin),
       ...fields,

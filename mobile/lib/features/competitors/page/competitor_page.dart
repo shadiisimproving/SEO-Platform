@@ -250,16 +250,20 @@ class _PageState extends ConsumerState<_Page> with SingleTickerProviderStateMixi
           if (tracking != 'off' && access.canEdit('competitors'))
             Expanded(
               child: FilledButton.icon(
+                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14)),
                 onPressed: reading ? null : readNow,
                 icon: reading ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(LucideIcons.refreshCw, size: 16),
                 label: Text(tr('Refresh data')),
               ),
             ),
           if (tracking != 'off' && access.canEdit('competitors') && access.can('notes')) const SizedBox(width: 8),
+          // Notes takes only its own width, so "Actualiser les données" fits on one line beside it.
           if (access.can('notes'))
-            Expanded(
+            Flexible(
+              flex: tracking != 'off' && access.canEdit('competitors') ? 0 : 1,
+              fit: tracking != 'off' && access.canEdit('competitors') ? FlexFit.loose : FlexFit.tight,
               child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 14)),
                 onPressed: () => _notes(p),
                 icon: const Icon(LucideIcons.notebookPen, size: 16),
                 label: Text(tr('Notes')),
@@ -379,13 +383,13 @@ class _PageState extends ConsumerState<_Page> with SingleTickerProviderStateMixi
       NumCard(
         label: tr('Only them'),
         value: kwKnown ? fig(cmp.i('theirs_only')) : '—',
-        under: kwKnown ? Who(tr("They rank, you don't")) : Text(why),
+        under: kwKnown ? Who(tr("They rank, you don't"), lines: 2) : Text(why),
         onTap: () => _goTab('keywords', kw: 'theirs_only'),
       ),
       NumCard(
         label: tr('Only you'),
         value: kwKnown ? fig(cmp.i('mine_only')) : '—',
-        under: kwKnown ? Who(tr("You rank, they don't"), you: true) : Text(why),
+        under: kwKnown ? Who(tr("You rank, they don't"), you: true, lines: 2) : Text(why),
         onTap: () => _goTab('keywords', kw: 'mine_only'),
       ),
       NumCard(
@@ -425,7 +429,7 @@ class _PageState extends ConsumerState<_Page> with SingleTickerProviderStateMixi
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
           child: Row(children: [
-            Text('${tr('On shared keywords')}: ', style: TextStyle(fontSize: 13, color: c.text2)),
+            Text('${tr('On shared keywords')}${Words.lang == 'fr' ? ' : ' : ': '}', style: TextStyle(fontSize: 13, color: c.text2)),
             Icon(verdict.$1, size: 15, color: verdict.$2),
             const SizedBox(width: 4),
             Text(verdict.$3, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: verdict.$2)),

@@ -266,7 +266,7 @@
     return `
       <section class="card"><div class="card-head"><h2>${esc(t("What you post about"))}</h2></div>
         <label class="sr" for="so-niche">${esc(t("What you post about"))}</label>
-        <textarea class="input" id="so-niche" rows="2" dir="auto" placeholder="${esc(t("For example: company setup in Dubai, visas, tax for entrepreneurs"))}">${esc(S.nicheDraft ?? s.niche)}</textarea>
+        <textarea class="input" id="so-niche" rows="2" dir="auto" placeholder="${esc(t("For example: coffee machines, grinders, brewing guides"))}">${esc(S.nicheDraft ?? s.niche)}</textarea>
         <div class="so-row"><button type="button" class="btn" id="so-niche-save">${esc(t("Save"))}</button><span class="small muted">${esc(t("Grok searches X for this each morning."))}</span></div>
       </section>
       <section class="card"><div class="card-head"><h2>${esc(t("Rules"))}</h2><span class="small muted">${esc(t("Followed from the next draft on"))}</span></div>
@@ -600,7 +600,7 @@
     "Remove this rule": "Retirer cette règle", "No rules yet. Write one the way you'd tell a person.": "Pas encore de règle. Écrivez-en une comme vous le diriez à quelqu'un.",
     "Suggested by Claude this week": "Suggéré par Claude cette semaine", "From what you changed. Nothing is added without your yes.": "D'après vos modifications. Rien n'est ajouté sans votre accord.",
     "Add to the guide": "Ajouter au guide", "No": "Non", "Remove": "Retirer", "None yet.": "Aucun pour l'instant.", "Copy it now: it's shown only once.": "Copiez-le maintenant : il n'est montré qu'une fois.", "Copy": "Copier",
-    "What you post about": "Sur quoi vous publiez", "For example: company setup in Dubai, visas, tax for entrepreneurs": "Par exemple : création de société à Dubaï, visas, fiscalité des entrepreneurs",
+    "What you post about": "Sur quoi vous publiez", "For example: coffee machines, grinders, brewing guides": "Par exemple : machines à café, moulins, guides d'infusion",
     "Save": "Enregistrer", "Grok searches X for this each morning.": "Grok cherche cela sur X chaque matin.", "Rules": "Règles", "Followed from the next draft on": "Suivies dès le prochain brouillon",
     "Teach a rule": "Enseigner une règle", "Teach a rule, like: never start with a question": "Enseignez une règle, par exemple : ne jamais commencer par une question", "Teach": "Enseigner",
     "Version {n}": "Version {n}", "Your voice in full: tone, dialect, how posts open, length, emojis and hashtags, with examples you like and don't like. We write the first version together.":

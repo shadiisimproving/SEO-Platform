@@ -19,7 +19,7 @@ const statusIcons = {'todo': LucideIcons.circle, 'doing': LucideIcons.circleDot,
 const unassigned = '__unassigned';
 
 /// "Done" already means something else in French on the Backlinks screen (the web's columnWord).
-String columnWord(String word) => word == 'Done' && Words.lang == 'fr' ? 'Terminé' : tr(word);
+String columnWord(String word) => word == 'Done' ? doneWord() : tr(word);
 String statusWord(String key) => columnWord(statuses.firstWhere((s) => s.$1 == key, orElse: () => (key, key)).$2);
 String priorityWord(String key) => tr(priorities.firstWhere((p) => p.$1 == key, orElse: () => (key, key)).$2);
 

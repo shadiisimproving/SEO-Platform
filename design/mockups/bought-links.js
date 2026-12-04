@@ -11,7 +11,7 @@
    mockup.js draws the section tabs and calls BoughtLinks.body() / boostBody(); this file fetches and draws the rest. */
 (function () {
   const fr = {
-    "Bought links": "Liens achetés", "Boost URL": "Boost URL", "Billed": "Facturé", "Real cost": "Coût réel", "What you were billed": "Ce qu'on vous a facturé",
+    "Bought links": "Liens achetés", "Boost URL": "Booster une URL", "Billed": "Facturé", "Real cost": "Coût réel", "What you were billed": "Ce qu'on vous a facturé",
     "Pick a site to see its bought links.": "Choisissez un site pour voir ses liens achetés.", "Pick a site to see its boosts.": "Choisissez un site pour voir ses boosts.",
     "Couldn't load the bought links.": "Impossible de charger les liens achetés.", "Couldn't load the boosts.": "Impossible de charger les boosts.",
     "of {total}": "sur {total}", "links": "liens", "1 link": "1 lien", "{n} links": "{n} liens", "Set an overall budget": "Définir un budget global", "Overall budget": "Budget global", "Change": "Modifier",

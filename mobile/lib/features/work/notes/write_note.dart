@@ -188,7 +188,7 @@ class _WriteNoteState extends ConsumerState<_WriteNote> {
       'section' => [for (final x in o['sections'].list) ('${x.map['url']}', '${Fmt.n(x.map['pages'].number)} ${tr(x.map['pages'] == 1 ? 'page' : 'pages')}')],
       'keyword' => [for (final x in o['keywords'] as List) ('$x', '')],
       'domain' => [for (final x in o['domains'] as List) ('$x', '')],
-      'task' => [for (final x in o['tasks'] as List) (_taskValue((x as Map).cast<String, Object?>(), o['tasks'] as List), x['status'] == 'done' ? tr('Done') : '')],
+      'task' => [for (final x in o['tasks'] as List) (_taskValue((x as Map).cast<String, Object?>(), o['tasks'] as List), x['status'] == 'done' ? doneWord() : '')],
       'competitor' => [for (final x in o['competitors'].list) ('${x.map['host']}', x.map['display'] != x.map['host'] ? '${x.map['display']}' : '')],
       _ => const [],
     };

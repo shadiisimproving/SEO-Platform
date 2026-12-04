@@ -68,7 +68,7 @@ class SitesTab extends ConsumerWidget {
             return Empty(tr('No site yet'), detail: tr('Add a site to see its data.'), icon: LucideIcons.globe, action: admin ? tr('Add a site') : null, onAction: () => context.push('/settings/add-site'));
           }
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            PanelHead(tr('Your sites'), trailing: admin ? FilledButton.icon(onPressed: () => context.push('/settings/add-site'), icon: const Icon(LucideIcons.plus, size: 16), label: Text(tr('Add a site'))) : null),
+            PanelHead(tr('Your sites'), trailing: admin ? Padding(padding: const EdgeInsets.only(right: 10), child: FilledButton.icon(onPressed: () => context.push('/settings/add-site'), icon: const Icon(LucideIcons.plus, size: 16), label: Text(tr('Add a site')))) : null), // 16 from the edge, as the page's other margins
             const SizedBox(height: 6),
             for (final s in sites)
               Panel(
@@ -395,7 +395,7 @@ class _SiteSetupPageState extends ConsumerState<SiteSetupPage> {
                     trailing: s.$1 == 'site'
                         ? StatusPill(tr('Added'), tone: Tone.good)
                         : s.$4
-                            ? StatusPill(tr('Done'), tone: Tone.good)
+                            ? StatusPill(doneWord(), tone: Tone.good)
                             : null,
                     below: s.$1 == 'site' || s.$4
                         ? null

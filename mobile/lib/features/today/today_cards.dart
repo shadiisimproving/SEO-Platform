@@ -197,7 +197,7 @@ class _NumCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 11, 12, 9),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.text2))),
+                Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.25, fontWeight: FontWeight.w600, color: c.text2))),
                 ?change,
               ]),
               const SizedBox(height: 2),
@@ -352,7 +352,7 @@ class MainChart extends StatelessWidget {
             child: SegmentedButton<String>(
               showSelectedIcon: false,
               style: SegmentedButton.styleFrom(selectedBackgroundColor: c.ink, selectedForegroundColor: c.onInk, minimumSize: const Size(0, 40), visualDensity: VisualDensity.compact),
-              segments: [for (final k in choices) ButtonSegment(value: k, label: Text(tr(metricLabel(k, asMap(results[k]))), maxLines: 1, overflow: TextOverflow.ellipsis))],
+              segments: [for (final k in choices) ButtonSegment(value: k, label: Text(tr(metricLabel(k, asMap(results[k]))), maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.15)))],
               selected: {picked},
               onSelectionChanged: (s) => onPick(s.first),
             ),

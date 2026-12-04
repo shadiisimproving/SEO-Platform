@@ -54,6 +54,16 @@ class Fmt {
     return '${day(a)} – ${day(b)}';
   }
 
+  /// A range short enough for a chip: "1–28 Nov", "3 Oct – 28 Nov", "3 Dec 25 – 28 Jan 26". The full form stays in [range].
+  static String rangeShort(String a, String b) {
+    if (a == b) return dayShort(a);
+    final x = Day.parse(a), y = Day.parse(b);
+    if (x.year == y.year && x.month == y.month) return '${x.day}–${dayShort(b)}';
+    if (x.year == y.year) return '${dayShort(a)} – ${dayShort(b)}';
+    final f = DateFormat("d MMM ''yy", _locale);
+    return '${f.format(x)} – ${f.format(y)}';
+  }
+
   /// "2 h ago", "3 days ago" from a server timestamp ('2026-11-30 07:12:00' or ISO).
   static String ago(String? stamp) {
     if (stamp == null || stamp.isEmpty) return '';

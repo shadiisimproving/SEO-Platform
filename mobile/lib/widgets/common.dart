@@ -108,38 +108,39 @@ class Change extends StatelessWidget {
 
 /// "You" (blue) or "them" (purple) marker before a name, used across the app.
 class Who extends StatelessWidget {
-  const Who(this.label, {super.key, this.you = false});
+  const Who(this.label, {super.key, this.you = false, this.lines = 1});
   final String label;
   final bool you;
+  /// How many lines the label may take before it's cut (2 where a sentence sits under a number, so French fits).
+  final int lines;
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
     final col = you ? c.blue : c.them;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(width: 8, height: 8, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
+    return Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: lines > 1 ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
+      Padding(padding: EdgeInsets.only(top: lines > 1 ? 4 : 0), child: Container(width: 8, height: 8, decoration: BoxDecoration(color: col, shape: BoxShape.circle))),
       const SizedBox(width: 5),
-      Flexible(child: Text(label, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: you ? c.blueText : c.themText))),
+      Flexible(child: Text(label, maxLines: lines, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: you ? c.blueText : c.themText))),
     ]);
   }
 }
 
-/// A row of choices that scrolls sideways (engine buttons, filter chips with counts).
+/// A row of choices that scrolls sideways (engine buttons, filter chips with counts). [wrap]: a few choices inside a
+/// card go onto a second line instead, so none hides past the card's edge.
 class ChipRow extends StatelessWidget {
-  const ChipRow({super.key, required this.items, required this.selected, required this.onSelect, this.padding = const EdgeInsets.fromLTRB(12, 0, 12, 10)});
+  const ChipRow({super.key, required this.items, required this.selected, required this.onSelect, this.padding = const EdgeInsets.fromLTRB(12, 0, 12, 10), this.wrap = false});
   final List<ChipItem> items;
   final String selected;
   final ValueChanged<String> onSelect;
   final EdgeInsets padding;
+  final bool wrap;
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: padding,
-      child: Row(children: [
+    final chips = [
         for (final it in items)
           Padding(
-            padding: const EdgeInsets.only(right: 6),
+            padding: EdgeInsets.only(right: wrap ? 0 : 6),
             child: Semantics(
               selected: it.id == selected,
               button: true,
@@ -166,8 +167,9 @@ class ChipRow extends StatelessWidget {
               ),
             ),
           ),
-      ]),
-    );
+    ];
+    if (wrap) return Padding(padding: padding, child: Wrap(spacing: 6, runSpacing: 6, children: chips));
+    return SingleChildScrollView(scrollDirection: Axis.horizontal, padding: padding, child: Row(children: chips));
   }
 }
 

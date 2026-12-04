@@ -496,7 +496,7 @@ class _Related extends ConsumerWidget {
           ListTile(
             title: Text(t['title'].str ?? '', style: TextStyle(decoration: t['status'] == 'done' ? TextDecoration.lineThrough : null)),
             subtitle: Text([
-              tr(switch (t['status'].str) { 'done' => 'Done', 'doing' => 'In progress', 'blocked' => 'Blocked', _ => 'To start' }),
+              t['status'].str == 'done' ? doneWord() : tr(switch (t['status'].str) { 'doing' => 'In progress', 'blocked' => 'Blocked', _ => 'To start' }),
               ?t['owner_label'].str,
               if (t['due'].str != null) Fmt.dayShort(t['due'].str!.substring(0, 10)),
             ].join(' · '), style: TextStyle(color: c.text2)),

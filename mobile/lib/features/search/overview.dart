@@ -370,7 +370,7 @@ class _OverviewState extends ConsumerState<OverviewScreen> with AutomaticKeepAli
       if (m['kind'] == 'google') {
         final at = markAt(day) < 0 ? 0 : markAt(day);
         final end = m['end'] == null ? days.length - 1 : markAt(m['end'].str!).clamp(0, days.length - 1);
-        bands.add((at, end, '${m['text']}'));
+        bands.add((at, end, googleUpdateName('${m['text']}')));
       } else {
         final at = markAt(day);
         if (at >= 0) {
@@ -555,15 +555,27 @@ class _OverviewState extends ConsumerState<OverviewScreen> with AutomaticKeepAli
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              InkWell(onTap: () => openAddress(u['url'].str), child: Text('${u['name']}', style: TextStyle(fontWeight: FontWeight.w600, color: c.blueText))),
+              InkWell(onTap: () => openAddress(u['url'].str), child: Text(googleUpdateName('${u['name']}'), style: TextStyle(fontWeight: FontWeight.w600, color: c.blueText))),
               Text(dates, style: TextStyle(fontSize: 12, color: c.muted)),
             ]),
           ),
         ]),
         const SizedBox(height: 6),
         if (u['sites'] != null)
-          Wrap(spacing: 8, runSpacing: 6, children: [
-            for (final s in sites) Row(mainAxisSize: MainAxisSize.min, children: [DomainLogo('${s['host']}', size: 14, them: false), const SizedBox(width: 4), Text('${s['host']}', style: const TextStyle(fontSize: 12.5)), const SizedBox(width: 6), _verdict(context, s, short: true)]),
+          // One site per line: a long verdict ("Within your usual ups and downs") wraps inside its pill instead of running
+          // past the card's edge at phone width.
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (final s in sites)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6, right: 6),
+                child: Row(children: [
+                  DomainLogo('${s['host']}', size: 14, them: false),
+                  const SizedBox(width: 4),
+                  ConstrainedBox(constraints: const BoxConstraints(maxWidth: 170), child: Text('${s['host']}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5))),
+                  const SizedBox(width: 6),
+                  Flexible(child: _verdict(context, s, short: true)),
+                ]),
+              ),
           ])
         else ...[
           Align(alignment: Alignment.centerLeft, child: _verdict(context, u)),
@@ -650,7 +662,7 @@ class _OverviewState extends ConsumerState<OverviewScreen> with AutomaticKeepAli
                               ),
                               if (kind == 'page' && (m['change'].number ?? 0) < 0 && ref.watch(accessProvider).canEdit('tasks'))
                                 TextButton(
-                                  onPressed: () => _taskAbout(context, title: trf('Check {page} after the {update}', {'page': pathOf(m['name'].str), 'update': '${u['name']}'}), pages: ['${m['name']}'], source: {'type': 'search', 'label': '${u['name']}', 'key': 'gu|${u['id']}|${m['name']}', 'facts': ['${Fmt.n(m['clicks_before'].number)} → ${Fmt.n(m['clicks_after'].number)} ${tr('clicks')}']}),
+                                  onPressed: () => _taskAbout(context, title: trf('Check {page} after the {update}', {'page': pathOf(m['name'].str), 'update': googleUpdateName('${u['name']}')}), pages: ['${m['name']}'], source: {'type': 'search', 'label': '${u['name']}', 'key': 'gu|${u['id']}|${m['name']}', 'facts': ['${Fmt.n(m['clicks_before'].number)} → ${Fmt.n(m['clicks_after'].number)} ${tr('clicks')}']}),
                                   child: Text(tr('Task')),
                                 ),
                             ]),

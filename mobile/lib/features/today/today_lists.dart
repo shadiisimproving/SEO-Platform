@@ -71,12 +71,12 @@ class _TodoCardState extends ConsumerState<TodoCard> {
     }
   }
 
-  void _task(Map<String, dynamic> a) {
+  Future<bool> _task(Map<String, dynamic> a) {
     final title = say(a, 'title'), detail = say(a, 'detail');
     final page = asStr(a['page']), query = asStr(a['query']);
     final finding = a['kind'] == 'search_finding';
-    final key = finding ? a['seen_key'] : (a['seen_key'] != null ? 'drop|${a['seen_key']}' : 'alert|${a['kind']}|${a['host'] ?? ''}|${a['title']}');
-    showNewTask(
+    final key = _findKey(a);
+    return showNewTask(
       context,
       ref,
       title: title,
@@ -100,6 +100,11 @@ class _TodoCardState extends ConsumerState<TodoCard> {
       ),
     );
   }
+
+  /// The finding's task key, the same as the web's (today-view.js find.source.key): one finding, one open task.
+  static String _findKey(Map<String, dynamic> a) => a['kind'] == 'search_finding'
+      ? '${a['seen_key']}'
+      : (a['seen_key'] != null ? 'drop|${a['seen_key']}' : 'alert|${a['kind']}|${a['host'] ?? ''}|${a['title']}');
 
   void _main(Map<String, dynamic> a) {
     final route = a['kind'] == 'page_drop' && asMap(a['open'])['page'] != null ? pageRoute('${asMap(a['open'])['page']}') : phoneRoute(asStr(a['link']));
@@ -134,6 +139,7 @@ class _TodoCardState extends ConsumerState<TodoCard> {
               first: i == 0,
               busy: busy.contains('${shown[i]['id']}'),
               onMain: phoneRoute(asStr(shown[i]['link']), page: shown[i]['kind'] == 'page_drop' ? asStr(asMap(shown[i]['open'])['page']) : null) == null ? null : () => _main(shown[i]),
+              taskKey: access.can('tasks') ? _findKey(shown[i]) : null,
               onTask: access.canEdit('tasks') ? () => _task(shown[i]) : null,
               onSeen: access.canEdit('today') && (shown[i]['alert_ids'] != null || shown[i]['seen_key'] != null) ? () => _markSeen(shown[i]) : null,
             ),
@@ -152,10 +158,12 @@ int? _siteOf(WidgetRef ref, String? host) {
 }
 
 class _TodoRow extends ConsumerWidget {
-  const _TodoRow({required this.a, required this.first, required this.busy, this.onMain, this.onTask, this.onSeen});
+  const _TodoRow({required this.a, required this.first, required this.busy, this.onMain, this.taskKey, this.onTask, this.onSeen});
   final Map<String, dynamic> a;
   final bool first, busy;
-  final VoidCallback? onMain, onTask, onSeen;
+  final String? taskKey;
+  final Future<bool> Function()? onTask;
+  final VoidCallback? onMain, onSeen;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = C.of(context);
@@ -232,7 +240,7 @@ class _TodoRow extends ConsumerWidget {
                               child: Text(tr(mainWords[a['kind']] ?? 'Open')),
                             )
                           : OutlinedButton(style: _small(context), onPressed: onMain, child: Text(tr(mainWords[a['kind']] ?? 'Open'))),
-                    if (onTask != null) OutlinedButton.icon(style: _small(context), onPressed: onTask, icon: const Icon(LucideIcons.plus, size: 15), label: Text(tr('Task'))),
+                    if (taskKey != null) FindTaskButton(findKey: taskKey!, style: _small(context), onCreate: onTask),
                     if (onSeen != null)
                       Semantics(
                         button: true,
@@ -591,12 +599,11 @@ class _RivalRowState extends ConsumerState<_RivalRow> {
                               icon: const Icon(LucideIcons.sparkles, size: 15),
                               label: Text(tr(asking ? 'Summarising…' : 'Summarise with AI')),
                             ),
-                          if (access.canEdit('tasks'))
-                            OutlinedButton.icon(
+                          if (access.can('tasks'))
+                            FindTaskButton(
+                              findKey: 'change|${r['id']}',
                               style: _small(context),
-                              icon: const Icon(LucideIcons.plus, size: 15),
-                              label: Text(tr('Task')),
-                              onPressed: () => showNewTask(
+                              onCreate: !access.canEdit('tasks') ? null : () => showNewTask(
                                 context,
                                 ref,
                                 title: '$host: ${tr(_kindLabels[r['kind']] ?? '${r['kind']}')} $path',
@@ -878,6 +885,40 @@ class SitesCard extends ConsumerWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// The Task button on a finding, as the web's UI.taskButton (tasks.js): one finding, one open task. While an open task
+/// carries this finding's key it reads "Open task" and opens it, so a second tap can't make a duplicate; otherwise
+/// "+ Task" makes one (members who can only view see nothing until a task exists).
+class FindTaskButton extends ConsumerWidget {
+  const FindTaskButton({super.key, required this.findKey, required this.style, this.onCreate});
+  final String findKey;
+  final ButtonStyle style;
+  final Future<bool> Function()? onCreate;
+  static final _tasks = Req('tasks');
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final list = asList(asMap(ref.watch(apiGet(_tasks)).value)['tasks']).map(asMap);
+    final open = list.where((t) => t['status'] != 'done' && asMap(t['source'])['key'] == findKey).firstOrNull;
+    if (open != null) {
+      return OutlinedButton.icon(
+        style: style,
+        onPressed: () => context.push('/work/task/${open['id']}'),
+        icon: const Icon(LucideIcons.circleCheck, size: 15),
+        label: Row(mainAxisSize: MainAxisSize.min, children: [Text(tr('Open task')), const Icon(LucideIcons.chevronRight, size: 15)]),
+      );
+    }
+    if (onCreate == null) return const SizedBox.shrink();
+    return OutlinedButton.icon(
+      style: style,
+      onPressed: () async {
+        if (await onCreate!()) await reload(ref, _tasks);
+      },
+      icon: const Icon(LucideIcons.plus, size: 15),
+      label: Text(tr('Task')),
     );
   }
 }

@@ -20,10 +20,18 @@ class MainScreen extends StatelessWidget {
     final list = ListView(
       controller: controller,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.only(bottom: 32),
       children: [
-        TopBar(period: period, actions: actions),
-        PageTitle(title, sub: sub, subIcon: subIcon),
+        // With a period chip in the top bar, a screen's own buttons sit beside its title instead, so the site picker
+        // keeps room to show the site's name (a Refresh button there squeezed it to "site-one.e…").
+        TopBar(period: period, actions: period ? const [] : actions),
+        if (period && actions.isNotEmpty)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: PageTitle(title, sub: sub, subIcon: subIcon)),
+            Padding(padding: const EdgeInsets.only(right: 8), child: Row(mainAxisSize: MainAxisSize.min, children: actions)),
+          ])
+        else
+          PageTitle(title, sub: sub, subIcon: subIcon),
         ...children,
       ],
     );
