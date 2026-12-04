@@ -410,10 +410,11 @@
     </header>`);
 
   /* ---- the simpler screens' head (plan-seo-command-center-simplify-screens-like-mickaz.md, 3.1) ---------------------------
-     Drawn only while UI.simple() is on. The same place and shape on every screen: the title, one date line, and on the right
-     the period as visible buttons, the bell, Export (export.js adds it to #topbar .tools) and the screen's one main action.
+     Drawn only while UI.simple() is on. The same place and shape on every screen: the title with the source words beside it,
+     on the right the bell, Export (export.js adds it to #topbar .tools) and the screen's actions, and under them a bar with
+     the area's tabs and, on a dated screen, the period buttons and the dates control (see drawHead).
        UI.head({ title, period = true, source = null, status = null, line = "", info = "", main = "" })
-     period  a dated screen: 7 days · 28 days · 3 months · 12 months · More, and the dates and the comparison phrase in the line
+     period  a dated screen: 7 days · 28 days · 3 months · 12 months, then one control "dates | compared with"
      source  { name, through } or a list of them: "Google Analytics, through 10 Nov", through only when the data ends before the
              period does. Or a chip that opens a panel: { word, open }, with sev "warn" | "crit" when it needs the owner.
      status  { sev: "good" | "warn" | "crit", word, open }: a chip, only when something needs the owner
@@ -422,11 +423,11 @@
              English goes through t(), as with UI.info.
      main    the screen's one main action (HTML)
      open    a function, or the attributes of a control the app already handles, such as 'data-go="settings"'.
-     #period (More) and #compare (the comparison phrase) keep their ids, so the date picker and flows find them. */
+     #period (the dates) and #compare (the comparison phrase) keep their ids, so the date picker and flows find them. */
   const HEAD_PRESETS = [["7d", "7 days"], ["28d", "28 days"], ["3m", "3 months"], ["12m", "12 months"]];
   const HEAD_SEP = '<span class="head-sep"> · </span>';
   [["7 days", "7 jours"], ["28 days", "28 jours"], ["3 months", "3 mois"], ["12 months", "12 mois"], ["More", "Plus"], ["More periods", "Autres périodes"],
-    ["vs {range}", "par rapport au {range}"], ["no comparison", "sans comparaison"], ["no comparison: {why}", "sans comparaison : {why}"],
+    ["vs {range}", "vs {range}"], ["no comparison", "sans comparaison"], ["no comparison: {why}", "sans comparaison : {why}"],
     ["Google keeps 16 months", "Google garde 16 mois"], ["data from {day}", "données depuis le {day}"], ["not stored that far back yet", "pas encore enregistré si loin"], ["vs the 24 hours before", "par rapport aux 24 heures d'avant"],
     ["vs same days last year", "vs mêmes jours l'an dernier"], ["through {day}", "jusqu'au {day}"], ["{a} and {b}", "{a} et {b}"],
     ["Open the checklist", "Ouvrir la liste"], ["Set up {host}: {done} of {all} done", "Configurer {host} : {done} sur {all} faits"]]
@@ -459,17 +460,23 @@
     if (g.compareFrom === g.compareTo) return sameYear ? fmtShort(g.compareTo) : fmtDay(g.compareTo);
     return sameYear ? `${fmtShort(g.compareFrom)} – ${fmtShort(g.compareTo)}` : fmtRange(g.compareFrom, g.compareTo);
   }
-  // The dates and the comparison phrase: the part UI.range.end draws again once a screen knows its last day.
+  /* The dates and the comparison, as one control in two halves (2026-12-04): the left half says the dates and opens the
+     date picker (#period: every other period, custom dates, the comparison), the right half says what they are compared
+     with and opens the comparison menu (#compare). UI.range.end draws this part again once a screen knows its last day. */
   function headRange() {
     const g = rangeGet(), none = g.compare === "none" || !g.compareFrom;
     const why = none && g.compare !== "none" ? UIRange.noCompareWhy(g) : ""; // said in words, not hidden in a tooltip
     const phrase = none ? (why ? headWords("no comparison: {why}", { why }) : t("no comparison")) : g.hours && g.compare === "prev" ? t("vs the 24 hours before") : headWords("vs {range}", { range: compareDates(g) });
     const cmpName = t(g.compare === "yoy" ? "vs same days last year" : RANGE_COMPARES.find(([id]) => id === g.compare)[1]);
-    return `<span class="head-range"><span class="head-dates">${esc(g.hours ? t("Last 24 hours") : fmtRange(g.from, g.to))}</span>${behindMark()}${HEAD_SEP}<button type="button" class="head-cmp ${none ? "none" : ""}" id="compare" aria-haspopup="menu" aria-expanded="false" data-tip="${esc(`${t("Compare with")}: ${cmpName}`)}"><span class="head-cmp-t">${esc(phrase)}</span>${icon("chevron-down", "chev")}</button></span>`;
+    const quick = HEAD_PRESETS.find(([id]) => id === g.preset), dates = g.hours ? t("Last 24 hours") : fmtRange(g.from, g.to);
+    // The period's name: always there when it is not one of the four buttons; with one of them, only where the buttons are folded away (a phone).
+    const name = quick ? t(quick[1]) : g.hours || g.preset === "custom" || g.label === dates ? "" : g.label;
+    return `<span class="head-range" role="group" aria-label="${t("Dates")}"><button type="button" class="head-more head-dates-btn${quick ? "" : " on"}" id="period" aria-haspopup="dialog" aria-expanded="false" aria-label="${esc(`${t("Period")}: ${name ? `${name}, ` : ""}${dates}`)}" data-tip="${esc(t("Choose dates"))}">${icon("calendar-days")}<span class="head-more-label">${name ? `<span class="head-when-name${quick ? " quick" : ""}">${esc(name)}<span aria-hidden="true"> · </span></span>` : ""}<span class="head-dates">${esc(dates)}</span></span></button>${behindMark()}<span class="head-sep" aria-hidden="true"> · </span><button type="button" class="head-cmp ${none ? "none" : ""}" id="compare" aria-haspopup="menu" aria-expanded="false" data-tip="${esc(`${t("Compare with")}: ${cmpName}`)}"><span class="head-cmp-t">${esc(phrase)}</span>${icon("chevron-down", "chev")}</button></span>`;
   }
+  // The four periods used every day, one press each. Every other period is in the dates' picker.
   function headPeriod() {
-    const g = rangeGet(), shown = HEAD_PRESETS.some(([id]) => id === g.preset);
-    return `<span class="seg head-period" role="group" aria-label="${t("Period")}">${HEAD_PRESETS.map(([id, name]) => `<button type="button" data-preset="${id}" aria-pressed="${g.preset === id}">${t(name)}</button>`).join("")}<button type="button" class="head-more" id="period" aria-haspopup="dialog" aria-expanded="false" aria-pressed="${!shown}" ${shown ? `aria-label="${t("More periods")}"` : ""}><span class="head-more-label">${esc(shown ? t("More") : g.label)}</span>${icon("chevron-down", "chev")}</button></span>`;
+    const g = rangeGet();
+    return `<span class="seg head-period" role="group" aria-label="${t("Period")}">${HEAD_PRESETS.map(([id, name]) => `<button type="button" data-preset="${id}" aria-pressed="${g.preset === id}">${t(name)}</button>`).join("")}</span>`;
   }
   function headSource(source, period) {
     if (!source) return "";
@@ -501,30 +508,38 @@
     // info: a sentence or a list, in English (translated here) or already in the screen's language; markup is dropped.
     const infoList = (Array.isArray(info) ? info : [info]).map((x) => String(x ?? "").trim()).filter(Boolean).map((x) => (/<[a-z!/]/i.test(x) ? plainText(x) : x));
     const infoText = infoList.map(t).join(" ");
-    const text = [line, period ? headRange() : "", headSource(source, period)].filter(Boolean).join(HEAD_SEP) + (status?.word ? ` ${headStatus(status)}` : "");
+    const text = [line, headSource(source, period)].filter(Boolean).join(HEAD_SEP) + (status?.word ? ` ${headStatus(status)}` : "");
     const all = headAllTip(plainText(text), infoText);
+    /* The head, 2026-12-04 (second pass). Two bands, the same on every screen:
+         1. the title, beside it in quiet words where the numbers come from and how fresh (.head-meta), and on the right what
+            you can do: the bell and Export as icons, then the screen's own actions, at most one of them filled;
+         2. the bar (.head-bar): the area's tabs on the left (new-menu.js puts them here) and, on a dated screen, the dates on
+            the right as one unit: four period buttons and one control "dates | compared with".
+       A screen without tabs or dates has no bar. .head-line keeps its name (flows read the dates and the source from it)
+       and wraps the words and the bar; it draws no box of its own (display: contents). */
+    const meta = text || (period && infoText) ? `<p class="head-meta${text ? "" : " only-i"}"><span class="head-text">${text}</span>${headInfo(infoList)}<span class="def-i head-i-all" role="img" tabindex="0" data-tip="${esc(all)}" aria-label="${esc(all)}" data-info="${esc(infoText)}">${icon("info")}</span></p>` : "";
+    const bar = `<div class="head-bar">${period ? `<div class="head-when">${headPeriod()}${headRange()}</div>` : ""}</div>`;
     return `
-    <header class="topbar head" id="topbar">
+    <header class="topbar head${period ? " head-dated" : ""}" id="topbar">
       <button class="icon-btn menu-btn" id="menu-btn" aria-label="${t("Open menu")}">${icon("menu")}</button>
       <div class="grow head-title">
-        ${text || !infoText ? `<h1>${titleHTML(title, link)}</h1>` : `<div class="head-name"><h1>${titleHTML(title, link)}</h1>${headInfo(infoList)}</div>`}
-        ${text ? `<p class="head-line"><span class="head-text">${text}</span>${headInfo(infoList)}<span class="def-i head-i-all" role="img" tabindex="0" data-tip="${esc(all)}" aria-label="${esc(all)}" data-info="${esc(infoText)}">${icon("info")}</span></p>` : ""}
+        ${meta || !infoText ? `<h1>${titleHTML(title, link)}</h1>` : `<div class="head-name"><h1>${titleHTML(title, link)}</h1>${headInfo(infoList)}</div>`}
       </div>
       <div class="tools">
-        ${period ? headPeriod() : ""}
         ${window.Bell ? window.Bell.button() : ""}
         ${main}
-      </div>
+      <!--/tools--></div>
+      ${meta || period ? `<div class="head-line">${meta}${bar}</div>` : bar}
     </header>`;
   }
   function redrawHeadRange() {
     const range = $("#topbar .head-range");
     if (!range) return;
-    const focused = document.activeElement?.id === "compare";
+    const at = document.activeElement?.closest?.("#topbar .head-range") ? document.activeElement.id : "";
     range.replaceWith(fragment(headRange()));
     const all = $("#topbar .head-i-all");
     if (all) { all.dataset.tip = headAllTip(plainText($("#topbar .head-text")?.innerHTML), all.dataset.info); all.setAttribute("aria-label", all.dataset.tip); }
-    if (focused) $("#compare")?.focus({ preventScroll: true });
+    if (at === "compare" || at === "period") $(`#${at}`)?.focus({ preventScroll: true });
   }
   // Where the keyboard is in the head, so a redraw can put it back: a period button, or anything with an id (More, the comparison).
   function headFocusKey() {
@@ -539,7 +554,7 @@
     "Links and documents, per site", "Rankings from engines' own tools and our own checks", "Links built and what they brought", "Problems on your sites",
     "Connect tools and choose their sites", "Where each site's data comes from", "Who can sign in", "Domains worth a closer look", "Every note, on every site",
     "Who does what, where, by when", "Do AI assistants send you leads, and do AI answers cite you?", "Visit and lead sources, from Google Analytics",
-    "From visit to lead. Counts only, no personal data.", "Every page and its results", "Cost, clicks and leads from Google Ads, via Google Analytics"];
+    "From visit to lead. Counts only, no personal data.", "Every page and its results", "Cost, clicks and leads from Google Ads, via Google Analytics", "Every page of your site, with what's linked to it"];
   function subParts(sub) {
     const own = new Set(SCREEN_SENTENCES.map((s) => t(s)));
     const info = [], line = [], parts = String(sub ?? "").split(" · ");
@@ -3336,10 +3351,11 @@
   function openDatePicker(anchor) {
     const { from, to } = periodWindow();
     dp = { from, to, phase: "start", hover: null, right: monthOf(to), focus: to };
-    // The simpler head's More: only the periods its buttons don't show, then the comparison, so a phone that cuts the date
-    // line still reaches it.
-    const inHead = state.simple && anchor.closest(".head-period");
-    const presets = RANGE_PRESETS.filter(([id]) => (id !== "24h" || HOURLY_SCREENS.has(state.route)) && !(inHead && HEAD_PRESETS.some(([shown]) => shown === id)));
+    // The simpler head's dates: the periods its buttons don't show, then the comparison, beside the custom dates.
+    const inHead = state.simple && anchor.closest(".topbar.head");
+    // The four periods already on show as buttons are left out, unless they are folded away (a phone shows the dates only).
+    const quickShown = inHead && Boolean($("#topbar .head-period")?.offsetParent);
+    const presets = RANGE_PRESETS.filter(([id]) => (id !== "24h" || HOURLY_SCREENS.has(state.route)) && !(quickShown && HEAD_PRESETS.some(([shown]) => shown === id)));
     const presetButtons = `<div class="dp-presets" role="group" aria-label="${t("Period")}">
         ${presets.map(([id, name]) => { const on = state.rng.preset === id; return `<button type="button" data-preset="${esc(id)}" aria-pressed="${on}" ${on ? "data-autofocus" : ""}>${t(name)}</button>`; }).join("")}
       </div>`;

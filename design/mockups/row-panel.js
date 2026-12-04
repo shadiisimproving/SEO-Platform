@@ -550,7 +550,7 @@
     "Google Analytics not connected": "Google Analytics non connecté", "Search Console not connected": "Search Console non connectée",
     "Look into a channel": "Examiner un canal", "Look into a referring site": "Examiner un site référent", "Look into a page": "Examiner une page", "Look into an assistant": "Examiner un assistant",
     "better": "mieux", "worse": "moins bien", "No change": "Sans changement", "pts": "pts", "place": "place", "places": "places",
-    "vs {range}": "par rapport au {range}", "{source} data starts on {day}": "Données {source} à partir du {day}",
+    "vs {range}": "vs {range}", "{source} data starts on {day}": "Données {source} à partir du {day}",
   };
   window.FR = window.FR || {};
   Object.keys(FR).forEach((w) => { if (window.FR[w] === undefined) window.FR[w] = FR[w]; });

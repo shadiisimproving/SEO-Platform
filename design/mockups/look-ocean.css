@@ -31,6 +31,14 @@ html[data-brand="ocean"][data-theme="light"] .topbar { background: rgba(255, 255
 html[data-brand="ocean"] .content { padding: 18px 24px 96px; }
 html[data-brand="ocean"] .area-tabs { padding: 0 24px; margin: 0; background: #fff; box-shadow: inset 0 -1px 0 var(--line); }
 html[data-brand="ocean"] .topbar h1 { font-size: 22px; letter-spacing: -.02em; }
+/* The head's finish (2026-12-04): flat, with just enough material to tell a control from the page. The filled action has a
+   lit top edge and a short shadow; the period buttons and the dates control sit a hair above the bar. */
+html[data-brand="ocean"][data-simple="1"] .topbar.head .tools .btn-main { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 1px 2px rgba(25, 29, 26, .22); }
+html[data-brand="ocean"][data-simple="1"] .topbar.head .tools .btn-main:hover { transform: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 2px 5px rgba(25, 29, 26, .22); }
+html[data-brand="ocean"][data-simple="1"] .topbar.head .tools .btn-main::after { content: none; }
+html[data-brand="ocean"][data-simple="1"] .head-when .head-period { box-shadow: inset 0 0 0 1px var(--line), 0 1px 1px rgba(25, 29, 26, .03); }
+html[data-brand="ocean"][data-simple="1"] .head-range { box-shadow: inset 0 0 0 1px var(--line), 0 1px 1px rgba(25, 29, 26, .03); }
+html[data-brand="ocean"][data-simple="1"] .head-when .head-period button[aria-pressed="true"] { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 1px 2px rgba(25, 29, 26, .18); }
 html[data-brand="ocean"] a.btn, html[data-brand="ocean"] a.btn:hover { text-decoration: none; }
 
 /* Side menu: the page you're on is a near-black row, its count a sky-blue badge. */

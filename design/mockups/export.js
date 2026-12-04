@@ -273,7 +273,8 @@
     const plain = U.topbar;
     U.topbar = (...args) => {
       const html = plain(...args);
-      const end = html.lastIndexOf("</div>");
+      // The tools' end is marked (UI.topbar's two rows: a second row follows the tools, so the last </div> isn't theirs).
+      const mark = html.indexOf("<!--/tools-->"), end = mark >= 0 ? mark : html.lastIndexOf("</div>");
       return current() && end > 0 ? `${html.slice(0, end)}${buttonHtml()}${html.slice(end)}` : html;
     };
     U.topbar.exportWrapped = true;
@@ -293,7 +294,10 @@
       // The bar may now be a row taller on a narrow screen: sticky table headings sit under it by this height.
       document.documentElement.style.setProperty("--topbar-h", `${document.getElementById("topbar").offsetHeight}px`);
     }
-    const before = [...tools.children].find((el) => el !== button && el.matches(".btn:not(.kbd-hint):not(.btn-ghost)"));
+    // The simpler head: Export comes straight after the bell, before every action of the screen's own.
+    const before = tools.closest(".head")
+      ? [...tools.children].find((el) => el !== button && !el.matches(".bell-btn"))
+      : [...tools.children].find((el) => el !== button && el.matches(".btn:not(.kbd-hint):not(.btn-ghost)"));
     if (before && button.nextElementSibling !== before) tools.insertBefore(button, before);
   }
   function watch() {

@@ -1145,38 +1145,98 @@ dialog.resign::backdrop { background: var(--scrim, rgb(0 0 0 / .35)); }
    and Today's setup line. Only under html[data-simple="1"] (?simple=1), so every screen looks as before with the switch off.
    Colours are look-clear.css tokens only. ---- */
 
-/* The head: the title, one date line, and on the right the period buttons, the bell, Export and the one main action.
-   The same 58 px row on every screen; when the tools don't fit (side menu open, under about 1,300 px) they wrap right. */
-html[data-simple="1"] .topbar.head { padding: 8px 14px 8px 18px; gap: 8px 16px; min-height: 58px; }
-html[data-simple="1"] .topbar.head .head-title { flex: 1 1 280px; min-width: 280px; min-height: 42px; display: flex; flex-direction: column; justify-content: center; }
-html[data-simple="1"] .topbar.head h1 { font-size: 20px; line-height: 26px; font-weight: 650; letter-spacing: -.02em; color: var(--text); }
-html[data-simple="1"] .topbar.head .tools { margin-left: auto; justify-content: flex-end; gap: 8px; }
-/* In the flow of the words, so the (i) follows the last one, even when the line takes two lines. */
-html[data-simple="1"] .head-line { min-width: 0; font-size: 12px; line-height: 16px; color: var(--muted); }
-html[data-simple="1"] .head-dates { color: var(--text-2); font-variant-numeric: tabular-nums; }
-html[data-simple="1"] :is(.head-dates, .head-cmp) { white-space: nowrap; } /* a line that wraps breaks between its dates, not inside them */
-html[data-simple="1"] .head-sep { color: var(--muted); }
-/* The comparison, and a source that opens a panel: words in the line, a dotted underline says they can be pressed. */
-html[data-simple="1"] :is(.head-cmp, .head-chip) { font-size: inherit; line-height: inherit; color: var(--text-2); font-variant-numeric: tabular-nums; text-decoration: underline dotted var(--line-2); text-underline-offset: 3px; border-radius: 4px; transition: color var(--t-fast); }
-/* A chip can hold a logo (brands.js): it stays on the line. */
-html[data-simple="1"] .head-chip { display: inline-flex; align-items: center; gap: 2px; }
-html[data-simple="1"] :is(.head-cmp, .head-chip):hover, html[data-simple="1"] .head-cmp[aria-expanded="true"] { color: var(--accent-text); text-decoration-color: currentColor; }
-html[data-simple="1"] .head-cmp.none { color: var(--muted); }
-html[data-simple="1"] .head-status { margin-left: 6px; line-height: 14px; vertical-align: 1px; }
+/* The head (2026-12-04, second pass): two bands, the same frame on every screen.
+   Band 1: the title; beside it, in quiet words after a hairline, where the numbers come from and how fresh (.head-meta);
+   on the right what you can do: the bell and Export as plain icons, a hairline, then the screen's own actions. Only one of
+   them is ever filled; another is words without a box.
+   Band 2 (.head-bar): the area's tabs on the left, sitting on the head's bottom line, and on a dated screen the dates on the
+   right as one unit: four period buttons, then one control in two halves, "dates | compared with". When the two don't
+   fit side by side the dates take their own line above the tabs (wrap-reverse), never a floating half row.
+   .head-line only groups the words and the bar for the flows that read them: it draws no box. */
+html[data-simple="1"] .topbar.head { display: flex; flex-wrap: wrap; align-items: center; gap: 0; padding: 12px 24px 0; min-height: 0; }
+html[data-simple="1"] .topbar.head > .menu-btn { order: 0; margin: 0 6px 12px -4px; }
+html[data-simple="1"] .topbar.head .head-title { order: 1; flex: 0 1 auto; max-width: 62%; min-width: 0; padding-right: 0; min-height: 36px; margin-bottom: 12px; display: flex; flex-direction: column; justify-content: center; }
+html[data-simple="1"] .topbar.head h1 { font-size: 22px; line-height: 28px; font-weight: 650; letter-spacing: -.022em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-simple="1"] .topbar.head .head-line { display: contents; }
+/* The words beside the title: one line, cut with … when the window is narrow (under 1100 px they go under the title). */
+html[data-simple="1"] .head-meta { order: 2; flex: 1 1 0; min-width: 0; display: flex; align-items: center; margin: 3px 0 12px 14px; padding-left: 14px; position: relative; font-size: 12.5px; line-height: 20px; color: var(--muted); }
+html[data-simple="1"] .head-meta::before { content: ""; position: absolute; left: 0; top: 50%; width: 1px; height: 14px; margin-top: -7px; background: var(--line-2); }
+html[data-simple="1"] .head-meta.only-i { flex: none; margin-left: 2px; padding-left: 0; }
+html[data-simple="1"] .head-meta.only-i::before { content: none; }
+html[data-simple="1"] .head-text { display: block; min-width: 0; height: 28px; padding: 4px 3px; margin: -4px -3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* the padding keeps a chip's focus ring whole inside the cut */
+html[data-simple="1"] .head-meta .head-sep { color: color-mix(in srgb, var(--muted) 55%, transparent); }
+html[data-simple="1"] .head-meta .def-i { flex: none; margin: -2px -4px -2px 2px; }
+html[data-simple="1"] #topbar .head-meta :is(.head-chip, .ov-trust, .head-status) { vertical-align: top; }
+html[data-simple="1"] .head-meta :is(select, .select) { margin-right: 8px; }
+html[data-simple="1"] .head-i-all { display: none; }
+/* A source that opens a panel: words in the line, a dotted underline says they can be pressed. */
+html[data-simple="1"] .head-chip { display: inline-flex; align-items: center; gap: 2px; font-size: inherit; line-height: inherit; color: var(--text-2); text-decoration: underline dotted var(--line-2); text-underline-offset: 3px; border-radius: 4px; transition: color var(--t-fast); }
+html[data-simple="1"] .head-chip:hover { color: var(--accent-text); text-decoration-color: currentColor; }
+html[data-simple="1"] .head-status { margin-left: 6px; line-height: 16px; }
 html[data-simple="1"] button.head-status { cursor: pointer; transition: background var(--t-fast); }
 html[data-simple="1"] button.head-status:hover { background: color-mix(in srgb, currentColor 22%, transparent); }
-html[data-simple="1"] .head-line .def-i { flex: none; margin: -4px -4px -4px 2px; vertical-align: top; } /* its 24 px target stays inside the 16 px line */
-/* No date line (an undated screen with nothing to say yet): the (i) follows the title. */
+/* No words at all (an undated screen with nothing to say yet): the (i) follows the title. */
 html[data-simple="1"] .head-name { display: flex; align-items: center; gap: 4px; min-width: 0; }
 html[data-simple="1"] .head-name h1 { min-width: 0; }
 html[data-simple="1"] .head-name .def-i { flex: none; margin: -4px 0; }
-html[data-simple="1"] .head-i-all { display: none; }
-/* The period: the existing segmented control, blue words on the chosen one (look-clear.css), More at its end. */
-html[data-simple="1"] .head-period button { font-variant-numeric: tabular-nums; }
-html[data-simple="1"] .head-more { display: inline-flex; align-items: center; gap: 3px; }
-html[data-simple="1"] .head-more .chev { width: 13px; height: 13px; color: var(--muted); transition: transform var(--t-base) var(--ease-out); }
-html[data-simple="1"] .head-more[aria-expanded="true"] .chev { transform: rotate(180deg); }
-html[data-simple="1"] .head-more-label { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+
+/* What you can do. The bell and Export are the app's own, on every screen: plain icons. A hairline, then this screen's. */
+html[data-simple="1"] .topbar.head .tools { order: 3; flex: none; margin: 0 0 12px auto; padding-left: 16px; justify-content: flex-end; flex-wrap: nowrap; gap: 4px; }
+html[data-simple="1"] .topbar.head .tools > :is(.bell-btn, .export-btn) { position: relative; display: inline-grid; place-items: center; width: 34px; min-width: 34px; height: 34px; min-height: 34px; padding: 0; gap: 0; border-radius: 9px; background: none; box-shadow: none; color: var(--text-2); transition: background var(--t-fast), color var(--t-fast); }
+html[data-simple="1"] .topbar.head .tools > :is(.bell-btn, .export-btn):hover { background: var(--hover); color: var(--text); }
+html[data-simple="1"] .topbar.head .tools > .export-btn[aria-expanded="true"] { background: var(--selected); color: var(--accent-text); box-shadow: none; }
+html[data-simple="1"] .topbar.head .tools > :is(.bell-btn, .export-btn) svg { width: 17px; height: 17px; color: inherit; }
+html[data-simple="1"] .topbar.head .tools > .export-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* its name stays for screen readers and in its tip */
+html[data-simple="1"] .topbar.head .tools > :is(.bell-btn, .export-btn):has(+ :not(.bell-btn, .export-btn)) { margin-right: 13px; }
+html[data-simple="1"] .topbar.head .tools > :is(.bell-btn, .export-btn):has(+ :not(.bell-btn, .export-btn))::after { content: ""; position: absolute; right: -9px; top: 9px; bottom: 9px; width: 1px; background: var(--line-2); pointer-events: none; }
+/* The count sits on the bell's corner, never over the bell itself. */
+html[data-simple="1"] .topbar.head .bell-btn .bell-count { top: 1px; right: 0; transform: translate(30%, -15%); min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; border-radius: 9px; font-size: 12px; box-shadow: 0 0 0 2px var(--panel-solid, #fff); }
+/* The screen's actions: words without a box, and one that counts. The filled one is the screen's main action; a screen
+   without one boxes its last action in a hairline, so the row always ends on a button that looks like one. */
+html[data-simple="1"] .topbar.head .tools .btn { min-height: 34px; border-radius: 9px; font-weight: 550; }
+html[data-simple="1"] .topbar.head .tools .btn:not(.btn-main) { background: none; box-shadow: none; color: var(--text-2); padding-left: 10px; padding-right: 10px; }
+html[data-simple="1"] .topbar.head .tools .btn:not(.btn-main):hover { background: var(--hover); color: var(--text); }
+html[data-simple="1"] .topbar.head .tools .btn:not(.btn-main) svg.i { color: var(--muted); }
+html[data-simple="1"] .topbar.head .tools:not(:has(.btn-main)) > .btn:last-child, html[data-simple="1"] .topbar.head .tools:not(:has(.btn-main)) > :last-child > .btn:last-child { box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); padding-left: 13px; padding-right: 13px; margin-left: 4px; }
+html[data-simple="1"] .topbar.head .tools:not(:has(.btn-main)) > .btn:last-child:hover, html[data-simple="1"] .topbar.head .tools:not(:has(.btn-main)) > :last-child > .btn:last-child:hover { box-shadow: inset 0 0 0 1px var(--muted); }
+html[data-simple="1"] .topbar.head .tools .btn-main { padding-left: 14px; padding-right: 15px; font-weight: 600; margin-left: 4px; }
+html[data-simple="1"] .topbar.head .tools .bl-split .btn-main + .btn-main { margin-left: 1px; padding-left: 8px; padding-right: 8px; }
+
+/* Band 2. The tabs sit on the head's own bottom line; the dates are centred on the same row. */
+html[data-simple="1"] .topbar.head .head-bar { order: 5; flex: 1 0 100%; min-width: 0; display: flex; flex-wrap: wrap-reverse; align-items: center; gap: 2px 24px; }
+html[data-simple="1"] .topbar.head .head-bar:not(:has(> *)) { display: none; }
+html[data-simple="1"] .topbar.head .head-bar > .area-tabs { flex: 1 1 auto; min-width: 0; margin: 0 0 0 -12px; padding: 0; gap: 0; border-bottom: 0; background: none; box-shadow: none; }
+html[data-simple="1"] .topbar.head .area-tabs .page-tab { position: relative; min-height: 40px; padding: 7px 12px 9px; margin-bottom: 0; border-bottom: 0; font-size: 13.5px; letter-spacing: -.005em; }
+/* The line under the open tab is as wide as its words, so it starts where the title starts. */
+html[data-simple="1"] .topbar.head .area-tabs .page-tab::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent-2); opacity: 0; transition: opacity var(--t-fast); }
+html[data-simple="1"] .topbar.head .area-tabs .page-tab[aria-current="page"]::after { opacity: 1; }
+html[data-simple="1"] .topbar.head .area-tabs .page-tab:not([aria-current]):hover::after { opacity: .16; }
+html[data-simple="1"] .topbar.head .head-when { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 0 0 4px; }
+html[data-simple="1"] .topbar.head .head-bar > .head-when:only-child { margin-bottom: 12px; }
+/* The four periods: a compact segmented control, the chosen one filled. */
+html[data-simple="1"] .head-when .head-period { padding: 2px; border-radius: 9px; }
+html[data-simple="1"] .head-when .head-period button { min-height: 28px; padding: 2px 11px; border-radius: 7px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+/* The dates and the comparison: one control, two halves, a hairline between them. */
+html[data-simple="1"] .head-range { display: inline-flex; align-items: stretch; min-width: 0; height: 32px; border-radius: 9px; background: var(--field, #fff); box-shadow: inset 0 0 0 1px var(--line); font-size: 12.5px; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+html[data-simple="1"] .head-range > button { display: inline-flex; align-items: center; min-width: 0; font-size: inherit; line-height: inherit; transition: background var(--t-fast), color var(--t-fast), box-shadow var(--t-fast); }
+html[data-simple="1"] .head-range > button:hover { background: var(--hover); }
+html[data-simple="1"] .head-range > button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+html[data-simple="1"] .head-range > button[aria-expanded="true"] { background: var(--selected); box-shadow: inset 0 0 0 1px var(--accent-1); }
+html[data-simple="1"] .head-dates-btn { gap: 7px; padding: 0 11px 0 10px; border-radius: 9px 0 0 9px; color: var(--text); font-weight: 600; cursor: pointer; }
+html[data-simple="1"] .head-dates-btn > svg.i { flex: none; width: 14px; height: 14px; color: var(--muted); }
+html[data-simple="1"] .head-dates-btn[aria-expanded="true"] > svg.i { color: var(--accent-text); }
+html[data-simple="1"] .head-more-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html[data-simple="1"] .head-when-name { font-weight: 600; }
+html[data-simple="1"] .head-when-name > span { color: var(--muted); font-weight: 400; }
+html[data-simple="1"] .head-when-name.quick { display: none; } /* said by the pressed button beside it; shown where the buttons are folded away */
+html[data-simple="1"] .head-range .range-behind { align-self: center; flex: none; margin: 0 4px 0 -8px; }
+html[data-simple="1"] .head-range .head-sep { flex: none; width: 1px; margin: 8px 0; font-size: 0; background: var(--line-2); }
+html[data-simple="1"] .head-cmp { gap: 4px; padding: 0 8px 0 11px; border-radius: 0 9px 9px 0; color: var(--text); font-weight: 500; cursor: pointer; }
+html[data-simple="1"] .head-cmp.none { color: var(--muted); }
+html[data-simple="1"] .head-cmp-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html[data-simple="1"] .head-cmp .chev { flex: none; width: 13px; height: 13px; color: var(--muted); transition: transform var(--t-base) var(--ease-out); }
+html[data-simple="1"] .head-cmp[aria-expanded="true"] .chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { html[data-simple="1"] .head-cmp .chev { transition: none; } }
 /* More's picker: the other periods, then the comparison, beside the custom dates. */
 html[data-simple="1"] .dp.dp-head { grid-template-columns: 184px auto; }
 html[data-simple="1"] .dp-head .dp-side { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--line); }
@@ -1203,20 +1263,23 @@ html[data-simple="1"] .app.rail .side-search .kbd { display: none; }
 .setup-meter i { display: block; height: 100%; border-radius: inherit; background: var(--accent-2); }
 .setup-line > .btn, .setup-line > .link-btn { flex: none; }
 
-/* Under 860 px: the title, the bell, Export and the main action in one row, the period buttons full width under it (they
-   scroll sideways if they must), and the date line cut to one line with all of it on its (i). */
+/* Narrower windows: the words about the numbers go under the title, on a line of their own. */
+@media (max-width: 1100px) {
+  html[data-simple="1"] .head-meta:not(.only-i) { order: 4; flex: 1 0 100%; margin: -8px 0 10px; padding-left: 0; }
+  html[data-simple="1"] .head-meta:not(.only-i)::before { content: none; }
+}
+/* Under 860 px the side menu is a drawer and its button joins the title. */
 @media (max-width: 860px) {
-  html[data-simple="1"] #topbar.head { padding: 8px 10px; gap: 6px 8px; }
-  html[data-simple="1"] #topbar.head .tools { display: contents; }
-  html[data-simple="1"] #topbar.head .head-title { order: 1; flex: 1 1 0; min-width: 120px; min-height: 38px; padding-right: 0; }
-  html[data-simple="1"] #topbar.head h1 { font-size: 17px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  html[data-simple="1"] #topbar.head .tools > * { order: 2; }
-  html[data-simple="1"] #topbar.head .tools > .head-period { order: 3; flex: 1 0 100%; display: flex; overflow-x: auto; scrollbar-width: none; }
-  html[data-simple="1"] #topbar.head .head-period button { flex: 1 0 auto; padding-left: 7px; padding-right: 7px; }
-  html[data-simple="1"] .head-line { display: flex; align-items: center; }
-  html[data-simple="1"] .head-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  html[data-simple="1"] .head-line > :not(.head-text, .head-i-all, .head-chip, .head-status) { display: none; } /* the caveats' (i): its words are on the one below */
-  html[data-simple="1"] .head-line > .head-i-all { display: inline-flex; }
+  html[data-simple="1"] #topbar.head { padding: 8px 12px 0; }
+  html[data-simple="1"] #topbar.head > .menu-btn, html[data-simple="1"] #topbar.head .head-title, html[data-simple="1"] #topbar.head .tools { margin-bottom: 8px; }
+  html[data-simple="1"] #topbar.head .tools { padding-left: 8px; gap: 2px; }
+  html[data-simple="1"] #topbar.head h1 { font-size: 18px; line-height: 24px; }
+  /* The title gives way before the actions do: it is cut with …, and the row never breaks in two. */
+  html[data-simple="1"] #topbar.head .head-title { flex: 1 1 0; max-width: none; }
+  html[data-simple="1"] #topbar.head .head-meta.only-i { margin: 0 0 8px; }
+  html[data-simple="1"] #topbar.head .head-meta .def-i { margin: -2px 0; }
+  html[data-simple="1"] #topbar.head .head-meta:not(.only-i) { margin: -4px 0 8px; }
+  html[data-simple="1"] #topbar.head .head-bar > .head-when:only-child { margin-bottom: 10px; }
 }
 @media (max-width: 760px) {
   html[data-simple="1"] .dp.dp-head { grid-template-columns: minmax(0, 1fr); }
@@ -1227,9 +1290,31 @@ html[data-simple="1"] .app.rail .side-search .kbd { display: none; }
   html[data-simple="1"] .dp-cmp button { padding: 4px 10px; min-height: 28px; font-size: 12px; box-shadow: inset 0 0 0 1px var(--line); border-radius: 999px; }
   html[data-simple="1"] .dp-cmp button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent-1); }
 }
-/* Phones: Export and the main action are icons (the rule above this section), here in the title row's flow, not pinned. */
+/* Phones. The actions are icons, so the title keeps its room (their words stay as their names for screen readers).
+   The four period buttons fold into the dates control, which says the period's name and takes the full width; its picker
+   then lists every period. The words about the numbers are one line, all of them on the (i) at its end. */
 @media (max-width: 640px) {
   html[data-simple="1"] #topbar.head .tools > .btn:not(.kbd-hint), html[data-simple="1"] #topbar.head .tools > .export-btn { position: static; margin-right: 0; }
+  html[data-simple="1"] #topbar.head .tools > :is(.bell-btn, .export-btn):has(+ :not(.bell-btn, .export-btn)) { margin-right: 9px; }
+  html[data-simple="1"] #topbar.head .tools > :is(.bell-btn, .export-btn):has(+ :not(.bell-btn, .export-btn))::after { right: -6px; }
+  html[data-simple="1"] #topbar.head .tools .btn { font-size: 0; gap: 0; min-width: 34px; padding: 0 9px; justify-content: center; margin-left: 0; }
+  html[data-simple="1"] #topbar.head .tools .btn svg { width: 16px; height: 16px; }
+  /* A link to another screen (Backlinks' Find prospects goes to Link gaps, the tab just below) is left to the tabs and the menu. */
+  html[data-simple="1"] #topbar.head .tools > a.btn { display: none; }
+  html[data-simple="1"] #topbar.head .head-meta > :not(.head-text, .head-i-all) { display: none; } /* the caveats' (i): its words are on the one below */
+  html[data-simple="1"] #topbar.head .head-meta > .head-i-all { display: inline-flex; }
+  /* A title with only its (i): the (i) stays beside the title, which keeps room for the icons on its right. */
+  html[data-simple="1"] #topbar.head:has(.head-meta.only-i) .head-title { flex: 0 1 auto; max-width: calc(100% - 240px); }
+  html[data-simple="1"] #topbar.head .head-when { flex: 1 1 100%; }
+  html[data-simple="1"] #topbar.head .head-period { display: none; }
+  html[data-simple="1"] #topbar.head .head-range { flex: 1 1 auto; height: 36px; }
+  html[data-simple="1"] #topbar.head .head-dates-btn { flex: 0 1 auto; padding: 0 10px; }
+  html[data-simple="1"] #topbar.head .head-dates-btn > svg.i { display: none; }
+  html[data-simple="1"] #topbar.head .head-when-name.quick { display: inline; }
+  html[data-simple="1"] #topbar.head .head-cmp { flex: 1 1 0; justify-content: space-between; padding: 0 8px 0 10px; }
+  html[data-simple="1"] #topbar.head .area-tabs .page-tab { padding-left: 10px; padding-right: 10px; }
+  html[data-simple="1"] #topbar.head .area-tabs .page-tab::after { left: 10px; right: 10px; }
+  html[data-simple="1"] #topbar.head .head-bar > .area-tabs { margin-left: -10px; }
   .setup.setup-line { flex-wrap: wrap; }
   .setup-line > .setup-open { flex-basis: 100%; }
 }
@@ -1277,8 +1362,8 @@ input[type="search"][dir="auto"] { direction: ltr; unicode-bidi: plaintext; }
 .head-link span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .head-link { display: inline-flex; align-items: flex-start; max-width: 100%; }
 .head-link-i { flex: none; margin-top: .3em; }
-html[data-simple="1"] .topbar.head .head-title:has(.head-link) { flex-basis: 380px; min-width: 300px; }
-html[data-simple="1"] .topbar.head h1:has(.head-link) { font-size: 18px; line-height: 24px; }
+html[data-simple="1"] .topbar.head .head-title:has(.head-link) { min-width: 0; }
+html[data-simple="1"] .topbar.head h1:has(.head-link) { font-size: 18px; line-height: 24px; white-space: normal; }
 
 /* A page of my sites as its picture and title, address under them (page-thumbs.js), on every list of my pages. */
 .pthumb-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -1294,10 +1379,7 @@ h1:has(> .pthumb) { display: flex; align-items: center; gap: 12px; min-width: 0;
 .rp-head h2:has(> .pthumb) { gap: 12px; }
 
 /* The comparison is a real control, not dotted text (owner, 2026-11-26: "i need to be able to choose the period to compare easily"). */
-html[data-simple="1"] .head-cmp { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 10px; border: 1px solid var(--line-2); border-radius: 999px; background: var(--surface, #fff); text-decoration: none; color: var(--text); cursor: pointer; }
-html[data-simple="1"] .head-cmp .chev { width: 14px; height: 14px; color: var(--text-2); }
-html[data-simple="1"] .head-cmp:hover, html[data-simple="1"] .head-cmp[aria-expanded="true"] { border-color: var(--accent-text); text-decoration: none; }
-html[data-simple="1"] .head-cmp.none { color: var(--text-2); border-style: dashed; }
+/* Since 2026-12-04 it is the right half of the head's dates control (the head's block above): a button with its own arrow. */
 .cmp-menu-title { padding: 6px 10px 4px; font-size: 12px; font-weight: 600; color: var(--text-2); }
 .cmp-opt .cmp-name { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; }
 .cmp-opt .cmp-when { font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }

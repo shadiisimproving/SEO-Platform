@@ -120,7 +120,9 @@
       row.append(b);
     });
     const head = page.querySelector("#topbar");
-    if (head) head.after(row); else page.prepend(row);
+    // The simpler head has a bar for them, beside the dates (mockup.js drawHead); any other head keeps them under it.
+    const bar = head?.querySelector(".head-bar");
+    if (bar) bar.prepend(row); else if (head) head.after(row); else page.prepend(row);
   }
 
   document.addEventListener("click", (e) => {
