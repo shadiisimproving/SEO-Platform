@@ -690,7 +690,17 @@ def content(scope: Scope, limit: int = 500) -> dict:
     ]
     # GA4's "(not set)" isn't a page of the site: it goes last, marked, so it is never read as a real page (owner, 2026-11-12).
     rows.sort(key=lambda r: (r["unknown"], -((r["sessions"] or 0) + (r["clicks"] or 0))))
-    # One row per network, whichever way GA4 wrote it, with the domain its logo comes from and the sources it groups.
+    return {
+        "ga4": ga4_state, "gsc": gsc_state, "state": "ok" if rows else (ga4_state["state"] if ga4_state["state"] != "ok" else gsc_state["state"]),
+        "pages": rows[:limit], "total_pages": len(rows),
+        "social": social_networks(scope),
+        "hid_rows": _hidden(scope), "gsc_window": gsc_window, "lead_kind": scope.lead_kind,
+    }
+
+
+def social_networks(scope: Scope) -> list[dict]:
+    """Visits from social networks: one row per network, whichever way GA4 wrote it, with the domain its logo comes from and
+    the sources it groups. Content sent it first; Channels folds it in with ?include=social (simplify T3, 2026-12-04)."""
     social: dict[str, dict] = {}
     for row in _ga4_rows(scope, scope.start, scope.end):
         if str(row["channel"]).lower() in SOCIAL_CHANNELS:
@@ -698,12 +708,7 @@ def content(scope: Scope, limit: int = 500) -> dict:
             item = social.setdefault(name, {"source": name, "domain": domain, "sessions": 0, "sources": set()})
             item["sessions"] += int(row["sessions"] or 0)
             item["sources"].add(str(row["source"] or ""))
-    return {
-        "ga4": ga4_state, "gsc": gsc_state, "state": "ok" if rows else (ga4_state["state"] if ga4_state["state"] != "ok" else gsc_state["state"]),
-        "pages": rows[:limit], "total_pages": len(rows),
-        "social": [{**item, "sources": sorted(item["sources"])} for item in sorted(social.values(), key=lambda item: (-item["sessions"], item["source"]))],
-        "hid_rows": _hidden(scope), "gsc_window": gsc_window, "lead_kind": scope.lead_kind,
-    }
+    return [{**item, "sources": sorted(item["sources"])} for item in sorted(social.values(), key=lambda item: (-item["sessions"], item["source"]))]
 
 
 # ---- AI search -----------------------------------------------------------------------------------

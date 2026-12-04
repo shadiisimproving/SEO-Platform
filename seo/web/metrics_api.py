@@ -56,13 +56,16 @@ def overview():
 
 @metrics_api.get("/metrics/channels")
 def channels():
-    wanted = _include("logos")
-    answer = service.channels(_scope())
+    wanted = _include("logos", "social")
+    scope = _scope()
+    answer = service.channels(scope)
     # A subdomain may have no icon of its own (ps.popcash.net), so the site it belongs to is asked for as well.
     names = [row["domain"] for row in answer.get("referrers") or []]
     logos.queue_missing(_engine(), [*names, *map(registrable_domain, names)])
     if "logos" in wanted:  # which of these have an icon already, instead of a second call to /api/logos
         answer["logos"] = service.known_logos(_engine(), names)
+    if "social" in wanted:  # the "Visits from social" card, which moved here from Content (simplify T3, 2026-12-04)
+        answer["social"] = service.social_networks(scope)
     return jsonify(answer)
 
 

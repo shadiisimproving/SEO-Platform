@@ -399,6 +399,21 @@ def test_channels_folds_which_referrers_have_an_icon(engine, site):
     assert answer["logos"] == ["adnet.example"]
 
 
+def test_channels_folds_visits_from_social_when_asked(engine, site):
+    """Visits from social moved from Content to Channels (simplify T3, 2026-12-04): ?include=social folds the same rows in."""
+    _ga4(engine, site, D1, "Organic Social", "m.facebook.com", "referral", 6)
+    _ga4(engine, site, D1, "Organic Social", "facebook.com", "referral", 3)
+    _ga4(engine, site, D1, "Organic Social", "instagram", "(not set)", 2)
+    _ga4(engine, site, D1, "Referral", "blog.example", "referral", 5)
+    client = _client(engine)
+    plain = client.get(f"/api/metrics/channels?from={D1}&to={D2}").get_json()
+    folded = client.get(f"/api/metrics/channels?from={D1}&to={D2}&include=logos,social").get_json()
+    assert "social" not in plain
+    assert [(r["source"], r["sessions"]) for r in folded["social"]] == [("Facebook", 9), ("Instagram", 2)]
+    content = client.get(f"/api/metrics/content?from={D1}&to={D2}").get_json()
+    assert folded["social"] == content["social"]  # the same numbers Content showed
+
+
 def test_known_logos_follow_the_way_a_screen_looks_them_up(engine):
     accented = "straße.example"
     with engine.begin() as conn:
