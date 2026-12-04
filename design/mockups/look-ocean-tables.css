@@ -1,1 +1,218 @@
-/* Calm tables, airy rows like Linear (2026-12-04): filled by track D. */
+/* Calm tables, airy rows like Linear (track D, 2026-12-04). The owner said the tables "make me hate the app" and picked airy
+   rows. One stylesheet, loaded last, for every table of the new design (html[data-brand="ocean"]); the old design is untouched.
+   - No grid lines: a hairline under each row, a soft tint under the pointer. Rows are about 48 px.
+   - Column titles grey, sentence case, 12.5 px, weight 500, and they stick under the head bar while the table scrolls by.
+   - Numbers sit right, in tabular figures (this replaces the centred numbers of 2026-11-05 in the new design only).
+   - A change is coloured text with ▲ or ▼, not a filled chip. The first column is the row's name: a little bolder.
+   - A row's buttons stay quiet until the row is pointed at or focused, and always show on a touch screen.
+   - The first and last cells line up with the card head's text (18 px), so a table reads as part of its card.
+   CSS only; nothing in the markup changed. :not(#tb) lifts these rules over the screens' own (#kw-table td …) without
+   !important. On a phone (≤640 px) the old design already turns each .data row into a small card; that stays, drawn flat. */
+
+html[data-brand="ocean"] {
+  --tb-edge: 18px;   /* the card head's side padding */
+  --tb-x: 12px;      /* between two cells */
+  --tb-y: 12px;      /* above and below a row's text; with the row's 49 px floor, one line of text or a 24 px chart both make 49 px */
+  --tb-head: var(--muted);
+  --tb-row-hover: var(--hover);
+  --tb-row-picked: var(--selected);
+  --tb-up: var(--cb-up, var(--good-t)); --tb-down: var(--cb-down, var(--crit-t)); --tb-warn: var(--cb-warn, var(--warn-t));
+}
+
+/* ---- Every table: type, numbers, the first column ---------------------------------------------------------------------- */
+html[data-brand="ocean"] :is(table.data, table.mini, table.bulk-table, table.ab-ai-table, table.cs-net):not(#tb) { font-size: 13px; border-collapse: separate; border-spacing: 0; }
+html[data-brand="ocean"] :is(table.data, table.mini, table.bulk-table, table.ab-ai-table, table.cs-net):not(#tb) > thead > tr > th {
+  font-size: 12.5px; font-weight: 500; color: var(--tb-head); text-transform: none; letter-spacing: 0; line-height: 1.35;
+  padding: 11px var(--tb-x); border: 0; border-bottom: 1px solid var(--line); background: var(--panel-solid);
+  -webkit-backdrop-filter: none; backdrop-filter: none; vertical-align: bottom;
+}
+html[data-brand="ocean"] :is(table.data, table.mini, table.bulk-table, table.ab-ai-table, table.cs-net):not(#tb) > tbody > tr > :is(td, th) {
+  border-left: 0; border-right: 0; border-top: 0; border-bottom: 1px solid var(--line); vertical-align: middle; line-height: 1.45;
+  transition: background-color 120ms ease-out;
+}
+html[data-brand="ocean"] :is(table.data, table.mini, table.bulk-table, table.ab-ai-table, table.cs-net):not(#tb) > tbody > tr:last-child > :is(td, th) { border-bottom: 0; }
+
+/* Numbers: right, tabular. A heading over numbers sits right too, its sort mark before the words so the words end where the
+   numbers end. */
+html[data-brand="ocean"] :is(table.data, table.mini, table.bulk-table, table.ab-ai-table):not(#tb) :is(th, td):is(.r, .c, .num) { text-align: right; font-variant-numeric: tabular-nums; }
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > thead > tr > th:is(.r, .c, .num) > button { flex-direction: row-reverse; justify-content: flex-end; text-align: right; position: static; }
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > thead > tr > th:is(.r, .c, .num) > button svg { position: static; margin: 0; }
+html[data-brand="ocean"] :is(table.data, table.mini, table.bulk-table):not(#tb) :is(td, th) { font-variant-numeric: tabular-nums; }
+
+/* The row's name: the first cell after any tick box, a little bolder; its second line (address, site) quiet. */
+html[data-brand="ocean"] :is(table.data, table.mini, table.bulk-table, table.ab-ai-table):not(#tb) > tbody > tr > :is(td:first-child:not(.tt-pick, .chk-cell, .tt-own-pick, .ov-pick-col), :is(.tt-pick, .chk-cell, .tt-own-pick, .ov-pick-col) + td, th[scope="row"]) { font-weight: 560; color: var(--text); }
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr > :is(td.head-cell, td:first-child:not(.tt-pick, .chk-cell, .tt-own-pick, .ov-pick-col), :is(.tt-pick, .chk-cell, .tt-own-pick, .ov-pick-col) + td) :is(.t, .kw, .ov-name, .pg-title, .cg-title, .cl-name) { font-weight: 560; }
+html[data-brand="ocean"] :is(table.data, table.mini, table.bulk-table, table.ab-ai-table):not(#tb) > tbody > tr > :is(td, th) :is(.second, .muted, .small.muted) { font-weight: 400; }
+html[data-brand="ocean"] :is(table.data, table.mini, table.ab-ai-table):not(#tb) .second { font-size: 12px; color: var(--muted); margin-top: 2px; }
+/* Second lines under a page's title (address, group, site) are quiet too, whatever the screen called them. */
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr > td :is(.pthumb-text > :not(:first-child), .lv-url, .lv-cat, .cs-line-host, .cg-title) { font-weight: 400; font-size: 12px; color: var(--muted); }
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr > td .lv-url a.page-link:not(:hover, :focus-visible) { color: inherit; }
+/* A small chart or picture in a cell sits on the text's middle, so it adds no gap under the line. */
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr > td :is(svg:not(.i), img, canvas, span:has(svg:not(.i))) { vertical-align: middle; }
+/* A logo or page picture beside the name sits on the name's line. */
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr > td :is(.site-logo, img.logo):first-child { vertical-align: -3px; }
+
+/* ---- Wide tables (.data): rows, edges, the sticky heading. On a phone the rows are cards (below). --------------------- */
+@media (min-width: 641px) {
+  html[data-brand="ocean"] :is(table.data, table.bulk-table, table.ab-ai-table, table.cs-net):not(#tb) > tbody > tr > :is(td, th) { padding: var(--tb-y) var(--tb-x); }
+  html[data-brand="ocean"] :is(table.data, table.bulk-table, table.ab-ai-table, table.cs-net):not(#tb) > tbody > tr:not(.lc-sub, .ht-group, .rd-group) { height: 49px; }
+  html[data-brand="ocean"] :is(table.data, table.bulk-table, table.ab-ai-table, table.cs-net):not(#tb) > :is(thead, tbody) > tr > :first-child { padding-left: var(--tb-edge); }
+  html[data-brand="ocean"] :is(table.data, table.bulk-table, table.ab-ai-table, table.cs-net):not(#tb) > :is(thead, tbody) > tr > :last-child { padding-right: var(--tb-edge); }
+  /* A tick box column is just wide enough for its box; the name follows close. */
+  html[data-brand="ocean"] table.data:not(#tb) > :is(thead, tbody) > tr > :is(.tt-pick, .chk-cell, .tt-own-pick, .ov-pick-col) { width: calc(var(--tb-edge) + 16px + 10px); padding-right: 10px; box-sizing: border-box; }
+  /* The heading sticks under the head bar while the page scrolls past the table. */
+  html[data-brand="ocean"] table.data:not(#tb) > thead > tr > th { position: sticky; top: calc(var(--topbar-h, 62px) + 6px); z-index: 5; }
+  /* Inside a box that scrolls by itself, it sticks to the top of that box. */
+  html[data-brand="ocean"] :is(.cbx-table, .ow-table .table-wrap, .clean-table-wrap, .bulk-table-wrap, .ca-wrap) table:not(#tb) > thead > tr > th { top: 0; }
+}
+@media (min-width: 641px) and (max-width: 1400px) {
+  html[data-brand="ocean"] { --tb-x: 10px; }
+}
+
+/* Small tables inside a card body (.mini): the text lines up with the card's, the row tint reaches 8 px past it. */
+html[data-brand="ocean"] table.mini:not(#tb) { width: calc(100% + 16px); margin-inline: -8px; }
+html[data-brand="ocean"] table.mini:not(#tb) > :is(thead, tbody) > tr > :is(td, th) { padding: 11px 8px; }
+html[data-brand="ocean"] table.mini:not(#tb) > tbody > tr { height: 46px; }
+html[data-brand="ocean"] table.mini:not(#tb) > thead > tr > th { padding-top: 6px; padding-bottom: 9px; }
+html[data-brand="ocean"] table.mini:not(#tb) > :is(thead, tbody) > tr > :is(td, th):not(:first-child) { padding-left: var(--tb-x); }
+/* A .mini table that is also a wide one (.data.mini) follows the wide rules. */
+html[data-brand="ocean"] table.data.mini:not(#tb) { width: 100%; margin-inline: 0; }
+
+/* The user's own "dense" choice keeps rows short. */
+html[data-brand="ocean"] .dense :is(table.data, table.mini):not(#tb) > tbody > tr > :is(td, th) { padding-top: 8px; padding-bottom: 8px; }
+
+/* ---- Pointing, picking, opening a row ------------------------------------------------------------------------------------ */
+html[data-brand="ocean"] :is(table.data, table.mini, table.bulk-table, table.ab-ai-table):not(.pt-vs, .ca-table, .cp-facts):not(#tb) > tbody > tr:not(.lc-sub, .ht-group, .rd-group):hover > :is(td, th) { background-color: var(--tb-row-hover); }
+html[data-brand="ocean"] :is(table.data, table.mini, table.bulk-table):not(#tb) > tbody > tr:is(.sel, .is-picked, .open) > :is(td, th) { background-color: var(--tb-row-picked); }
+/* No coloured bar on the row's left edge: the tint says it. */
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr:is(:hover, .sel, .open, .is-picked) > :is(td, th):first-child { box-shadow: none; }
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr:focus-visible { outline: 2px solid var(--cb-blue, var(--accent-1)); outline-offset: -2px; }
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) tbody tr.flash > td { animation-duration: 900ms; }
+
+/* Group rows inside a table (Site health, Changes): a quiet band, not a heading. */
+html[data-brand="ocean"] table.data:not(#tb) > tbody > tr:is(.lc-sub, .ht-group, .rd-group) > th { font-size: 12.5px; font-weight: 600; color: var(--text-2); background: var(--cb-sunk, var(--hover)) !important; padding-top: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+
+/* ---- Changes: coloured words with ▲ / ▼, no filled chip ----------------------------------------------------------------- */
+html[data-brand="ocean"] :is(table.data, table.mini, table.ab-ai-table, .cs-net):not(#tb) :is(.d-pill, .cb-d, .chg, .ov-d) {
+  background: none; box-shadow: none; padding: 0; height: auto; min-height: 0; border-radius: 0; gap: 3px;
+  font-size: 12.5px; font-weight: 600; line-height: inherit; vertical-align: baseline;
+}
+html[data-brand="ocean"] :is(table.data, table.mini, table.ab-ai-table, .cs-net):not(#tb) :is(.d-pill, .cb-d, .chg, .ov-d) > svg.i:is(:has(path[d="m5 12 7-7 7 7"]), :has(path[d="m19 12-7 7-7-7"])) { display: none; }
+html[data-brand="ocean"] :is(table.data, table.mini, table.ab-ai-table, .cs-net):not(#tb) :is(.d-pill, .cb-d, .chg, .ov-d):has(> svg.i path[d="m5 12 7-7 7 7"])::before { content: "▲" / ""; font-size: .72em; line-height: 1; }
+html[data-brand="ocean"] :is(table.data, table.mini, table.ab-ai-table, .cs-net):not(#tb) :is(.d-pill, .cb-d, .chg, .ov-d):has(> svg.i path[d="m19 12-7 7-7-7"])::before { content: "▼" / ""; font-size: .72em; line-height: 1; }
+html[data-brand="ocean"] :is(table.data, table.mini, table.ab-ai-table, .cs-net):not(#tb) :is(.d-pill.good, .cb-d.cb-up, .chg.good, .ov-d.good) { color: var(--tb-up); }
+html[data-brand="ocean"] :is(table.data, table.mini, table.ab-ai-table, .cs-net):not(#tb) :is(.d-pill:is(.crit, .serious), .cb-d.cb-down, .chg:is(.crit, .serious), .ov-d.crit) { color: var(--tb-down); }
+html[data-brand="ocean"] :is(table.data, table.mini, table.ab-ai-table, .cs-net):not(#tb) :is(.d-pill.warn, .chg.warn) { color: var(--tb-warn); }
+html[data-brand="ocean"] :is(table.data, table.mini, table.ab-ai-table, .cs-net):not(#tb) :is(.d-pill.sec, .cb-d.cb-flat, .chg.sec) { color: var(--muted); font-weight: 500; }
+
+/* ---- A row's buttons: quiet until the row is pointed at or focused ------------------------------------------------------ */
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr > td:last-child:not(:first-child) :is(.btn:not(.btn-main), .icon-btn) {
+  background: transparent; box-shadow: none; color: var(--muted); transition: background-color 120ms ease-out, color 120ms ease-out, box-shadow 120ms ease-out;
+}
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr:is(:hover, :focus-within, .open, .sel, .is-picked) > td:last-child :is(.btn:not(.btn-main), .icon-btn) { color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); background: var(--panel-solid); }
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr > td:last-child :is(.btn:not(.btn-main), .icon-btn):is(:hover, :focus-visible) { background: var(--track); color: var(--text); }
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr > td:last-child .btn-main { opacity: .55; transition: opacity 120ms ease-out; }
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr:is(:hover, :focus-within, .open, .sel, .is-picked) > td:last-child .btn-main { opacity: 1; }
+@media (hover: none), (pointer: coarse) {
+  html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr > td:last-child :is(.btn:not(.btn-main), .icon-btn) { color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); background: var(--panel-solid); }
+  html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr > td:last-child .btn-main { opacity: 1; }
+}
+
+/* ---- Tick boxes ------------------------------------------------------------------------------------------------------------ */
+html[data-brand="ocean"] :is(table, .tt-pop) .chk { width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid color-mix(in srgb, var(--muted) 80%, var(--panel-solid)); background-color: var(--panel-solid); box-shadow: none; }
+html[data-brand="ocean"] :is(table, .tt-pop) .chk:hover { border-color: var(--text-2); }
+html[data-brand="ocean"] :is(table, .tt-pop) .chk:checked {
+  border-color: var(--cb-blue, var(--accent-1)); box-shadow: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E") center / 12px no-repeat, var(--cb-blue, var(--accent-1));
+}
+html[data-brand="ocean"] :is(table, .tt-pop) .chk:indeterminate { border-color: var(--cb-blue, var(--accent-1)); background: linear-gradient(#fff, #fff) center / 8px 2px no-repeat, var(--cb-blue, var(--accent-1)); }
+html[data-brand="ocean"] :is(table, .tt-pop) .chk:focus-visible { outline: 2px solid var(--cb-blue, var(--accent-1)); outline-offset: 2px; }
+html[data-brand="ocean"] table .chk { margin-top: 0; }
+
+/* ---- Headings that sort ------------------------------------------------------------------------------------------------- */
+html[data-brand="ocean"] table:not(#tb) > thead > tr > th button:is(.th-btn, .tt-th, [data-sort]) { font: inherit; color: inherit; gap: 4px; border-radius: 4px; }
+html[data-brand="ocean"] table:not(#tb) > thead > tr > th button:is(.th-btn, .tt-th, [data-sort]):hover { color: var(--text); }
+html[data-brand="ocean"] table:not(#tb) > thead > tr > th button:is(.th-btn, .tt-th, [data-sort]):focus-visible { outline: 2px solid var(--cb-blue, var(--accent-1)); outline-offset: 2px; }
+html[data-brand="ocean"] table:not(#tb) > thead > tr > th button:not(.icon-btn) svg { width: 12px; height: 12px; margin: 0; }
+html[data-brand="ocean"] table:not(#tb) > thead > tr > th:is([aria-sort="ascending"], [aria-sort="descending"]) button:not(.icon-btn) { color: var(--text); font-weight: 600; }
+html[data-brand="ocean"] table:not(#tb) > thead > tr > th:is([aria-sort="ascending"], [aria-sort="descending"]) button:not(.icon-btn) svg { opacity: 1; color: var(--cb-blue, var(--accent-1)); }
+html[data-brand="ocean"] table.tt-sorted:not(#tb) > thead > tr > th:not([data-tt-col]) button:not(.icon-btn) { color: inherit; font-weight: inherit; }
+html[data-brand="ocean"] table.tt-sorted:not(#tb) > thead > tr > th:not([data-tt-col]) button:not(.icon-btn) svg { color: inherit; }
+
+/* ---- Filter, search, the pager ------------------------------------------------------------------------------------------- */
+html[data-brand="ocean"] .tt-filter { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); border-radius: 7px; }
+html[data-brand="ocean"] .tt-filter:hover, html[data-brand="ocean"] .tt-filter[aria-expanded="true"] { background: var(--track); color: var(--text); }
+html[data-brand="ocean"] .tt-filter .tt-count { background: var(--cb-blue, var(--accent-1)); color: var(--panel-solid); }
+html[data-brand="ocean"] .tt-chip { background: var(--c-blue-pale, var(--selected)); color: var(--cb-deep, var(--accent-text)); font-weight: 550; }
+html[data-brand="ocean"] .tt-tools:not(.tt-in-head) { padding: 10px var(--tb-edge); }
+html[data-brand="ocean"] .lv-tools { padding: 12px var(--tb-edge) 10px; }
+
+html[data-brand="ocean"] .tp-search .input { min-height: 34px; border-radius: 8px; border: 0; background: var(--cb-sunk, var(--hover)); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; }
+html[data-brand="ocean"] .tp-search .input:hover { box-shadow: inset 0 0 0 1px var(--line-2); }
+html[data-brand="ocean"] .tp-search .input:focus { background: var(--panel-solid); box-shadow: inset 0 0 0 1px var(--cb-blue, var(--accent-1)), 0 0 0 3px rgba(47, 91, 234, .16); }
+
+html[data-brand="ocean"] .tp-foot { padding: 10px var(--tb-edge); font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); }
+@media (min-width: 641px) { html[data-brand="ocean"] .tp-foot { padding-inline-end: 124px; } }
+html[data-brand="ocean"] .tp-pager .btn { background: transparent; box-shadow: none; color: var(--text-2); }
+html[data-brand="ocean"] .tp-pager .btn:hover:not(:disabled) { background: var(--track); color: var(--text); }
+html[data-brand="ocean"] .tp-pager .btn:disabled { opacity: .45; }
+html[data-brand="ocean"] .tp-num { min-width: 28px; height: 28px; border-radius: 7px; color: var(--text-2); }
+html[data-brand="ocean"] .tp-num:hover { background: var(--track); color: var(--text); }
+html[data-brand="ocean"] .tp-num[aria-current="page"] { background: var(--cb-ink, var(--text)); color: var(--panel-solid); font-weight: 600; }
+html[data-brand="ocean"] .tp-per .select { border-radius: 7px; box-shadow: none; }
+html[data-brand="ocean"] .tp-num:focus-visible, html[data-brand="ocean"] .tp-pager .btn:focus-visible { outline: 2px solid var(--cb-blue, var(--accent-1)); outline-offset: 1px; }
+
+/* ---- The card around a table --------------------------------------------------------------------------------------------- */
+html[data-brand="ocean"] .table-wrap { background: var(--panel-solid); }
+html[data-brand="ocean"] .card > .table-wrap, html[data-brand="ocean"] .card > div > .table-wrap { border-radius: 0 0 12px 12px; }
+html[data-brand="ocean"] .card:has(> .card-head) .table-wrap:not(:first-child) table.data > thead > tr > th { border-radius: 0; }
+html[data-brand="ocean"] .n-badge { background: var(--track); box-shadow: none; color: var(--text-2); font-weight: 550; }
+
+/* ---- Phone: each .data row is a small card (mockup.css); drawn flat here, one hairline, no glass. ------------------------- */
+@media (max-width: 640px) {
+  html[data-brand="ocean"] table.data:not(#tb) > tbody > tr { background: var(--panel-solid); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
+  html[data-brand="ocean"] table.data:not(#tb) > tbody > tr.sel { box-shadow: inset 0 0 0 1.5px var(--cb-blue, var(--accent-1)); }
+  html[data-brand="ocean"] table.data:not(#tb) > tbody > tr > :is(td, th) { border: 0; padding-block: 4px; background: none; }
+  html[data-brand="ocean"] table.data:not(#tb) > tbody > tr > td::before { font-weight: 400; }
+  html[data-brand="ocean"] table.data:not(#tb) > tbody > tr:not(.lc-sub, .ht-group, .rd-group):hover > :is(td, th) { background: none; }
+  /* Small and plain tables that stay tables scroll inside their card rather than widen the page. */
+  html[data-brand="ocean"] .card:has(> :is(table.mini, table.bulk-table, table.ab-ai-table)), html[data-brand="ocean"] .card-body:has(> :is(table.mini, table.bulk-table)) { overflow-x: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-brand="ocean"] table:not(#tb) :is(td, th, .btn, .icon-btn) { transition: none; }
+}
+
+/* Search → Overview puts each heading over the number, not over the change beside it (overview.css): keep that room. */
+@media (min-width: 641px) {
+  html[data-brand="ocean"] .ov-table:has(.ov-dslot):not(#tb) > thead > tr > th.ov-n { padding-inline-end: calc(var(--tb-x) + var(--ov-dslot, 54px) + 6px); }
+  html[data-brand="ocean"] .ov-table:has(.ov-dslot):not(#tb) > thead > tr > th.ov-n:last-child { padding-inline-end: calc(var(--tb-edge) + var(--ov-dslot, 54px) + 6px); }
+}
+
+/* Site health's tables (.lc-table) had their headings pinned in place (mockup.css, with !important, for the group rows in
+   the body). Only the column titles stick here; the group rows stay where they are. */
+@media (min-width: 641px) {
+  html[data-brand="ocean"] table.lc-table:not(#tb) > thead > tr > th { position: sticky !important; background: var(--panel-solid) !important; }
+}
+
+/* A wide table that scrolls sideways inside its card can't pin its titles to the page (the card is the one scrolling). A long
+   one (16 rows or more) then scrolls inside its card, no taller than the window, and its titles stick to the card's top:
+   Link gaps always, and every such table on a laptop between 861 and 1240 px, where the menu folds away. */
+@media (min-width: 641px) {
+  html[data-brand="ocean"] .table-wrap:has(> #cg-table > tbody > tr:nth-child(16)) { max-height: calc(100dvh - var(--topbar-h, 62px) - 40px); overflow: auto; }
+  html[data-brand="ocean"] .table-wrap:has(> #cg-table) table:not(#tb) > thead > tr > th { top: 0; }
+}
+@media (min-width: 861px) and (max-width: 1240px) {
+  html[data-brand="ocean"] .app:not(.rail) .table-wrap:has(> table.data > tbody > tr:nth-child(16)) { max-height: calc(100dvh - var(--topbar-h, 62px) - 40px); overflow: auto; }
+  html[data-brand="ocean"] .app:not(.rail) .table-wrap:has(> table.data > tbody > tr:nth-child(16)) > table:not(#tb) > thead > tr > th { position: sticky; top: 0; background: var(--panel-solid); }
+}
+
+/* A row reached with Tab scrolls clear of the head bar and the pinned column titles. */
+html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr { scroll-margin-top: calc(var(--topbar-h, 62px) + 56px); scroll-margin-bottom: 64px; }
+
+/* You vs Them (.pt-vs, .cp-facts) sit in a card body that has its own padding: the row names start at the card's text edge,
+   the tinted You and Them columns keep their inner room. */
+@media (min-width: 641px) {
+  html[data-brand="ocean"] table.data:is(.pt-vs, .cp-facts):not(#tb) > :is(thead, tbody) > tr > :first-child { padding-left: 0; }
+}
+html[data-brand="ocean"] table.data.pt-vs:not(#tb) > tbody > tr > th[scope="row"] { font-size: 13px; }
