@@ -255,7 +255,7 @@ class _TaskPageState extends ConsumerState<TaskPage> {
       final router = GoRouter.of(context);
       final messenger = ScaffoldMessenger.of(context);
       router.pushReplacement('/work/task/${saved.id}');
-      messenger.showSnackBar(SnackBar(content: Text(tr('Task created'))));
+      messenger.showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(tr('Task created'))));
     } on ApiError catch (e) {
       setState(() => _error = tr(e.message));
     } finally {
@@ -279,7 +279,7 @@ class _TaskPageState extends ConsumerState<TaskPage> {
       try {
         await store.restore(t.id);
       } on ApiError catch (e) {
-        messenger.showSnackBar(SnackBar(content: Text(tr(e.message))));
+        messenger.showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(tr(e.message))));
       }
     });
   }

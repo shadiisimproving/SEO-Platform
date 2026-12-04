@@ -328,7 +328,7 @@ Future<void> removeWithUndo(BuildContext context, WidgetRef ref, {required Map<S
   await onChanged();
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
+    ..showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), 
       content: Text(tr('Removed. Data kept.')),
       action: SnackBarAction(
         label: tr('Undo'),
@@ -341,7 +341,7 @@ Future<void> removeWithUndo(BuildContext context, WidgetRef ref, {required Map<S
             }
             await onChanged();
           } on ApiError catch (e) {
-            messenger.showSnackBar(SnackBar(content: Text(tr(e.message))));
+            messenger.showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(tr(e.message))));
           }
         },
       ),

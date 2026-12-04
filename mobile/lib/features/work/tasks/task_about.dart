@@ -283,7 +283,7 @@ class AboutEditor extends ConsumerWidget {
                   onTap: () {
                     if (k.id == 'general') {
                       if (v.hasAny) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Remove the links first to make this task general.'))));
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(tr('Remove the links first to make this task general.'))));
                         return;
                       }
                       onChanged(v.general(v.main != 'general'));

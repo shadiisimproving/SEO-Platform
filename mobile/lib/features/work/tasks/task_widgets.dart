@@ -266,7 +266,7 @@ Future<void> moveTask(BuildContext context, WidgetRef ref, Task task, String to,
     if (to == 'done') {
       messenger?.hideCurrentSnackBar();
       messenger?.showSnackBar(
-        SnackBar(
+        SnackBar(persist: false, duration: const Duration(seconds: 6), 
           content: Text(tr('Task done')),
           action: SnackBarAction(label: tr('Undo'), onPressed: () => ref.read(tasksProvider.notifier).setStatus(task.id, was).catchError((_) {})),
         ),
@@ -274,7 +274,7 @@ Future<void> moveTask(BuildContext context, WidgetRef ref, Task task, String to,
     }
   } on ApiError catch (e) {
     messenger?.hideCurrentSnackBar();
-    messenger?.showSnackBar(SnackBar(content: Text(tr(e.message))));
+    messenger?.showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(tr(e.message))));
   }
 }
 
@@ -467,7 +467,7 @@ class SheetLabel extends StatelessWidget {
 void toastUndo(ScaffoldMessengerState? m, String message, Future<void> Function() undo) {
   m?.hideCurrentSnackBar();
   m?.showSnackBar(
-    SnackBar(
+    SnackBar(persist: false, duration: const Duration(seconds: 6), 
       content: Text(message),
       action: SnackBarAction(label: tr('Undo'), onPressed: () => undo()),
     ),

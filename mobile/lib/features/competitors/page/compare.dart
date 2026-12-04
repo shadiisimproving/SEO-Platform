@@ -18,7 +18,7 @@ import 'e_pairs_common.dart';
 /// at `/competitors/<id>/pairs/<pair>?site=`.
 Future<void> compareWithMyPage(BuildContext context, WidgetRef ref, CompRef comp, {required String theirUrl, String? myUrl}) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
-  void say(String words) => messenger?.showSnackBar(SnackBar(content: Text(words)));
+  void say(String words) => messenger?.showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(words)));
   try {
     final Object? answer = await Api.instance.get('page-pairs', query: {'site_id': comp.siteId, 'competitor_id': comp.id});
     final key = shortUrl(theirUrl).toLowerCase();
@@ -137,7 +137,7 @@ class _PagePickerState extends State<_PagePicker> {
 void toastVia(ScaffoldMessengerState? messenger, String words, {String? action, VoidCallback? onAction}) {
   messenger
     ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(words), action: action == null ? null : SnackBarAction(label: action, onPressed: onAction ?? () {})));
+    ..showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(words), action: action == null ? null : SnackBarAction(label: action, onPressed: onAction ?? () {})));
 }
 
 /// Unused here, kept so callers can show the same empty state.

@@ -989,7 +989,7 @@ class _InsightPageState extends ConsumerState<InsightPage> {
     }
     final messenger = ScaffoldMessenger.of(context);
     context.pop();
-    messenger.showSnackBar(SnackBar(
+    messenger.showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), 
       content: Text(tr('Hidden. Comes back if it doubles.')),
       action: SnackBarAction(label: tr('Undo'), onPressed: () async {
         try {

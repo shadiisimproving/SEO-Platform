@@ -198,7 +198,7 @@ class _FindState extends ConsumerState<FindCompetitorsScreen> {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
+        SnackBar(persist: false, 
           duration: const Duration(seconds: 6),
           content: Row(
             children: [

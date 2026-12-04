@@ -35,7 +35,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
       await ref.read(sessionProvider.notifier).changePassword(_current.text, _next.text);
       if (!widget.forced && mounted) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Password changed'))));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(tr('Password changed'))));
       }
     } on ApiError catch (e) {
       setState(() => _error = e.message);

@@ -519,6 +519,6 @@ void lendMessenger(BuildContext context, WidgetRef ref) {
   ref.read(notesStoreProvider.notifier).say = (m, {action, onAction}) {
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(m), action: action == null ? null : SnackBarAction(label: action, onPressed: onAction ?? () {})));
+      ..showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(m), action: action == null ? null : SnackBarAction(label: action, onPressed: onAction ?? () {})));
   };
 }

@@ -595,7 +595,7 @@ class _KeywordDetailPageState extends ConsumerState<KeywordDetailPage> {
     changed.bump();
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
+      ..showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), 
         content: Text('${tr('Stopped following')}: ${row.keyword}'),
         action: SnackBarAction(
           label: tr('Undo'),

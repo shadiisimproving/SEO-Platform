@@ -482,14 +482,14 @@ class _ContentPieceScreenState extends ConsumerState<ContentPieceScreen> {
       await saveTracker(ref, {'site_id': r.i('site_id'), 'page': r.s('path'), 'removed': true});
       if (!mounted) return;
       if (context.canPop()) context.pop();
-      messenger.showSnackBar(SnackBar(
+      messenger.showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), 
         content: Text(trf('Stopped tracking {page}', {'page': r.s('path')})),
         action: SnackBarAction(label: tr('Undo'), onPressed: () async {
           try {
             await Api.instance.post('content/tracker', {'site_id': r.i('site_id'), 'page': r.s('path'), 'removed': false});
             container.invalidate(apiGet(listReq));
           } on ApiError catch (e) {
-            messenger.showSnackBar(SnackBar(content: Text(tr(e.message))));
+            messenger.showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(tr(e.message))));
           }
         }),
       ));

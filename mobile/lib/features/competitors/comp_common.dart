@@ -114,7 +114,7 @@ Future<bool> removeCompetitor(BuildContext context, {required int id, required i
   await onChanged?.call();
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
+    ..showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), 
       content: Text(tr('Removed. Data kept.')),
       action: SnackBarAction(
         label: tr('Undo'),
@@ -127,7 +127,7 @@ Future<bool> removeCompetitor(BuildContext context, {required int id, required i
             }
             await onChanged?.call();
           } on ApiError catch (e) {
-            messenger.showSnackBar(SnackBar(content: Text(tr(e.message))));
+            messenger.showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(tr(e.message))));
           }
         },
       ),

@@ -242,7 +242,7 @@ class _LinkDetailState extends ConsumerState<LinkDetail> {
       final n = added.length;
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
+        ..showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), 
           content: Text('${Fmt.n(n)} ${tr(n == 1 ? 'domain added to In consideration' : 'domains added to In consideration')}${skipped.isNotEmpty ? '. ${Fmt.n(skipped.length)} ${tr('skipped')}' : ''}'),
           action: n == 0
               ? null
@@ -257,7 +257,7 @@ class _LinkDetailState extends ConsumerState<LinkDetail> {
                       if (mounted) setState(() => _added.remove(siteId));
                       await widget.onChanged();
                     } on ApiError catch (e) {
-                      messenger.showSnackBar(SnackBar(content: Text(tr(e.message))));
+                      messenger.showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(tr(e.message))));
                     }
                   },
                 ),

@@ -243,7 +243,7 @@ class Failed extends StatelessWidget {
 void toast(BuildContext context, String message, {String? action, VoidCallback? onAction}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message), action: action == null ? null : SnackBarAction(label: action, onPressed: onAction ?? () {})));
+    ..showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(message), action: action == null ? null : SnackBarAction(label: action, onPressed: onAction ?? () {})));
 }
 
 /// A tip that opens on tap (the web shows these on hover).

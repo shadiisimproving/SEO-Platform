@@ -76,7 +76,7 @@ Future<void> openAddCompetitors(BuildContext context, WidgetRef ref, {int? site}
       : '${plural(added.length, '{n} competitor added.', '{n} competitors added.')}${result.already > 0 ? ' ${plural(result.already, '{n} was already there.', '{n} were already there.')}' : ''}';
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
+    ..showSnackBar(SnackBar(persist: false, 
       content: Row(children: [
         Expanded(child: Text(words)),
         if (added.length == 1)
@@ -97,11 +97,11 @@ Future<void> openAddCompetitors(BuildContext context, WidgetRef ref, {int? site}
             for (final made in added) {
               await Api.instance.delete('competitors/${made['id']}', query: {'site_id': siteId});
             }
-            messenger.showSnackBar(SnackBar(
+            messenger.showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), 
               content: Text(added.length == 1 ? trf('{host} removed.', {'host': nameOf(added.first)}) : plural(added.length, '{n} competitor removed.', '{n} competitors removed.')),
             ));
           } on ApiError catch (e) {
-            messenger.showSnackBar(SnackBar(content: Text(tr(e.message))));
+            messenger.showSnackBar(SnackBar(persist: false, duration: const Duration(seconds: 6), content: Text(tr(e.message))));
           }
           await reloadCompetitorsScreen(ref, screenSite);
         },
