@@ -726,7 +726,9 @@
     if (noCompareWhy(d)) info.push(noCompareWhy(d));
     if (d?.week_left_out) info.push(t("Drawn in whole weeks ending on the last day. The first {n} days are counted in the totals, not drawn.").replace("{n}", num(d.week_left_out.days)));
     if (d?.hourly) info.push("Tables below show the last 2 whole days.");
-    return UI.head({ title: t("Overview"), period: true, source: sourceChip(d), info, main })
+    // With the area menu the tab is called "Queries & pages" (Search Dashboard, 2026-12-04): the head says the same.
+    const title = document.documentElement.dataset.newmenu === "1" ? "Queries & pages" : "Overview";
+    return UI.head({ title: t(title), period: true, source: sourceChip(d), info, main })
       .replace(/class="([^"]*)" data-ov-check/, 'class="$1 ov-trust" data-ov-check');
   }
   /* Today's "See page": the four numbers, the chart and the sentence count that page only (COMPARISON lost place 1), for as
@@ -921,6 +923,8 @@
   function stopPolling() { clearInterval(OV.poll); OV.poll = null; forget(); redraw(); }
 
   // ---- events ---------------------------------------------------------------------------------------
+  // The Search Dashboard (dash-traffic-search.js) asks with the same keys and draws the same Google updates card and answer.
+  Object.assign(OV, { query, updatesCard: () => updatesCard(), sentence: (a) => sentence(a) });
   const current = () => (shared() ? window.SCREEN_DATA.peek(`search/overview?${query(ovArgs())}`) : OV.cache.get(`search/overview?${query(ovArgs())}`)?.data);
   const hostPicked = () => UI.siteHostPicked() || window.SITES.find((s) => s.realId)?.host || null;
   function track(queries, opener) {
