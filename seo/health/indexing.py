@@ -204,7 +204,12 @@ def summary(engine: Engine, site_id: int) -> dict:
         targets = indexed._pages(conn, site_id, site["start_url"] or "")
         answers = indexed.for_site(conn, site_id)
     every = list(dict.fromkeys(pages + targets))
+    # One path, several addresses (www and not, http and https): the one Google indexed says it, as on the Pages list
+    # (seo/pages/service._counts). The other spellings only redirect there, so https://site.fr/ was "not on Google" here
+    # while its www twin was, and Site health said 30 where Pages said 29 (simplify review 2026-12-04).
+    on_google = {path_of(a["url"]) for a in answers.values() if a["state"] == "indexed"}
     shown = [answers[indexed.url_hash(u)] for u in every if indexed.url_hash(u) in answers]
+    shown = [{**a, "state": "indexed"} if a["state"] in ("not_indexed", "unknown") and path_of(a["url"]) in on_google else a for a in shown]
     weight = importance(engine, site_id) if shown else {}
     not_on = [a for a in shown if a["state"] in ("not_indexed", "unknown")]
     not_on.sort(key=lambda a: (-weight.get(path_of(a["url"]), (0, 0))[0], -weight.get(path_of(a["url"]), (0, 0))[1], a["url"]))

@@ -141,3 +141,20 @@ def test_google_dropping_an_indexed_page_rings_the_bell_once(world, google):
     indexing.enqueue(world.engine, world.own)
     world.collect()
     assert len([n for n in world.client.get("/api/notifications").get_json()["items"] if n["kind"] == "page_dropped"]) == 1
+
+
+def test_a_page_google_has_under_its_other_spelling_is_on_google_as_on_the_pages_list(world, google):
+    """https://shop-one.test/ only redirects to the www address Google indexed: not "not on Google", as on Pages (2026-12-04)."""
+    world.connect()
+    own_pages(world, "/", "/about")
+    for url, verdict, coverage in (("https://shop-one.test/", "NEUTRAL", "Page with redirect"), ("https://www.shop-one.test/", "PASS", "Submitted and indexed"),
+                                   ("https://shop-one.test/about", "NEUTRAL", "Crawled - currently not indexed")):
+        indexed._save(world.engine, world.own, url, {**indexed._EMPTY, "error": None, "verdict": verdict, "coverage": coverage})
+    shown = indexing.summary(world.engine, world.own)
+    assert shown["not_indexed_count"] == 1 and [a["url"] for a in shown["not_indexed"]] == ["https://shop-one.test/about"]
+    with world.engine.begin() as conn:
+        conn.execute(text("UPDATE pages SET content_hash = 'read'"))  # read by the page reader, so on the Pages list
+    from datetime import date, timedelta
+    listed = world.client.get(f"/api/site-pages?site_id={world.own}&from={date.today() - timedelta(days=27)}&to={date.today()}").get_json()
+    assert listed.get("summary"), listed
+    assert listed["summary"]["not_indexed"] == shown["not_indexed_count"]  # the Pages chip and Site health say the same number

@@ -21,6 +21,7 @@ from seo.metrics.service import Spelling, _path, is_jump_link, spelled_path
 from seo.serp import rankings
 
 _MAX_ROWS = 5000
+TRAFFIC_SECTIONS = ("channels", "conversions", "content")  # the sections that show Google Analytics' numbers per page
 
 
 def _load(value, empty):
@@ -143,8 +144,14 @@ def listing(scope: metrics.Scope) -> dict:
             else:
                 row["change"] = None
         counts = _counts(conn, sites)
+    # Visits, key events and AI visits are Google Analytics' numbers, the Traffic sections' data: a login with Pages but
+    # none of those sections gets them blank, so the list's More columns can't show them (simplify T2, 2026-12-04).
+    who = access.current()
+    traffic = any(who.can(section) for section in TRAFFIC_SECTIONS)
     listed = []
     for key, row in rows.items():
+        if not traffic:
+            row.update(sessions=None, leads=None, ai=None)
         row.update(counts.get(key, {"tasks_open": 0, "notes": 0, "backlinks": 0, "indexed": None}))
         row["path"] = spelling.get(key, row["path"])
         row["url"] = f"https://{row['host']}{row['path']}"
@@ -159,6 +166,8 @@ def listing(scope: metrics.Scope) -> dict:
         },
         "compared": bool(compared),  # False: no Search Console page data for the whole period before, so no Change
         "gsc": content["gsc"], "ga4": content["ga4"], "gsc_window": content["gsc_window"],
+        # More columns names the GA4 column "Leads" or "Key events" as the Traffic screens do (ga4-words.js); None without Traffic.
+        "traffic": traffic, "lead_kind": scope.lead_kind if traffic else None,
     }
 
 

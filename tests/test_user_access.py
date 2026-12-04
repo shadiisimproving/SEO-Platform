@@ -435,3 +435,25 @@ def test_lists_shared_by_every_site_do_not_name_the_owners_other_sites(app, engi
     assert "one.example" in domains and "blog.example" in domains and "two.example" not in domains
     ai = client.get("/api/insights/ai").get_json()
     assert [s["host"] for s in ai["sites"]] == ["one.example"] and "spent" not in ai
+
+
+# ---- Pages' More columns (simplify T2, 2026-12-04) ----
+
+def test_pages_list_hides_google_analytics_numbers_from_a_login_without_traffic(app, engine, world, monkeypatch):
+    """Visits, key events and AI visits are the Traffic sections' numbers: Pages alone gets them blank, Content shows them."""
+    from seo.pages import service as pages
+
+    row = {"host": "one.example", "path": "/visa", "key": "/visa", "clicks": 5, "impressions": 90, "position": 4.0,
+           "sessions": 30, "leads": 2, "ai": 1, "jump_impressions": None}
+    monkeypatch.setattr(pages.metrics, "content", lambda scope, limit=0: {"pages": [row], "gsc_window": {}, "gsc": {"state": "ok"}, "ga4": {"state": "ok"}})
+    _person(engine, {"pages": "view"}, [world.one])
+    service.create_user(engine, "writer@example.com", "Writer", "member", password=PASSWORD, must_change=False,
+                        access={"sites": [world.one], "sections": {"pages": "view", "content": "view"}, "spend": False})
+    for email, seen in (("helper@example.com", (None, None, None)), ("writer@example.com", (30, 2, 1))):
+        client, _ = _signed_in(app, email)
+        from datetime import date, timedelta
+        reply = client.get(f"/api/site-pages?site_id={world.one}&from={date.today() - timedelta(days=27)}&to={date.today()}")
+        assert reply.status_code == 200, reply.get_json()
+        got = next(r for r in reply.get_json()["pages"] if r["path"] == "/visa")
+        assert (got["sessions"], got["leads"], got["ai"]) == seen, email
+        assert (got["clicks"], got["impressions"]) == (5, 90)  # Search Console's numbers are Pages' own
