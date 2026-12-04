@@ -649,7 +649,7 @@
        table layer (table-tools.js), which places them in the card head or in a data-tt-slot;
      - loads through SCREEN_DATA in one call: the folded answers (?include=) instead of one call per part.
      With the switch off none of this runs: each page function returns its old drawing. */
-  const INCLUDE = { "metrics/channels": "&include=logos", "metrics/content": "&include=clarity,speed,clarity_reports" };
+  const INCLUDE = { "metrics/channels": "&include=logos,social", "metrics/content": "&include=clarity,speed,clarity_reports" };
   const simple = () => Boolean(UI.simple?.());
   const HID_TIP = "Google Analytics hid some rows with few visits, so small numbers may be missing. A longer period may show them.";
   const TABS = { content: "pages", conversions: "pages", clarity: "" };
@@ -692,6 +692,16 @@
     ? window.PageThumb.row(r.path, { host: r.host, inner: `<div class="mono lv-url">${PageLink.html(r.path, { host: r.host })}</div>${siteOfPage(r)}${jumpLine(r)}${under}` })
     : `<div class="mono lv-url">${PageLink.html(r.path, { host: r.host })}</div>${siteOfPage(r)}${jumpLine(r)}${under}`);
 
+  // Channels' four number cards, also on the Traffic Dashboard.
+  function channelsCards(d) {
+    const before = d.before, top = d.channels[0];
+    return `<section class="tiles lv-cards">
+        ${UI.card({ id: "visits", label: "Visits", value: d.total.sessions, change: { now: versus(d, (c) => c.sessions) ?? d.total.sessions, before: before?.sessions }, spark: daySpark(d, (r) => r.sessions) })}
+        ${UI.card({ id: "leads", label: W("Leads", d), value: d.total.leads, change: { now: versus(d, (c) => c.leads) ?? d.total.leads, before: before?.leads }, spark: daySpark(d, (r) => r.leads) })}
+        ${UI.card({ id: "rate", label: W("Lead rate", d), value: ratePct(d.total), format: "pct", change: { now: versus(d, ratePct) ?? ratePct(d.total), before: ratePct(before), unit: "pts" }, spark: daySpark(d, ratePct), info: rateInfo(d) })}
+        ${UI.card({ id: "channels", label: "Channels", value: d.channels.length, sub: top ? esc(fillIn(t("Most visits: {name}"), { name: t(top.channel) })) : "" })}
+      </section>${window.GA4W.notes(d)}`;
+  }
   // ---- Channels: cards, every channel (rules in a panel), then the chart beside the referring sites
   function channelsSimple() {
     const entry = load("metrics/channels", INCLUDE["metrics/channels"]);
@@ -708,13 +718,7 @@
       LV.referrersWatched = referrerList;
       if (d.referrers.some((r) => UI.siteLogo(r.domain).includes("letter"))) (window.SCREEN_DATA?.logos || window.COMP?.refreshLogos)?.({ watch: true });
     }
-    const before = d.before, top = d.channels[0];
-    const cards = `<section class="tiles lv-cards">
-        ${UI.card({ id: "visits", label: "Visits", value: d.total.sessions, change: { now: versus(d, (c) => c.sessions) ?? d.total.sessions, before: before?.sessions }, spark: daySpark(d, (r) => r.sessions) })}
-        ${UI.card({ id: "leads", label: W("Leads", d), value: d.total.leads, change: { now: versus(d, (c) => c.leads) ?? d.total.leads, before: before?.leads }, spark: daySpark(d, (r) => r.leads) })}
-        ${UI.card({ id: "rate", label: W("Lead rate", d), value: ratePct(d.total), format: "pct", change: { now: versus(d, ratePct) ?? ratePct(d.total), before: ratePct(before), unit: "pts" }, spark: daySpark(d, ratePct), info: rateInfo(d) })}
-        ${UI.card({ id: "channels", label: "Channels", value: d.channels.length, sub: top ? esc(fillIn(t("Most visits: {name}"), { name: t(top.channel) })) : "" })}
-      </section>${window.GA4W.notes(d)}`;
+    const cards = channelsCards(d);
     const swatch = (name) => `<i class="lv-key" style="background:${colourOf(name)}"></i>${esc(t(name))}${aiLink(name)}`;
     const days = d.series.map((r) => r.day);
     const series = d.series_names.map((name) => ({ name, color: colourOf(name), values: Object.fromEntries(d.series.map((r) => [r.day, r.values[name] ?? 0])) }));
@@ -1186,6 +1190,8 @@
   screen("channels", channelsPage); screen("conversions", conversionsPage); screen("content", contentPage);
   // Google Ads stays out of the menu for now (owner, 2026-11-05): it shows Soon. To bring it back, add screen("ads", adsPage). GA4 still stores its daily numbers, so nothing is lost meanwhile.
   screen("resources", resourcesPage); // AI search registers itself from ai-search-view.js
+  // The Traffic Dashboard (dash-traffic-search.js) draws the Channels cards and parts from the same answer.
+  Object.assign(LV, { channelsCards, colourOf, ratePct, INCLUDE });
   Object.assign(LV, { load, pct, change, hiddenNote, siteOfPage, pageName, shortDay, fillIn, emptyCard, refreshBtn, readingWord, SOURCE_NAMES }); // for screens in their own files
   LV.dataTable = (...args) => dataTable(...args);
   LV.contentTab = () => (simple() ? TABS.content : "pages"); // export.js: the Content tracker tab exports its own file

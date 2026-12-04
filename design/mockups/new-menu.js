@@ -34,7 +34,7 @@
     { id: "today", label: "Today", icon: "layout-dashboard", tabs: [["Today", "today"]] },
     { group: "Results" },
     { id: "traffic", label: "Traffic", icon: "activity", tabs: [["Dashboard", "traffic-dash"], ["Channels", "channels"], ["Leads", "conversions"]] },
-    { id: "search", label: "Search", icon: "search", tabs: [["Dashboard", "search-dash"], ["Overview", "overview"], ["Insights", "insights"]] },
+    { id: "search", label: "Search", icon: "search", tabs: [["Dashboard", "search-dash"], ["Queries & pages", "overview"], ["Insights", "insights"]] },
     { id: "keywords", label: "Keywords", icon: "key-round", tabs: [["Dashboard", "keywords-dash"], ["Positions", "keywords"], ["Check any keyword", "competitors", "check"], ["AI Overview watch", "competitors", "ai"]] },
     { id: "pages", label: "Pages", icon: "layers", tabs: [["Dashboard", "pages-dash"], ["Pages", "pages"], ["Content", "content"], ["Site map", "map"], ["Site health", "health"]] },
     { group: "Market" },
@@ -138,7 +138,7 @@
 
   // Words for the areas and tabs that the app didn't have yet.
   window.FR = window.FR || {};
-  Object.entries({ Dashboard: "Tableau de bord", Results: "Résultats", Market: "Marché", Team: "Équipe", Traffic: "Trafic", Search: "Recherche", Links: "Liens", Work: "Travail", Leads: "Demandes", "Check any keyword": "Vérifier un mot-clé", "{n} to fix in Site health": "{n} à corriger dans Santé du site", "Open Site health": "Ouvrir Santé du site" })
+  Object.entries({ Dashboard: "Tableau de bord", Results: "Résultats", Market: "Marché", Team: "Équipe", Traffic: "Trafic", Search: "Recherche", Links: "Liens", Work: "Travail", Leads: "Demandes", "Check any keyword": "Vérifier un mot-clé", "{n} to fix in Site health": "{n} à corriger dans Santé du site", "Open Site health": "Ouvrir Santé du site", "Queries & pages": "Requêtes et pages" })
     .forEach(([k, v]) => { if (!(k in window.FR)) window.FR[k] = v; });
 
   /* The way back (owner, 2026-11-26: "we will have option to return to the old design"): one item in the account menu

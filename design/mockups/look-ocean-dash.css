@@ -36,3 +36,35 @@
   .dash-page .cb-row2, .dash-page .cb-row3, .dash-page .cb-row4 { grid-template-columns: minmax(0, 1fr); }
   .dash-page .cb-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* track A: Traffic and Search Dashboards (dash-traffic-search.js) */
+.dash-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+.dash-page .cbx > .tiles, .dash-page .dash-search > .tiles { margin: 0 0 12px; }
+.dash-page .dash-hero { margin: 0 0 12px; }
+.dash-hero .cb-hero-r .cb-more-under, .dash-moved .cb-more-under { display: flex; }
+.dash-hero .cb-more-under .dash-more { margin-left: 0; }
+.dash-moved .ov-answer { margin: 0; padding: 0; background: none; border: 0; }
+.dash-steady { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; color: var(--text-2); }
+.dash-funnel .cb-hero-r { border: 0; padding: 0; height: auto; }
+.dash-setup { display: flex; align-items: flex-start; gap: 6px; color: var(--text-2); }
+.dash-setup svg.i { width: 14px; height: 14px; flex: none; margin-top: 2px; color: var(--cb-warn, #B7791F); }
+.dash-kpi-wait .card { margin: 0; }
+.dash-in-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dash-top .with-logo { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.dash-top .with-logo .logo-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-top .in-kind-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: var(--cb-blue, #2F5BEA); }
+.dash-top .in-kind-dot.fam-loss { background: var(--cb-down, #C93B3B); }
+.dash-top .in-kind-dot.fam-gain { background: #0E8C9E; }
+.dash-top .in-kind-dot.fam-tech { background: #B7791F; }
+.dash-top .in-kind-dot.fam-info { background: var(--muted, #7D857E); }
+.dash-updates > .card { margin: 0 0 12px; }
+@media (max-width: 900px) {
+  .dash-pair, .dash-in-cards { grid-template-columns: minmax(0, 1fr); }
+}
+.dash-moved .dash-movers { margin-top: 14px; }
+.dash-moved .ov-ans-list { margin-top: 6px; }
+.dash-updates-cut .gu-row:nth-child(n+5):not(.open) { display: none; }
+.dash-updates-more { margin: 0; padding: 10px 16px 14px; display: flex; }
+.dash-updates-more .dash-more { margin-left: 0; }
+.dash-saved { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.dash-saved .dash-more { margin-left: auto; }

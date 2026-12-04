@@ -227,6 +227,8 @@
   });
 
   window.OceanTS = { on, channels, conversions, overview, stripArea, insightsTop, insightsSites };
+  // The Traffic Dashboard (dash-traffic-search.js) draws the same chart and side lists from the Channels / Leads answers.
+  Object.assign(window.OceanTS, { chart, pill, channelsRight, conversionsRight, trafficLeft: (route, p) => { last[route] = p; return trafficLeft(route); } });
   const words = {
     "each day": "par jour", "best": "meilleur", "best day": "meilleur jour", "on": "le", "before": "avant", "vs": "vs", "pts": "pts",
     "This period": "Cette période", "Period before": "Période précédente", "Where visits came from": "D'où viennent les visites",

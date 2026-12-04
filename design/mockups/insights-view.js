@@ -251,6 +251,7 @@
     if (f.kind === "odd_day") return e.low ? "loss" : "gain";
     return FAMILY_OF[f.kind] || "chance"; // every other kind is a chance to win clicks
   }
+  IN.parts = { subjectOf: (f) => subjectOf(f), kindName: (f) => kindName(f), kindFamily: (f) => kindFamily(f) }; // the Search Dashboard's To do first
   // Kinds about a page: the page is named on top already, so "Page that ranks" would say it twice.
   const PAGE_IS_SUBJECT = ["dropped_out", "page_down", "page_up", "decay", "lead_page", "no_leads", "duplicate", "shown_broken", "questions", "page_near", "task_result"];
 
