@@ -1294,7 +1294,7 @@ html[data-simple="1"] .app.rail .side-search .kbd { display: none; }
    The four period buttons fold into the dates control, which says the period's name and takes the full width; its picker
    then lists every period. The words about the numbers are one line, all of them on the (i) at its end. */
 @media (max-width: 640px) {
-  html[data-simple="1"] #topbar.head .tools > .btn:not(.kbd-hint), html[data-simple="1"] #topbar.head .tools > .export-btn { position: static; margin-right: 0; }
+  html[data-simple="1"] #topbar.head .tools > .btn:not(.kbd-hint), html[data-simple="1"] #topbar.head .tools > .export-btn { position: relative; margin-right: 0; } /* relative: the divider after Export is drawn against the button, not 6 px outside the head */
   html[data-simple="1"] #topbar.head .tools > :is(.bell-btn, .export-btn):has(+ :not(.bell-btn, .export-btn)) { margin-right: 9px; }
   html[data-simple="1"] #topbar.head .tools > :is(.bell-btn, .export-btn):has(+ :not(.bell-btn, .export-btn))::after { right: -6px; }
   html[data-simple="1"] #topbar.head .tools .btn { font-size: 0; gap: 0; min-width: 34px; padding: 0 9px; justify-content: center; margin-left: 0; }
