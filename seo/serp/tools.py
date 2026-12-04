@@ -148,6 +148,31 @@ _DDG_DRAWN = "//article[@data-testid='result']//a[@data-testid='result-title-a']
 _DDG_AD = "ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' result--ad ') or @data-testid='ad' or @data-layout='ad']"
 
 
+# The language a country's Google is mostly searched in, for a keyword saved without one. A country not listed: English.
+MAIN_LANGUAGE = {
+    "FR": "fr", "BE": "fr", "LU": "fr", "MC": "fr", "CH": "de", "CA": "en", "DE": "de", "AT": "de", "NL": "nl", "ES": "es",
+    "PT": "pt", "BR": "pt", "IT": "it", "PL": "pl", "SE": "sv", "NO": "no", "DK": "da", "FI": "fi", "GR": "el", "TR": "tr",
+    "RU": "ru", "AE": "en", "SA": "ar", "QA": "ar", "KW": "ar", "BH": "ar", "OM": "ar", "EG": "ar", "JO": "ar", "LB": "ar",
+    "MA": "fr", "DZ": "fr", "TN": "fr", "SN": "fr", "CI": "fr", "JP": "ja", "KR": "ko", "MX": "es", "AR": "es", "CN": "zh",
+}
+
+
+# Yandex's own region numbers (lr) per country: Yandex takes no country code. Bright Data's Yandex page lists 84 USA,
+# 95 Canada, 134 China; the rest are Yandex's published country regions. A country not listed searches with no region.
+YANDEX_REGIONS = {
+    "RU": 225, "UA": 187, "BY": 149, "KZ": 159, "UZ": 171, "TR": 983, "US": 84, "CA": 95, "CN": 134, "GB": 102,
+    "DE": 96, "FR": 124, "IT": 205, "ES": 204, "AE": 210,
+}
+
+
+def yandex_region(country: str) -> int | None:
+    return YANDEX_REGIONS.get((country or "").upper())
+
+
+def main_language(country: str) -> str:
+    return MAIN_LANGUAGE.get((country or "").upper(), "en")
+
+
 def parse_ddg(body: bytes) -> list[Found]:
     """Normal results only: adverts and DuckDuckGo's own links are left out. Reads both of DuckDuckGo's layouts: the plain
     HTML page DuckDuckGo direct asks for, and the drawn page a service that runs its script (Bright Data) sends back."""
@@ -316,6 +341,8 @@ class SerpApi:
                     params["cc"] = country.lower()
             elif engine == "yandex":
                 params = {"engine": "yandex", "text": keyword, "p": page}
+                if yandex_region(country):
+                    params["lr"] = yandex_region(country)
             else:
                 params = {"engine": "duckduckgo", "q": keyword, "kl": ddg_region(country, language)}
             with _so_far(charged):
@@ -325,7 +352,7 @@ class SerpApi:
             found += [Found(len(found) + i + 1, item["link"], str(item.get("title") or "")[:500]) for i, item in enumerate(rows)]
             if not rows or engine == "duckduckgo":  # its next page needs a token from this one, so it stops at the first page
                 break
-        location = country.upper() if engine == "bing" and country else ddg_region(country, language) if engine == "duckduckgo" else ""
+        location = (country.upper() if country and (engine == "bing" or yandex_region(country)) else "") if engine != "duckduckgo" else ddg_region(country, language)
         # DuckDuckGo read one page only: the depth saved is what that page answers. An empty list is the end of the results.
         read = depth_read(depth, len(found)) if engine == "duckduckgo" and found else depth
         return Answer(self.name, location, read, found[:read], NOT_CAPTURED, [], charged)  # nothing kept past the depth saved
@@ -573,14 +600,18 @@ class BrightData:
             # for it as Markdown, the one way that answered. html.duckduckgo.com was refused too, so it isn't asked for.
             return f"https://duckduckgo.com/?{urlencode({'q': keyword, 'kl': ddg_region(country, language), **mobile})}"
         else:
-            base, params = "https://yandex.com/search/", {"text": keyword, "p": page}
+            region = yandex_region(country)
+            base, params = "https://yandex.com/search/", {"text": keyword, "p": page, **({"lr": region} if region else {}), **({"lang": language.lower()} if language else {})}
         return f"{base}?{urlencode({**params, **mobile, 'brd_json': '1'})}"
 
-    def _reply(self, address: str, **extra) -> httpx.Response:
+    def _reply(self, address: str, country: str = "", **extra) -> httpx.Response:
+        # country: the proxy's own country (docs.brightdata.com POST /request, checked 2026-12-04), so the search goes out
+        # from the keyword's country as well as asking for it with gl / cc / lr in the address.
+        where = {"country": country.lower()} if country and len(country) == 2 else {}
         reply = _request(lambda: self.client.post(
             "https://api.brightdata.com/request",
             headers={"Authorization": f"Bearer {self.key}"},
-            json={"zone": self.zone, "url": address, "format": "raw", **extra},
+            json={"zone": self.zone, "url": address, "format": "raw", **where, **extra},
         ), self.name)
         if reply.status_code in (401, 403):
             raise ToolStopped("Bright Data refused the key or the zone name.")
@@ -590,9 +621,9 @@ class BrightData:
             raise SearchFailed(f"Bright Data answered {reply.status_code}")
         return reply
 
-    def _page(self, address: str) -> dict:
+    def _page(self, address: str, country: str = "") -> dict:
         """A parsed results page (Google, Bing, Yandex). DuckDuckGo's HTML page reads its own refusal, in _duckduckgo."""
-        reply = self._reply(address)
+        reply = self._reply(address, country)
         # It answers 200 even when it couldn't get the page, and says why in its own headers. Seen on 2026-11-11: an empty body,
         # x-brd-error-code "captcha", x-brd-error "redirect location was rejected", x-brd-status-code 502. A failed search,
         # never "not ranked", and one more toward dropping the tool.
@@ -614,7 +645,7 @@ class BrightData:
         Data's own error code is a refusal, not a page: it stops the tool, and isn't counted as a credit.
         """
         with _so_far(0):
-            reply = self._reply(self.page_address(keyword, "duckduckgo", country, language, device, 0), data_format="markdown")
+            reply = self._reply(self.page_address(keyword, "duckduckgo", country, language, device, 0), country, data_format="markdown")
             refused = reply.headers.get("x-brd-error-code")
             if refused and not reply.content:
                 raise ToolStopped(f"Bright Data can't read DuckDuckGo with this zone: {reply.headers.get('x-brd-error') or refused}.")
@@ -637,14 +668,14 @@ class BrightData:
         charged = 0
         for page in range(pages_for(depth)):
             with _so_far(charged):
-                data = self._page(self.page_address(keyword, engine, country, language, device, page))
+                data = self._page(self.page_address(keyword, engine, country, language, device, page), country)
             charged += 1
             rows = _rows(data.get("organic"), len(found), seen)
             _refuse_hidden(self.name, rows, charged)  # before a deeper page is asked for, so nothing more is spent
             found += rows
             if not rows:
                 break
-        location = country.upper() if country and engine != "yandex" else ""
+        location = country.upper() if country and (engine != "yandex" or yandex_region(country)) else ""
         # brd_ai_overview exists, but its answer's fields aren't documented, so nothing is claimed about AI Overviews yet.
         return Answer(self.name, location, depth, found[:depth], NOT_CAPTURED, [], charged)
 
@@ -775,6 +806,7 @@ class SearXNG:
     def search(self, keyword: str, engine: str, country: str, language: str, device: str, depth: int) -> Answer:
         if engine not in self.engines:  # an unknown engine makes SearXNG fall back to its defaults, which include Google
             raise SearchFailed(f"SearXNG isn't used for {engine}.")
+        language = language or (main_language(country) if country else "")  # a country alone still sets the place
         locale = f"{language.lower()}-{country.upper()}" if language and country else (language or "all")
         found: list[Found] = []
         seen: set[str] = set()
@@ -1029,7 +1061,12 @@ class Semscraper:
     currency = "EUR"
     free_serps = 1000  # the account's first 1,000 SERPs are free; the app counts what it has sent against them
     poll_seconds = 3.0
-    wait_limit = 120.0
+    # Semscraper's docs (checked 2026-12-04): a search goes pending → processing → awaiting_goto → done. At awaiting_goto
+    # every block, title and position is there and only some of Google's hidden addresses are still being looked up; done
+    # comes "about 3 minutes later on average". So the app waits up to wait_limit for the positions, then at most
+    # goto_wait for the last addresses, and keeps what's there: a row still missing its address keeps its place and site.
+    wait_limit = 240.0
+    goto_wait = 45.0
 
     def __init__(self, key: str, client: httpx.Client | None = None, sleep=time.sleep, clock=time.monotonic):
         self.key = key
@@ -1066,7 +1103,7 @@ class Semscraper:
         pages = min(10, pages_for(depth))
         location = (country or "us").lower()
         task = {"search_engine": "google_search", "keyword": keyword, "device": device if device in ("desktop", "mobile") else "desktop",
-                "depth": pages, "location": location, "language": (language or "en").lower(), "priority": 5}
+                "depth": pages, "location": location, "language": (language or main_language(country)).lower(), "priority": 5}
         sent = _json_or_fail(self._call("POST", "/serp", json=[task]), self.name)
         rows = sent.get("data")
         first = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
@@ -1075,6 +1112,7 @@ class Semscraper:
             raise SearchFailed("Semscraper didn't take the search.")  # nothing was created, so nothing was billed
         cost = _money(first.get("cost"))
         started = self.clock()
+        goto_since = None  # when awaiting_goto was first seen
         while True:
             # The task exists and is billed from here on: whatever stops it now keeps what it cost.
             with _so_far(pages):
@@ -1086,6 +1124,12 @@ class Semscraper:
             status = str((row or {}).get("status") or "").lower()
             if row is not None and status == "done":
                 break
+            if row is not None and status == "awaiting_goto":
+                goto_since = self.clock() if goto_since is None else goto_since
+                if self.clock() - goto_since >= self.goto_wait or self.clock() - started + self.poll_seconds > self.wait_limit:
+                    break  # every position is there; only some of Google's hidden addresses are still missing
+                self.sleep(self.poll_seconds)
+                continue
             if row is not None and status not in ("pending", "processing", ""):
                 failed = SearchFailed(f"Semscraper couldn't do this search ({status}).")
                 failed.charged = 0  # a failed request isn't billed
@@ -1111,6 +1155,6 @@ class Semscraper:
         balance = _money(first.get("balance")) if isinstance(first, dict) else None
         if balance is None:
             raise SearchFailed("Semscraper didn't say what credit is left.")
-        if balance <= 0:
-            raise ToolStopped("Semscraper has no credit left.")
+        # A new account shows €0 and still has its first 1,000 SERPs free, so €0 is not "no credit" (2026-12-04: a fresh key
+        # was refused here). A search past the free ones with nothing paid in answers 402, and that stops the tool then.
         return float(balance)

@@ -232,7 +232,7 @@ window.CONNECTIONS = [
   // Extras → Semscraper, so this row has no key field of its own: auth "app" points there.
   { id: "semscraper-serp", group: "serp", tool: "Semscraper", name: "Semscraper", logo: "semscraper", desc: "Checks rankings on Google with AI Overview", status: "off", price: "Paid", limit: "€0.30 per 1,000; the first 1,000 free", auth: "app", sites: "all", url: "https://www.semscraper.com/en/pricing",
     steps: [
-      { title: "Save its key once", text: "Paste the key under Extras → Semscraper. What AI says uses the same key." },
+      { title: "Save its key once", text: "Paste the key above and Save. What AI says uses the same key." },
       { title: "Switch on paid use", text: "Tick Allow paid use above. Every Refresh shows its price in euros before anything is spent." },
     ] },
   { id: "ddg", group: "serp", tool: "DuckDuckGo direct", name: "DuckDuckGo direct", logo: "DuckDuckGo direct", desc: "DuckDuckGo only; breaks if its page changes", status: "nokey", price: "Free", limit: "No credits", auth: "none", sites: "all", steps: ["Nothing to connect."] },

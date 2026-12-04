@@ -197,8 +197,8 @@ def test_a_task_semscraper_couldnt_do_isnt_charged():
 def test_the_test_reads_the_balance_for_free():
     api = FakeSemscraper(balance=3.2)
     assert semscraper(api).test() == 3.2 and api.posts == []
-    with pytest.raises(ToolStopped, match="no credit left"):
-        semscraper(FakeSemscraper(balance=0)).test()
+    # A new account: €0 paid in, its first 1,000 SERPs still free. The key works.
+    assert semscraper(FakeSemscraper(balance=0)).test() == 0.0
     with pytest.raises(ToolStopped, match="refused the key"):
         semscraper(FakeSemscraper(get_status=401)).test()
 
@@ -408,3 +408,52 @@ def test_check_ai_overviews_moves_to_serpapi_when_semscraper_breaks_mid_run(worl
     world.drain()
     assert len(world.api.posts) == 1 and len(world.serpapi.calls) == 1
     assert ledger(world, "Semscraper")[0] == 1  # it was sent, so it stays counted
+
+
+# ---- awaiting_goto (2026-12-04): positions are in, some of Google's hidden addresses aren't yet --------------------------
+
+class GotoFake(FakeSemscraper):
+    """Answers awaiting_goto for `goto` polls, then done."""
+
+    def __init__(self, result, goto=3, **kw):
+        super().__init__(result, **kw)
+        self.goto = goto
+
+    def __call__(self, request):
+        if request.method == "GET" and request.url.path == "/v1/serp" and self.gets < self.goto:
+            self.gets += 1
+            row = dict(self.result)
+            row.update(id=request.url.params["ids"], status="awaiting_goto")
+            return httpx.Response(200, json={"status": "ok", "count": 1, "data": [row]})
+        return super().__call__(request)
+
+
+class Clock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+def test_awaiting_goto_is_waited_on_then_done_is_read():
+    api = GotoFake(serp([organic(10, mine_at=3)]), goto=2)
+    answer = search(semscraper(api))
+    assert [r.position for r in answer.results][:3] == [1, 2, 3] and api.gets == 3
+
+
+def test_awaiting_goto_that_lasts_keeps_the_positions_it_has():
+    clock = Clock()
+    api = GotoFake(serp([organic(10, mine_at=3)]), goto=10**6)
+    tool = Semscraper("K", client=httpx.Client(transport=httpx.MockTransport(api)), sleep=clock.sleep, clock=clock)
+    answer = search(tool)
+    assert len(answer.results) == 10 and clock.now <= tool.goto_wait + tool.poll_seconds  # never a failure, never the full wait
+
+
+def test_a_keyword_without_a_language_gets_its_countrys():
+    api = FakeSemscraper(serp([organic(10)]))
+    search(semscraper(api), language="")
+    assert api.posts[0][0]["language"] == "fr"

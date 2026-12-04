@@ -84,6 +84,7 @@
 
   // ---- pieces the connection panel asks for -----------------------------------------------------
   const LIVE = (window.LIVE = {
+    reloadSources: () => reload().catch(() => {}), // a key saved from another screen (Semscraper's rank-tool panel)
     // The old archive goes in here, once. Admin only, and only on the real app: a plain file has no server to send it to.
     oldClarityData: (c) => (c.id !== "clarity" || !window.BOOT?.served || !isAdmin() ? "" : `<details class="fold how" id="ca-fold"><summary>${icon("chevron-right")}${t("Old Clarity data")}</summary>
       <p class="help" style="margin:0 0 10px">${t("Upload the file scripts/clarity_archive_export.py made on your Mac. It only adds missing days, so uploading twice is safe.")}</p>

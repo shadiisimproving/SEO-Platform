@@ -186,6 +186,8 @@
     "€0.30 per 1,000": "0,30 € les 1 000",
     "Save its key once": "Enregistrer sa clé une fois",
     "Paste the key under Extras → Semscraper. What AI says uses the same key.": "Collez la clé dans Extras → Semscraper. Ce que dit l'IA utilise la même clé.",
+    "Paste the key above and Save. What AI says uses the same key.": "Collez la clé ci-dessus et enregistrez. Ce que dit l'IA utilise la même clé.",
+    "Semscraper key": "Clé Semscraper", "One key for the whole app: What AI says uses it too.": "Une seule clé pour toute l'application : Ce que dit l'IA l'utilise aussi.",
     "Switch on paid use": "Activer l'usage payant",
     "Tick Allow paid use above. Every Refresh shows its price in euros before anything is spent.": "Cochez Autoriser l'usage payant ci-dessus. Chaque actualisation affiche son prix en euros avant toute dépense.",
     "Tools that read AI Overviews go first: Semscraper when its paid use is on, SerpApi while it has free searches. Then the order below.": "Les outils qui lisent les aperçus IA passent en premier : Semscraper quand son usage payant est activé, SerpApi tant qu'il a des recherches gratuites. Puis l'ordre ci-dessous.",
@@ -1401,6 +1403,9 @@
     $("#kwr-tool-list").classList.toggle("auto", r.mode === "auto");
     if (!r.engines.size || (r.mode === "pick" && !r.picked.size)) {
       UI.setHTML(box, `<p class="note" style="margin:10px 0 0">${icon("info")}<span>${t(!r.engines.size ? "Pick an engine." : "Pick a tool.")}</span></p>`);
+      UI.setHTML(confirm, esc(t(r.deeper ? "Check deeper" : "Refresh"))); // never the last plan's count on a button that can't run
+      $("#kwr-foot").textContent = "";
+      r.preview = null;
       paintToolRows(null);
       return;
     }
@@ -1454,8 +1459,9 @@
   }
   /* The button names the cost: "Check with SerpApi · 2 searches", "Refresh · 14 searches", "… · up to $0.50". */
   function confirmWords(answer) {
-    // Searches as the tools count them: a check past the first page is more than one search on a tool that counts credits.
-    const used = answer.tools.filter((p) => p.checks), n = used.reduce((sum, p) => sum + (p.left === null ? p.checks : p.credits + p.paid_credits || p.checks), 0);
+    // One search per keyword and engine, the same count the tool rows show. Credits (2 on SerpApi when Google sends an AI
+    // Overview, 10 a page on HasData) are said in the cost line, never added in here: 131 + 25 checks read as "181" before.
+    const used = answer.tools.filter((p) => p.checks), n = used.reduce((sum, p) => sum + p.checks, 0);
     const label = K.refresh?.deeper || K.refresh?.aio
       ? (used.length === 1 ? plural2(n, "Check with {tool} · {n} search", "Check with {tool} · {n} searches", { tool: brandLabel(used[0].name) }) : plural2(n, "Check · {n} search", "Check · {n} searches"))
       : plural2(n, "Refresh · {n} search", "Refresh · {n} searches");
@@ -2131,7 +2137,12 @@
         const country = $("#conn-country").value;
         changed = country !== (K.settings.mac_country || "");
         if (changed) await api("PATCH", "tools/settings", { mac_country: country });
-      } else if (c.auth !== "none" && c.auth !== "app") { // "app": Semscraper's key lives under Extras
+      } else if (c.auth === "app") { // Semscraper: the app's one key, the same one Extras → Semscraper shows
+        const key = ($("#conn-key")?.value || "").trim();
+        changed = Boolean(key);
+        if (changed) { await api("PUT", "app-keys/semscraper", { key }); window.LIVE?.reloadSources?.(); }
+        else if (c.status === "off") { fail("Paste the key first."); button.disabled = false; $("#conn-key")?.focus(); return; }
+      } else if (c.auth !== "none") {
         const key = ($("#conn-key")?.value || $("#conn-url")?.value || "").trim(), zone = $("#conn-zone")?.value.trim();
         changed = Boolean(key) || (c.auth === "key+zone" && c.status !== "off" && zone !== (c.zone || ""));
         if (changed) await api("PUT", `connections/${encodeURIComponent(c.tool)}`, { key, ...(c.auth === "key+zone" ? { zone } : {}) });
@@ -2280,7 +2291,16 @@
         return;
       }
       if ((el = hit(".kwr-tray-retry"))) { const ids = el.dataset.ids.split(",").map(Number).filter(Boolean), engines = el.dataset.engines.split(",").filter(Boolean); dropBlock(el.closest(".kwr-run")); openRefresh(ids, engines.length ? engines : undefined); return; }
-      if ((el = hit("[data-kwr-mode]"))) { K.refresh.mode = el.dataset.kwrMode; $$("[data-kwr-mode]").forEach((b) => b.setAttribute("aria-pressed", b === el)); updatePreview(); return; }
+      if ((el = hit("[data-kwr-mode]"))) {
+        const r = K.refresh;
+        // Choose tools starts from what Automatic was about to use, ticked, so it never opens on an empty list.
+        if (el.dataset.kwrMode === "pick" && r.mode !== "pick" && !r.picked.size && r.preview) r.preview.tools.filter((p) => p.checks).forEach((p) => r.picked.add(p.name));
+        r.mode = el.dataset.kwrMode;
+        $$("[data-kwr-mode]").forEach((b) => b.setAttribute("aria-pressed", b === el));
+        $$("[data-kwr-tool]").forEach((b) => { b.checked = r.picked.has(b.dataset.kwrTool); });
+        updatePreview();
+        return;
+      }
       if ((el = hit("[data-kwr-connect]"))) { const id = CONN_ID[el.dataset.kwrConnect]; $("#dlg").close(); K.refresh = null; UI.openConnection(id); return; }
       if (hit("#kwr-confirm") && !hit("#kwr-confirm").disabled) { confirmRefresh(hit("#kwr-confirm")); return; }
       // One click switches Semscraper's paid use on (owner's switch), from the AI Overviews dialog or under the main tool.

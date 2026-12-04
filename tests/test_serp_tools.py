@@ -569,3 +569,40 @@ def test_a_failure_on_the_first_page_used_nothing():
     with pytest.raises(SearchFailed) as caught:
         tool.search("k", "google", "FR", "fr", "desktop", 30)
     assert caught.value.charged == 0
+
+
+# ---- every tool searches from the keyword's country (2026-12-04) ----------------------------------------------------------
+
+def test_bright_data_routes_each_search_through_the_keywords_country():
+    for engine in ("google", "bing", "yandex"):
+        seen = []
+        BrightData("KEY", "z", client=_mock(body={"organic": ROWS[:2]}, seen=seen)).search("coffee", engine, "FR", "fr", "desktop", 10)
+        assert json.loads(seen[0].content)["country"] == "fr", engine
+
+
+def test_bright_data_sends_no_country_for_a_keyword_without_one():
+    seen = []
+    BrightData("KEY", "z", client=_mock(body={"organic": ROWS[:2]}, seen=seen)).search("coffee", "google", "", "", "desktop", 10)
+    assert "country" not in json.loads(seen[0].content)
+
+
+def test_yandex_gets_its_region_number_and_says_where_it_searched():
+    seen = []
+    found = BrightData("KEY", "z", client=_mock(body={"organic": ROWS[:2]}, seen=seen)).search("coffee", "yandex", "FR", "fr", "desktop", 10)
+    query = parse_qs(urlsplit(json.loads(seen[0].content)["url"]).query)
+    assert query["lr"] == ["124"] and query["lang"] == ["fr"] and found.real_location == "FR"
+    seen = []
+    found = BrightData("KEY", "z", client=_mock(body={"organic": ROWS[:2]}, seen=seen)).search("coffee", "yandex", "SN", "fr", "desktop", 10)
+    assert "lr" not in parse_qs(urlsplit(json.loads(seen[0].content)["url"]).query) and found.real_location == ""  # no region known: as before
+
+
+def test_serpapi_yandex_sends_the_region():
+    seen = []
+    found = SerpApi("K", client=_mock(body={"organic_results": [{"link": "https://a.example/"}]}, seen=seen)).search("coffee", "yandex", "DE", "de", "desktop", 10)
+    assert seen[0].url.params["lr"] == "96" and found.real_location == "DE"
+
+
+def test_searxng_uses_the_countrys_language_when_the_keyword_has_none():
+    seen = []
+    SearXNG("https://s.example", client=_mock(body={"results": []}, seen=seen)).search("coffee", "bing", "FR", "", "desktop", 10)
+    assert seen[0].url.params["language"] == "fr-FR"
