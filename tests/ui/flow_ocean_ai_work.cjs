@@ -10,7 +10,9 @@ const NEW = "?new=1&simple=1&brand=ocean", OLD = "?new=0&brand=0&simple=1";
 
 // Each route: what the new design must show (and the old one must not).
 const ROUTES = [
-  ["ai", [".ow-ai", ".ow-ai .cb-kpis .cb-kpi", ".ow-ai-hero", ".ow-vs", ".ai-tabs-card"]],
+  // AI search's answer, cards and charts sit on its Dashboard tab since 2026-12-04; the ai screen keeps the depth tabs.
+  ["ai-dash", [".ow-ai", ".ow-ai .cb-kpis .cb-kpi", ".ow-ai-hero", ".ow-vs"]],
+  ["ai", [".ai-tabs-card"]],
   ["tasks?view=kanban", ["#ow-tk-sum .cb-kpi", ".tk-board"]],
   ["tasks?view=table", ["#ow-tk-sum"]],
   ["notes", [".nv-card", "#page[data-ow=notes]"]],
@@ -60,7 +62,7 @@ async function seed() {
       assert.ok(step && step !== "none" && step !== "normal", `guide step number: ${step}`);
       passed++;
       // AI search: the chart's switch goes to Clarity live and back without errors.
-      await page.goto(`${BASE}${NEW}#ai`);
+      await page.goto(`${BASE}${NEW}#ai-dash`);
       await page.waitForSelector(".ow-ai-hero");
       // Time charts are the soft-area look (cb-chart.js): no bars, and a drawn chart is a .cbc.
       assert.strictEqual(await page.$$eval(".ow-ai rect.cb-now, .ow-ai rect.cb-was, .ow-ai rect.cb-best, .ow-ai .cb-mini i", (e) => e.length), 0, "no bar charts left");
@@ -78,7 +80,8 @@ async function seed() {
       assert.deepStrictEqual(pageErrors(), [], "page errors after clicks");
     }
     // The old design: none of the new parts, on every route.
-    for (const [route] of ROUTES) {
+    // The Dashboard tabs belong to the new menu: the old design has no way to them, so they aren't asked there.
+    for (const [route] of ROUTES.filter(([r]) => !r.endsWith("-dash"))) {
       await page.goto(`${BASE}${OLD}#${route}`);
       await page.waitForTimeout(2500);
       assert.notStrictEqual(await page.evaluate(() => document.documentElement.dataset.brand), "ocean", `${route}: old design asked`);

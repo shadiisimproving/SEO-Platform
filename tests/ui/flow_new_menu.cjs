@@ -12,7 +12,8 @@ const BASE = process.env.BASE || "http://127.0.0.1:8210";
   const tabs = () => page.$$eval(".area-tabs .page-tab", (els) => els.map((e) => (e.getAttribute("aria-current") ? "*" : "") + e.textContent.trim()));
   const areas = await page.$$eval("#sidebar .nav-item[data-area]", (els) => els.map((e) => e.dataset.area));
   assert.deepStrictEqual(areas, ["today", "traffic", "search", "keywords", "pages", "competitors", "links", "ai", "work"]);
-  const want = { traffic: ["*Channels", "Leads"], search: ["*Overview", "Insights"], keywords: ["*Positions", "Check any keyword", "AI Overview watch"], pages: ["*Pages", "Content", "Site map", "Site health"], links: ["*Backlinks", "Link gaps"], work: ["*Tasks", "Notes", "Resources", "Social"], competitors: [], ai: [] };
+  // Every data area opens on its Dashboard tab (area-dash.js, 2026-12-04); Today and Work have none.
+  const want = { traffic: ["*Dashboard", "Channels", "Leads"], search: ["*Dashboard", "Queries & pages", "Insights"], keywords: ["*Dashboard", "Positions", "Check any keyword", "AI Overview watch"], pages: ["*Dashboard", "Pages", "Content", "Site map", "Site health"], links: ["*Dashboard", "Backlinks", "Link gaps"], work: ["*Tasks", "Notes", "Resources", "Social"], competitors: ["*Dashboard", "Competitors"], ai: ["*Dashboard", "What AI says", "Assistants", "Page types", "Landing pages", "Cited pages", "Questions to win"] };
   for (const [a, t] of Object.entries(want)) {
     await page.click(`#sidebar [data-area="${a}"]`);
     await page.waitForFunction((x) => document.querySelector("#sidebar [aria-current=page]")?.dataset.area === x, a);
@@ -33,6 +34,8 @@ const BASE = process.env.BASE || "http://127.0.0.1:8210";
   await page.waitForTimeout(1200);
   assert.strictEqual(await lit(), "links");
   await page.click('#sidebar [data-area="competitors"]');
+  await page.waitForFunction(() => location.hash.startsWith("#competitors-dash"));
+  await page.click('.area-tabs [data-nm-route="competitors"]:not([data-nm-comp])');
   await page.waitForFunction(() => location.hash.startsWith("#competitors/summary"));
   await page.waitForTimeout(1200);
   const row = await page.$$eval(".comp-tabs .page-tab, .comp-tabs .tab", (els) => els.map((e) => e.textContent.trim()));
