@@ -41,6 +41,9 @@ STALE_AFTER_MINUTES = 45  # three checks missed: from here on nobody knows
 CERT_EVERY_HOURS = 20
 DOMAIN_EVERY_DAYS = 7
 EXPIRY_ALERT_DAYS = 14
+# Ending within this many days can take the site offline: Urgent ("crit"), the rule Today ranks it by
+# (seo/metrics/today.py EXPIRY_CRIT_DAYS). The alert said Warning on Uptime while Today said Urgent (2026-12-04).
+EXPIRY_URGENT_DAYS = 14
 HISTORY_DAYS = 30
 CONFIRM_AFTER_SECONDS = 20  # a single failed read is often nothing. A site only counts as down if it fails twice.
 UP, DOWN, UNKNOWN = "up", "down", "unknown"
@@ -284,7 +287,8 @@ def _judge_expiry(engine: Engine, site_id: int, kind: str, what: str, host: str,
     elif left < 0:
         _alert_once(engine, site_id, kind, "crit", f"{host}: the {what} has expired", {"expires": expires.isoformat(), "state": "expired", "days": left})
     else:
-        _alert_once(engine, site_id, kind, "warn", f"{host}: the {what} expires on {expires.isoformat()}", {"expires": expires.isoformat(), "state": "expiring", "days": left})
+        severity = "crit" if left <= EXPIRY_URGENT_DAYS else "warn"
+        _alert_once(engine, site_id, kind, severity, f"{host}: the {what} expires on {expires.isoformat()}", {"expires": expires.isoformat(), "state": "expiring", "days": left})
 
 
 def _today(engine: Engine) -> date:

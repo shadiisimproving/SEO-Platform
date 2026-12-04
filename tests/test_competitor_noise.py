@@ -186,6 +186,25 @@ def test_a_page_that_now_redirects_is_one_moved_event_never_a_rewrite(world):
     assert rows(world.engine, "SELECT after_value FROM change_events")[0]["after_value"] == "https://rival.example/spc/"
 
 
+def test_the_card_counts_the_pages_the_competitor_page_counts(world):
+    """A card said "9 pages" (its sitemap) while the competitor's page said "8 theirs" (read and still there), phone app
+    check 2026-12-04: crawl_states gives pages_now, the page's own count."""
+    from seo.competitors import profile
+
+    pages = live_pages(world)
+    pages["rival.example/"] = article("Accueil", "Bienvenue")
+    pages["rival.example/old/"] = article("Old", "Un vieux billet court")
+    pages["rival.example/spc/"] = article("SPC free zone", "Une page de service bien plus longue " * 30)
+    pages["rival.example/sitemap.xml"] = sitemap_xml(["/old/", "/spc/"])
+    rival = first_read(world)
+    pages["rival.example/old/"] = (301, "https://rival.example/spc/")
+    next_day(world, rival)
+    with world.engine.connect() as conn:
+        state = profile.crawl_states(conn, [rival])[rival]
+    facts = insights.insights(world.engine, world.own, rival)["facts"]
+    assert state["pages_now"] == facts["pages"] and state["pages_now"] < state["pages_read"]
+
+
 # ---- 5: new pages -------------------------------------------------------------------------------------------------------
 
 

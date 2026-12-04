@@ -70,6 +70,9 @@ class _Publish extends StatelessWidget {
               (tr('Updated, 12 months'), _share(upd['mine']), _share(upd['theirs'])),
             ],
           ),
+        // "—" beside edits the app saw: the share needs update dates on enough pages (insights.updated_share_of), so say so.
+        if (months.isNotEmpty && !known(upd['theirs']))
+          QuietNote(tr('Updated, 12 months: too few of their pages carry a date.'), margin: const EdgeInsets.fromLTRB(14, 0, 14, 8)),
         if (months.isEmpty)
           DLine(tr('Fills in once their pages are read.'), tip: tr("A page's date comes from the page itself, the Wayback Machine, or the day the app first saw it."))
         else if (busy.length < 3) ...[

@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -215,6 +214,10 @@ class _NumCard extends StatelessWidget {
 }
 
 /// Keywords on page 1: Search Console average position at most 10.5, now against the day before the period.
+/// Search Console's own 7-day average, not our rank checks: Keywords' Top 10 counts those, so the two can differ.
+/// A window with no reading at all for any keyword is a blank (—), never 0.
+bool hasReading(List<Map<String, dynamic>> rows, String field) => rows.any((r) => asNum(r[field]) != null);
+
 int countIn(List<Map<String, dynamic>> rows, String field, double lo, double hi) => rows.where((r) {
       final v = asNum(r[field]);
       return v != null && v > lo && v <= hi;
@@ -229,20 +232,29 @@ class _PageOneCard extends StatelessWidget {
     final label = tr('On page 1');
     return SideLoaded(req, height: 120, data: (d) {
       final rows = asMap(d['rows']).values.map(asMap).toList();
+      final known = hasReading(rows, 'now'), knewThen = hasReading(rows, 'then');
       final now = countIn(rows, 'now', 0, 10.5), then = countIn(rows, 'then', 0, 10.5);
       final share = rows.isEmpty ? 0.0 : now / rows.length, was = rows.isEmpty ? 0.0 : then / rows.length;
       Widget bar(double f, Color col) => ClipRRect(
             borderRadius: BorderRadius.circular(99),
             child: Stack(children: [Container(height: 5, color: c.track), FractionallySizedBox(widthFactor: f.clamp(0, 1), child: Container(height: 5, color: col))]),
           );
-      final sub = rows.isEmpty ? tr('No keywords tracked yet.') : '${tr('was')} ${Fmt.n(then)} · ${tr('of')} ${Fmt.n(rows.length)} ${tr('tracked')}';
+      final sub = rows.isEmpty
+          ? tr('No keywords tracked yet.')
+          : !known
+              ? tr('No Search Console impressions in these 7 days')
+              : [
+                  'Search Console',
+                  if (knewThen) '${tr('was')} ${Fmt.n(then)}',
+                  '${tr('of')} ${Fmt.n(rows.length)} ${tr('tracked')}',
+                ].join(' · ');
       return _NumCard(
         label: label,
-        value: rows.isEmpty ? '—' : Fmt.n(now),
-        change: rows.isEmpty ? null : pill(now - then, percent: false),
+        value: known ? Fmt.n(now) : '—',
+        change: known && knewThen ? pill(now - then, percent: false) : null,
         sub: sub,
-        semantic: '$label: ${Fmt.n(now)}. $sub',
-        extra: rows.isEmpty ? null : Column(children: [bar(share, c.blue), const SizedBox(height: 3), bar(was, c.prev)]),
+        semantic: '$label: ${known ? Fmt.n(now) : '—'}. $sub',
+        extra: !known ? null : Column(children: [bar(share, c.blue), if (knewThen) ...[const SizedBox(height: 3), bar(was, c.prev)]]),
         onTap: () => context.push('/keywords'),
       );
     });
@@ -480,18 +492,23 @@ class PositionsCard extends StatelessWidget {
             child: SideLoaded(req, height: 140, data: (d) {
               final rows = asMap(d['rows']).values.map(asMap).toList();
               if (rows.isEmpty) return Text(tr('No keywords tracked yet.'), style: TextStyle(color: c.muted));
+              // Tracked keywords but no Search Console reading in either window: say so, never an empty chart.
+              final knewThen = hasReading(rows, 'then');
+              if (!hasReading(rows, 'now') && !knewThen) {
+                return Text('${tr('No Search Console impressions in these 7 days')} · ${Fmt.n(rows.length)} ${tr('tracked')}', style: TextStyle(color: c.muted));
+              }
               final groups = [for (final b in _buckets) (tr(b.$1), countIn(rows, 'now', b.$2, b.$3), countIn(rows, 'then', b.$2, b.$3))];
-              final top = groups.fold<int>(0, (m, g) => math.max(m, math.max(g.$2, g.$3)));
               return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Semantics(
-                  label: groups.map((g) => '${g.$1}: ${Fmt.n(g.$2)}, ${tr('was')} ${Fmt.n(g.$3)}').join('. '),
-                  child: ExcludeSemantics(child: PairedBars(groups: groups, height: top == 0 ? 60 : 140)),
+                  label: groups.map((g) => '${g.$1}: ${Fmt.n(g.$2)}${knewThen ? ', ${tr('was')} ${Fmt.n(g.$3)}' : ''}').join('. '),
+                  child: ExcludeSemantics(child: PairedBars(groups: groups, height: 140)),
                 ),
                 const SizedBox(height: 6),
                 Wrap(spacing: 14, runSpacing: 4, children: [
                   _Key(color: c.blue, label: tr('Now')),
-                  _Key(color: c.prev, label: dayShort(then)),
-                  Text('${Fmt.n(rows.length)} ${tr('tracked')}', style: TextStyle(fontSize: 12, color: c.muted)),
+                  // The day before has no Search Console reading: a blank, not bars of 0.
+                  if (knewThen) _Key(color: c.prev, label: dayShort(then)) else Text('${dayShort(then)}: —', style: TextStyle(fontSize: 12, color: c.muted)),
+                  Text('Search Console · ${Fmt.n(rows.length)} ${tr('tracked')}', style: TextStyle(fontSize: 12, color: c.muted)),
                 ]),
               ]);
             }),

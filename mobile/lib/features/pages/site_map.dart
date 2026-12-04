@@ -385,6 +385,9 @@ class _SiteMapScreenState extends ConsumerState<SiteMapScreen> {
       for (final b in kids) (b['kind'] == 'group' ? tr('Pages with no folder') : b.s('label') ?? '', b.n('pages') ?? 0),
       if (loose > 0) (tr('Pages with no folder'), loose),
     ].where((x) => x.$2 > 0).toList()..sort((a, b) => b.$2.compareTo(a.$2));
+    // The map's top box (the home page) is one of the Pages counted: its own row, so the rows add up to Pages (8, not 7).
+    final rest = (d.n('pages') ?? 0) - list.fold<num>(0, (s, x) => s + x.$2);
+    if (rest > 0) list.add((tr(rest == 1 && boxes.any((b) => b['kind'] == 'home') ? 'Home page' : 'Other pages'), rest));
     final total = list.fold<num>(0, (s, x) => s + x.$2);
     final notes = boxes.fold<num>(0, (s, b) => s + (b.n('notes') ?? 0));
     final read = d.m('links');

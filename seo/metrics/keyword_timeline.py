@@ -58,8 +58,47 @@ def _hashes(keyword: str) -> list[str]:
     return [digest(v) for v in _variants(keyword)]
 
 
-def _series(conn, site_id: int, keyword: str, country: str | None, start: date, end: date) -> tuple[list[dict], str]:
-    key = store.clean_keyword(keyword).casefold()
+class Spellings:
+    """Search Console's own query texts that count for one tracked keyword: the Keywords column's rule (store.match_key),
+    any case and any Latin accent ("abonnement cafe" counts for "abonnement café"), except when the site tracks two
+    spellings of it, when each gets only its own. The chart, the pages and the bought links' before → after read the
+    same queries as the Impressions and Search Console columns, so the panel never says "no impressions" beside 560.
+    `queries` are the texts as Google sent them (for gsc_query_page, matched by text), `hashes` their md5 (query_hash)."""
+
+    def __init__(self, conn, site_id: int, keyword: str, start: date, end: date, _seen: tuple | None = None):
+        from seo.collectors.common import digest
+
+        shared, seen = _seen or self.read(conn, site_id, start, end)
+        self.shared = shared
+        self.want = store.match_key(keyword, shared)
+        hit = [(h, q) for h, q in seen if self.matches(q)]
+        self.queries = sorted(set(_variants(keyword)) | {q for _, q in hit})
+        self.hashes = sorted({digest(v) for v in _variants(keyword)} | {h for h, _ in hit})
+
+    @staticmethod
+    def read(conn, site_id: int, start: date, end: date) -> tuple:
+        """The site's shared spellings and every (query_hash, query) Search Console sent between start and end, read once.
+        By hash: the column's collation ignores case and accents, so DISTINCT query would fold "cafe" into "Café"."""
+        from seo.serp.rankings import tracked_spellings
+
+        shared = tracked_spellings(conn, [site_id]).get(site_id, frozenset())
+        seen = set()
+        for table in ("gsc_query", "gsc_query_country"):
+            seen |= {(h, q) for h, q in conn.execute(text(f"SELECT query_hash, MAX(query) FROM {table} WHERE site_id = :s AND day BETWEEN :a AND :b GROUP BY query_hash"), {"s": site_id, "a": start, "b": end}) if q}
+        return shared, seen
+
+    @classmethod
+    def many(cls, conn, site_id: int, keywords, start: date, end: date) -> dict:
+        """{keyword: Spellings} for several keywords of one site, reading the queries once."""
+        seen = cls.read(conn, site_id, start, end)
+        return {k: cls(conn, site_id, k, start, end, seen) for k in keywords}
+
+    def matches(self, query: str) -> bool:
+        return store.match_key(query, self.shared) == self.want
+
+
+def _series(conn, site_id: int, keyword: str, country: str | None, start: date, end: date, spelt: Spellings | None = None) -> tuple[list[dict], str]:
+    spelt = spelt or Spellings(conn, site_id, keyword, start, end)
     code3 = countries.alpha3(country) if country else None
     scope = "all"
     if code3:
@@ -72,12 +111,12 @@ def _series(conn, site_id: int, keyword: str, country: str | None, start: date, 
     else:
         sql = "SELECT day, query, impressions, position FROM gsc_query_country WHERE site_id = :s AND country = :c AND day BETWEEN :a AND :b"
         params = {"s": site_id, "c": scope, "a": start, "b": end}
-    # Search Console's own query text, by its stored md5 (indexed): the keyword as typed, and lower-cased as Google sends it.
+    # Search Console's own query texts that count for the keyword (Spellings), by their stored md5 (indexed).
     sql += " AND query_hash IN :hashes"
-    params["hashes"] = tuple(_hashes(keyword))
+    params["hashes"] = tuple(spelt.hashes)
     days: dict[date, list[float]] = defaultdict(lambda: [0.0, 0])
     for row in conn.execute(text(sql), params).mappings():
-        if store.clean_keyword(row["query"]).casefold() != key or not row["impressions"]:
+        if not spelt.matches(row["query"]) or not row["impressions"]:
             continue
         acc = days[row["day"]]
         acc[0] += float(row["position"]) * int(row["impressions"])
@@ -183,19 +222,19 @@ def _markers(conn, site_id: int, host: str, keyword: str, page_keys: set[str], s
     return sorted(folded.values(), key=lambda m: (m["day"], m["kind"])), bands, undated
 
 
-def _page_lines(conn, site_id: int, keyword: str, start: date, end: date, weekly: bool) -> list[dict]:
+def _page_lines(conn, site_id: int, keyword: str, start: date, end: date, weekly: bool, spelt: Spellings | None = None) -> list[dict]:
     """One line per page of mine Search Console showed for the keyword (every country: its page report has none), the most
     shown first, so Google switching pages is seen. Each day's position is that page's own, impression-weighted; a long
     period is one point a week. Every page is returned; the panel draws the first four, whose colours pass the colour-blindness check."""
     from seo.serp.rankings import page_address
 
-    key = store.clean_keyword(keyword).casefold()
+    spelt = spelt or Spellings(conn, site_id, keyword, start, end)
     by_page: dict[str, dict] = defaultdict(lambda: defaultdict(lambda: [0.0, 0]))
     for row in conn.execute(
         text("SELECT day, query, page, impressions, position FROM gsc_query_page WHERE site_id = :s AND day BETWEEN :a AND :b AND query IN :v"),
-        {"s": site_id, "a": start, "b": end, "v": tuple(_variants(keyword))},
+        {"s": site_id, "a": start, "b": end, "v": tuple(spelt.queries)},
     ).mappings():
-        if store.clean_keyword(row["query"]).casefold() != key or not row["impressions"] or row["position"] is None:
+        if not spelt.matches(row["query"]) or not row["impressions"] or row["position"] is None:
             continue
         day = row["day"] - timedelta(days=row["day"].weekday()) if weekly else row["day"]
         acc = by_page[page_address(row["page"])][day]
@@ -225,16 +264,16 @@ def timeline(engine: Engine, site_id: int, keyword_id: int, start: date, end: da
         last = conn.execute(text("SELECT MAX(day) FROM gsc_query WHERE site_id = :s"), {"s": site_id}).scalar()
         through = min(d for d in (final, last) if d) if (final or last) else None
         line_end = min(end, through) if through else end
-        series, scope = _series(conn, site_id, track["keyword"], track["country"], start, line_end) if through else ([], "all")
+        spelt = Spellings(conn, site_id, track["keyword"], start, end)
+        series, scope = _series(conn, site_id, track["keyword"], track["country"], start, line_end, spelt) if through else ([], "all")
         # The keyword's own pages: the one Search Console shows most for it over the range, and any other with at least a
         # fifth of its impressions. Every page it ever touched would pull in links and edits meant for other keywords.
-        key = store.clean_keyword(track["keyword"]).casefold()
         shown: dict[str, int] = defaultdict(int)
         for row in conn.execute(
             text("SELECT query, page, SUM(impressions) AS n FROM gsc_query_page WHERE site_id = :s AND day BETWEEN :a AND :b AND query IN :v GROUP BY query, page"),
-            {"s": site_id, "a": start, "b": end, "v": tuple(_variants(track["keyword"]))},
+            {"s": site_id, "a": start, "b": end, "v": tuple(spelt.queries)},
         ).mappings():
-            if store.clean_keyword(row["query"]).casefold() == key:
+            if spelt.matches(row["query"]):
                 shown[page_key(row["page"])] += int(row["n"] or 0)
         total = sum(shown.values())
         ranked = sorted(shown.items(), key=lambda kv: -kv[1])
@@ -242,7 +281,7 @@ def timeline(engine: Engine, site_id: int, keyword_id: int, start: date, end: da
         host_key = page_key(site["host"])
         pages |= {page_key(u) for u in (also_pages or [])[:3] if page_key(u).split("/")[0] == host_key}  # only my own site's pages
         markers, bands, undated = _markers(conn, site_id, site["host"], track["keyword"], pages, start, end)
-        url_lines = _page_lines(conn, site_id, track["keyword"], start, line_end, (end - start).days > WEEKLY_AFTER_DAYS) if through else []
+        url_lines = _page_lines(conn, site_id, track["keyword"], start, line_end, (end - start).days > WEEKLY_AFTER_DAYS, spelt) if through else []
     return {
         "keyword_id": keyword_id, "site_id": site_id, "from": str(start), "to": str(end), "through": str(through) if through else None,
         "weekly": (end - start).days > WEEKLY_AFTER_DAYS, "scope": scope, "series": series,

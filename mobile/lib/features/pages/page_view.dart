@@ -267,7 +267,7 @@ class _PageViewScreenState extends ConsumerState<PageViewScreen> with TickerProv
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           SubHead(tr('Google clicks per day')),
           chart,
-          SubHead(tr('Searches that bring it'), trailing: Text(Fmt.n(m.n('queries_total') ?? 0), style: TextStyle(color: c.muted, fontWeight: FontWeight.w700))),
+          SubHead(tr('Searches that bring it'), trailing: Text(m.n('queries_total') == null ? '—' : Fmt.n(m.n('queries_total')), style: TextStyle(color: c.muted, fontWeight: FontWeight.w700))),
           if (q.isEmpty) Quiet(tr('No searches recorded for this page.'))
           else
             for (final r in q)

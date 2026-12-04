@@ -461,7 +461,7 @@ class _LeadsState extends ConsumerState<LeadsScreen> with AutomaticKeepAliveClie
           InkWell(
             onTap: () => context.push(Uri(path: '/traffic/channel', queryParameters: {'name': '${r['channel']}'}).toString()),
             child: Semantics(
-              label: '${tr('${r['channel']}')}: ${Fmt.n(r['sessions'].number)} ${tr('visits')} → ${Fmt.n(r['leads'].number)} ${tr(ga4w('leads', d))} · ${sharePct(r['rate'].number)} · ${trf(ga4w("{n} visits didn't become a lead", d), {'n': Fmt.n(r['lost'].number)})}',
+              label: '${tr('${r['channel']}')}: ${Fmt.n(r['rated'].number ?? r['sessions'].number)} ${tr('visits')} → ${Fmt.n(r['leads'].number)} ${tr(ga4w('leads', d))} · ${sharePct(r['rate'].number)} · ${trf(ga4w("{n} visits didn't become a lead", d), {'n': Fmt.n(r['lost'].number)})}',
               excludeSemantics: true,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
@@ -469,7 +469,8 @@ class _LeadsState extends ConsumerState<LeadsScreen> with AutomaticKeepAliveClie
                   Row(children: [
                     Expanded(child: Text(tr('${r['channel']}'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14))),
                     Text('${Fmt.n(r['leads'].number)} ', style: const TextStyle(fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
-                    Text('${tr('of')} ${Fmt.n(r['sessions'].number)} · ${sharePct(r['rate'].number)}', style: TextStyle(color: c.text2, fontSize: 12.5)),
+                    // Of the visits the rate counts (sites that record key events, "rated"), as "had no key event" below.
+                    Text('${tr('of')} ${Fmt.n(r['rated'].number ?? r['sessions'].number)} · ${sharePct(r['rate'].number)}', style: TextStyle(color: c.text2, fontSize: 12.5)),
                   ]),
                   const SizedBox(height: 6),
                   ShareBar((r['sessions'].number ?? 0) / max, second: (r['leads'].number ?? 0) / max),
@@ -502,7 +503,10 @@ class _LeadsState extends ConsumerState<LeadsScreen> with AutomaticKeepAliveClie
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 4),
       ChipRow(
-        items: [ChipItem('pages', tr(ga4w('Pages that bring leads', d)), count: pages.length), ChipItem('types', tr('Page types'), count: types.length)],
+        items: [
+          ChipItem('pages', tr(ga4w('Pages that bring leads', d)), count: d['pages_read'] == false ? null : pages.length),
+          ChipItem('types', tr('Page types'), count: d['pages_read'] == false ? null : types.length),
+        ],
         selected: _tab,
         onSelect: (v) => setState(() {
           _tab = v;
@@ -523,7 +527,8 @@ class _LeadsState extends ConsumerState<LeadsScreen> with AutomaticKeepAliveClie
       ),
       GrowingList<J>(
         items: rows,
-        empty: Panel(child: Empty(tr(isPages ? (q.isEmpty ? ga4w('No page brought a lead in this period.', d) : 'No page matches this search.') : 'Nothing in this period.'), icon: LucideIcons.fileSearch)),
+        // No page rows from Google Analytics at all is "not read", never "no page had one" beside a count of them.
+        empty: Panel(child: Empty(tr(d['pages_read'] == false && q.isEmpty ? 'Google Analytics sent no page rows for this period.' : isPages ? (q.isEmpty ? ga4w('No page brought a lead in this period.', d) : 'No page matches this search.') : 'Nothing in this period.'), icon: LucideIcons.fileSearch)),
         row: (context, r, i) {
           final facts = '${tr('Visits')} ${Fmt.n(r['sessions'].number)} · ${tr(ga4w('Lead rate', d))} ${sharePct(r['rate'].number)}';
           if (!isPages) {
@@ -649,7 +654,7 @@ class DetailList extends StatelessWidget {
     final n = total ?? rows.length;
     final shown = rows.take(limit).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SubHead(title, count: n),
+      SubHead(title, count: total == null && rows.isEmpty ? null : n), // no rows read at all: a blank, never 0
       Panel(
         child: shown.isEmpty
             ? Padding(padding: const EdgeInsets.all(16), child: Text(tr(empty), style: TextStyle(color: c.muted)))

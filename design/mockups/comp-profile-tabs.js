@@ -415,7 +415,7 @@
     const lead = r && months.length ? sideTable(t("New and removed pages"), [t("Added in 30 days"), t("Removed, 30 days"), t("Added, 12 months"), t("Updated, 12 months")], [
       ...(showMine ? [{ who: "you", host: myHost, cells: [figure(r.my_new_30d), figure(r.my_removed_30d), figure(myTotal), share(r.updated_12m?.mine)] }] : []),
       { who: "them", host: p.host, cells: [figure(r.new_30d), figure(r.removed_30d), figure(total), share(r.updated_12m?.theirs)] },
-    ]) : "";
+    ]) + (r.updated_12m?.theirs === null || r.updated_12m?.theirs === undefined ? `<p class="cl-none small sec">${esc(t("Updated, 12 months: too few of their pages carry a date."))}</p>` : "") : "";
     const busyMonths = months.filter((m) => (m.theirs || 0) + (showMine ? m.mine || 0 : 0) > 0);
     // A chart needs a shape: under three months with pages, the figures are a small You/Them table instead of an empty 12-month axis.
     const chart = !months.length ? `<p class="cl-none small sec">${t("Fills in once their pages are read.")}${UI().tip("A page's date comes from the page itself, the Wayback Machine, or the day the app first saw it.")}</p>`
@@ -981,7 +981,7 @@
 
   Object.assign(window.FR, {
     "Whose": "À qui", "On shared keywords": "Sur les mots-clés communs", "New and removed pages": "Pages ajoutées et retirées",
-    "Added in 30 days": "Ajoutées en 30 j", "Removed, 30 days": "Retirées, 30 jours", "Added, 12 months": "Ajoutées, 12 mois", "Updated, 12 months": "Mises à jour, 12 mois",
+    "Added in 30 days": "Ajoutées en 30 j", "Removed, 30 days": "Retirées, 30 jours", "Added, 12 months": "Ajoutées, 12 mois", "Updated, 12 months": "Mises à jour, 12 mois", "Updated, 12 months: too few of their pages carry a date.": "Mises à jour, 12 mois : trop peu de leurs pages portent une date.",
     "Since {day}": "Depuis le {day}", "Since today": "Depuis aujourd'hui", "Since yesterday": "Depuis hier", "Edits": "Modifications",
     "{n} on your topics": "{n} sur vos sujets", "{n} page of theirs": "{n} de leurs pages", "{n} pages of theirs": "{n} de leurs pages",
     "No keyword list yet.": "Pas encore de liste de mots-clés.",

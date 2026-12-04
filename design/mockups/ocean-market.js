@@ -100,7 +100,7 @@
     const kpis = `<div class="cb-grid cb-kpis cbm-kpis">
       ${kpi({ label: "Competitors", value: tracked, sub: rivals ? `<b>${num(reading)}</b> ${t("with pages read")}` : "", attrs: 'data-cs-jump="rivals"',
         extra: rivals && rivals.length ? `<span class="cbm-logos" aria-hidden="true">${rivals.slice(0, 8).map((r) => logo(r.host, 20)).join("")}${rivals.length > 8 ? `<em>+${num(rivals.length - 8)}</em>` : ""}</span>` : "" })}
-      ${kpi({ label: "They beat you on", value: kw, sub: kw === undefined ? t("None checked yet") : d.keywords ? `${t("keywords")} · ${t("of")} <b>${num(d.keywords.coverage?.keywords || 0)}</b> ${t("tracked")}` : "", attrs: 'data-cs-jump="keywords"', tone: kw ? "cbm-them-t" : "",
+      ${kpi({ label: "They beat you on", value: kw, sub: kw === undefined ? t("None checked yet") : d.keywords ? (d.keywords.coverage?.tracked_rows > (d.keywords.coverage?.keywords || 0) ? esc(t("of {n} different keywords").replace("{n}", num(d.keywords.coverage.keywords))) : `${t("keywords")} · ${t("of")} <b>${num(d.keywords.coverage?.keywords || 0)}</b> ${t("tracked")}`) : "", attrs: 'data-cs-jump="keywords"', tone: kw ? "cbm-them-t" : "",
         extra: d.keywords && d.keywords.coverage?.keywords ? `<span class="cb-share cbm-share-them" aria-hidden="true"><i class="now" style="width:${pct(kw || 0, d.keywords.coverage.keywords)}%"></i></span>` : "" })}
       ${kpi({ label: "Changes", value: mv, sub: d.moves ? fill("last {n} days", { n: num(st.moveDays) }) : "", attrs: 'data-cs-jump="moves"', extra: mv ? mini(st.line) : "" })}
       ${kpi({ label: "Shared links", value: links, sub: f ? `${t("good domains")} · <b>${num(f.shared)}</b> ${t("link to 2+")}` : "", attrs: 'data-cs-jump="links"',
@@ -228,6 +228,7 @@
     "in the top": "dans le top", "A competitor is above you": "Un concurrent est devant vous", "or you're not there": "ou vous n'y êtes pas", "You lead": "Vous menez", "Nobody ranks": "Personne n'est classé",
     "Your pages vs theirs": "Vos pages contre les leurs", "pairs": "paires", "Even": "À égalité", "Not compared": "Non comparées",
     "Shared links": "Liens partagés", "They beat you on": "Ils vous battent sur", "Competitors": "Concurrents", "Open {rival}": "Ouvrir {rival}",
+    "of {n} different keywords": "sur {n} mots-clés différents",
   };
   window.OceanMarketWords = words;
   window.FR = window.FR || {};

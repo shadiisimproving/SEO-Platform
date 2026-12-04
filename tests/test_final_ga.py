@@ -64,6 +64,8 @@ def test_the_lead_rate_leaves_out_sites_that_record_no_key_event(engine, two_sit
     conversions = service.conversions(_scope(engine, "all"))
     assert conversions["rate"] == 0.1 and conversions["rated"] == 2800 and conversions["sessions"] == 11200
     assert conversions["funnel"][0]["lost"] == 2520  # 2,800 - 280: noforms' visits never were going to "become a lead"
+    # The row says which visits those are: 280 of the 2,800 rated, not "280 of 11,200 · 2,520 without one" (2026-12-04).
+    assert (conversions["funnel"][0]["sessions"], conversions["funnel"][0]["rated"]) == (11200, 2800)
     assert conversions["page_types"][0]["rate"] == 0.1 and conversions["before"]["rate"] == 0.1
     assert conversions["no_lead_hosts"] == ["noforms.example"]
     detail = service.channel_detail(_scope(engine, "all"), "Organic Search")

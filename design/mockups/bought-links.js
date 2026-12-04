@@ -28,7 +28,7 @@
     "ads": "publicité", "social": "réseaux sociaux", "newsletter": "newsletter", "traffic service": "service de trafic", "other": "autre", "running": "en cours",
     "Visits": "Visites", "during": "pendant", "the same days before": "les mêmes jours avant", "No Google Analytics for this page yet.": "Pas encore de Google Analytics pour cette page.",
     "Delete this boost?": "Supprimer ce boost ?", "Boost deleted": "Boost supprimé", "Boost saved": "Boost enregistré", "Needs a start day and a page.": "Il faut un jour de début et une page.",
-    "waiting": "en attente",
+    "waiting": "en attente", "{n} pending": "{n} en attente",
   };
   Object.keys(fr).forEach((k) => { if (window.FR && window.FR[k] === undefined) window.FR[k] = fr[k]; });
 
@@ -43,6 +43,9 @@
     if (!currency) return n;
     return currency === "USD" || currency === "GBP" ? `${SYMBOL[currency]}${n}` : `${n} ${SYMBOL[currency] || currency}`;
   };
+  // One amount per currency, never added across currencies (bought.py by_currency); "—" when no link has that price.
+  const perCurrency = (groups, field) => (groups || []).filter((g) => g[field] !== null && g[field] !== undefined).map((g) => money(g[field], g.currency));
+  const moneyLine = (groups, field) => { const parts = perCurrency(groups, field); return parts.length ? parts.join(" · ") : "—"; };
   const fmt = (d) => UIx().fmtDay(d, { day: "numeric", month: "short" });
   const redraw = () => { if (UIx().state.route === "backlinks") UIx().render({ keepScroll: true }); };
   // Edits, deletes and imports change window.BACKLINKS: the same links drawn again ask the server again.
@@ -79,15 +82,18 @@
     if (d === "loading") return UIx().skeleton ? UIx().skeleton("page", { tiles: 3, chart: false, rows: 4 }) : `<p class="muted">${t("Loading…")}</p>`;
     if (d.error) return UIx().failCard(d.error, { title: "Couldn't load the bought links.", onRetry: () => { B.data = {}; redraw(); } });
     if (!d.cards.length) return `<div class="table-wrap"><div class="empty"><h3>${t("No bought links yet")}</h3><p>${t("Links you log in Done, with a keyword, show here with what they cost and what they did.")}</p></div></div>`;
-    const cur = d.currency, total = d.budget?.total ?? null;
-    const share = total ? Math.min(100, (d.totals.billed / total) * 100) : 0;
-    const priced = d.totals.billed || d.totals.cost;
+    const cur = d.currency, total = d.budget?.total ?? null, by = d.totals.by_currency || [];
+    // The budget bar compares only what was billed in the budget's own currency.
+    const billedHere = by.filter((g) => g.currency === cur).reduce((s, g) => s + (g.billed || 0), 0);
+    const share = total ? Math.min(100, (billedHere / total) * 100) : 0;
+    const priced = by.length > 0;
+    const pending = d.totals.pending || 0;
     const top = `<section class="bgt-top card" aria-label="${esc(t("Bought links"))}">
-      <div class="bgt-fig"><span class="bgt-label">${t("Billed")}</span><span class="bgt-num tabular">${money(d.totals.billed, cur)}</span>${total ? `<span class="bgt-of">${esc(t("of {total}").replace("{total}", money(total, cur)))}</span>` : ""}
+      <div class="bgt-fig"><span class="bgt-label">${t("Billed")}</span><span class="bgt-num tabular">${moneyLine(by, "billed")}</span>${total ? `<span class="bgt-of">${esc(t("of {total}").replace("{total}", money(total, cur)))}</span>` : ""}
         <button type="button" class="link-btn" data-bgt-budget>${total ? t("Change") : t("Set an overall budget")}</button></div>
-      <div class="bgt-fig"><span class="bgt-label">${t("Real cost")}</span><span class="bgt-num tabular">${money(d.totals.cost, cur)}</span></div>
-      <div class="bgt-fig"><span class="bgt-label">${t("Bought links")}</span><span class="bgt-num tabular">${num(d.totals.links)}</span></div>
-      ${total ? `<div class="bgt-bar" role="img" aria-label="${esc(`${money(d.totals.billed, cur)} ${t("of {total}").replace("{total}", money(total, cur))}`)}"><span style="width:${share.toFixed(1)}%"></span></div>` : ""}
+      <div class="bgt-fig"><span class="bgt-label">${t("Real cost")}</span><span class="bgt-num tabular">${moneyLine(by, "cost")}</span></div>
+      <div class="bgt-fig"><span class="bgt-label">${t("Bought links")}</span><span class="bgt-num tabular">${num(d.totals.links)}</span>${pending ? `<span class="bgt-of">${esc(t("{n} pending").replace("{n}", num(pending)))}</span>` : ""}</div>
+      ${total ? `<div class="bgt-bar" role="img" aria-label="${esc(`${money(billedHere, cur)} ${t("of {total}").replace("{total}", money(total, cur))}`)}"><span style="width:${share.toFixed(1)}%"></span></div>` : ""}
     </section>
     ${priced ? "" : `<p class="note">${icon("info")}<span>${t("No prices yet: Edit a link to add what you were billed and what it really cost.")}</span></p>`}
     <p class="small muted bgt-why">${t("Position: Search Console, 28 days before each link against 28 days after. Correlation, not proof.")}</p>`;
@@ -96,7 +102,7 @@
       const head = `<button type="button" class="bgt-head" data-bgt-open="${esc(c.keyword || "")}" aria-expanded="${open}" aria-controls="${id}">
         ${icon(open ? "chevron-down" : "chevron-right")}<span class="bgt-kw" dir="auto">${c.keyword ? esc(c.keyword) : `<span class="muted">${t("No keyword")}</span>`}</span>
         <span class="bgt-count">${esc(c.count === 1 ? t("1 link") : t("{n} links").replace("{n}", num(c.count)))}</span>
-        <span class="bgt-money tabular">${c.billed || c.cost ? `${money(c.billed, cur)} <span class="muted">/ ${money(c.cost, cur)}</span>` : '<span class="muted">—</span>'}</span>
+        <span class="bgt-money tabular">${(c.by_currency || []).length ? `${moneyLine(c.by_currency, "billed")} <span class="muted">/ ${moneyLine(c.by_currency, "cost")}</span>` : '<span class="muted">—</span>'}</span>
         <span class="bgt-card-eff" data-tip="${esc(t("first link → now"))}">${effectCell(c.effect, true)}</span></button>`;
       if (!open) return `<section class="bgt-card">${head}</section>`;
       const rows = c.links.map((x) => `<tr>

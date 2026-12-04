@@ -771,6 +771,14 @@ class _NextTasks extends ConsumerWidget {
 
 // ---- sites (All sites) -----------------------------------------------------------------------------
 
+/// Leads against the 28 days before as a percentage, the Leads card's rule (today-ocean.js changePct): none when there
+/// were no leads before (a percentage of 0 means nothing).
+num? _leadPct(Map<String, dynamic> s) {
+  final now = asNum(s['leads']), was = asNum(s['leads_was']);
+  if (now == null || was == null || was == 0) return null;
+  return ((now - was) / was * 100).round();
+}
+
 class SitesCard extends ConsumerWidget {
   const SitesCard({super.key, required this.sites});
   final List<Map<String, dynamic>> sites;
@@ -860,7 +868,8 @@ class SitesCard extends ConsumerWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(child: fact(tr(leadWordHere), s['leads'], s['leads_change'], percent: false, word: s['leads_state'] == 'not_set_up' ? tr('Not set up') : null)),
+                          // A percentage of the period before, as the Leads card at the top says it (−50%, not −14).
+                          Expanded(child: fact(tr(leadWordHere), s['leads'], _leadPct(s), word: s['leads_state'] == 'not_set_up' ? tr('Not set up') : null)),
                           Expanded(child: fact(tr('Visits'), s['visits'], s['visits_change'])),
                           Expanded(child: fact(tr('Google clicks'), s['clicks'], s['clicks_change'])),
                         ],
