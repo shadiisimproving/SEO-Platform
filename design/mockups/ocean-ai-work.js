@@ -149,7 +149,7 @@
     if (o.with_overview) {
       parts.push(`<div class="ow-vs-part"><h3>${t("Google AI Overviews")}</h3><p class="cb-s">${esc(fill("You're cited in {m} of {o}", { m: num(o.cited_me), o: num(o.with_overview) }))}</p>${split(o.cited_me, o.with_overview - o.cited_me, { youWord: t("Cite you"), themWord: t("Only others") })}</div>`);
     } else {
-      parts.push(`<div class="ow-vs-part"><h3>${t("Google AI Overviews")}</h3><p class="cb-s">${esc(t(!o.tracked ? "No keywords tracked, so no AI Overview checks yet." : "Aucun mot-clé suivi : pas encore de relevé d'aperçu IA."))}</p></div>`);
+      parts.push(`<div class="ow-vs-part"><h3>${t("Google AI Overviews")}</h3><p class="cb-s">${esc(t(!o.tracked ? "No keywords tracked, so no AI Overview checks yet." : !o.captured ? "No AI Overview checks yet." : "No AI Overview found yet."))}</p></div>`);
     }
     return `<section class="card cb-card ow-vs"><div class="cb-ch"><h2>${t("You vs them")}</h2><span class="cb-meta">${t("in AI answers")}</span><button class="cb-more" data-ai-jump="brand">${t("What AI says about you")}${icon("chevron-right")}</button></div>
       <div class="cb-body ow-vs-body">${parts.join("")}</div></section>`;

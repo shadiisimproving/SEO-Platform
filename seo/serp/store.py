@@ -298,6 +298,12 @@ _CROSS_WHY = re.compile(r"^Shares fewer than (?P<n>\d+) of its top 10 sites with
 _QUERY_WHY = re.compile(r"^(?P<tool>.+?)'s page showed results for \u201c(?P<query>.*)\u201d, not for this keyword\.$", re.DOTALL)
 
 
+def differs_why(error: str | None) -> dict | None:
+    """The cross-tool rule's note on a usable check (judge_target): which tool's page it shares too few sites with, else None."""
+    why = suspect_why(error)
+    return why if why and why["kind"] == "cross" else None
+
+
 def suspect_why(error: str | None) -> dict | None:
     """Why a check is suspect, for the screen to say in the reader's language: the cross-tool rule or another query.
     Other reasons (older marks) give None: the screen then says "Suspect result" alone."""
@@ -311,12 +317,14 @@ def suspect_why(error: str | None) -> dict | None:
 
 
 def judge_target(conn, target: int, around_id: int | None = None, apply: bool = True, marked_before: set | None = None) -> list[tuple[int, str]]:
-    """Marks the "ok" checks of one target (and its accent twins) the cross-tool rule finds wrong: suspect, with why (shown greyed on the panel).
-    With around_id, only the checks a new check can change: those within CROSS_HOURS of it. Never un-marks. Returns (id, why).
-    marked_before: ids a dry run already found, so they count as marked without being written."""
+    """Notes the "ok" checks of one target (and its accent twins) the cross-tool rule finds on another results page: the
+    reason goes in serp_checks.error, the status stays "ok" (fix-all 2026-12-05: a check is never made suspect merely for
+    disagreeing with other tools; the row says "Tools disagree" instead). A noted check never vouches for another (can_witness).
+    With around_id, only the checks a new check can change: those within CROSS_HOURS of it. Never un-notes. Returns (id, why).
+    marked_before: ids a dry run already found, so they count as noted without being written."""
     twins = _twin_targets(conn, target)
     marks = ",".join(str(int(t)) for t in twins)
-    oks = {row[0] for row in conn.execute(text(f"SELECT id FROM serp_checks WHERE target_id IN ({marks}) AND status = 'ok'")).all()}
+    oks = {row[0] for row in conn.execute(text(f"SELECT id, error FROM serp_checks WHERE target_id IN ({marks}) AND status = 'ok'")).all() if can_witness(row[1])}
     if around_id is not None:
         at = conn.execute(text("SELECT checked_at FROM serp_checks WHERE id = :i"), {"i": around_id}).scalar()
         if at is None:
@@ -339,7 +347,7 @@ def judge_target(conn, target: int, around_id: int | None = None, apply: bool = 
         marked.append((check.id, why))
         pool = [c for c in pool if c.id != check.id]  # a check marked wrong backs nothing
         if apply:
-            conn.execute(text("UPDATE serp_checks SET status = 'suspect', error = :w WHERE id = :i AND status = 'ok'"), {"w": why, "i": check.id})
+            conn.execute(text("UPDATE serp_checks SET error = :w WHERE id = :i AND status = 'ok'"), {"w": why, "i": check.id})
     return marked
 
 

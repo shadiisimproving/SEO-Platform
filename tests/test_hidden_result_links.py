@@ -320,7 +320,7 @@ def test_refresh_asks_the_next_tool_when_google_hides_the_links(world):
     assert run["status"] == "done" and run["done"] == 1 and second.calls == ["creer societe"]
     assert rows(world, "SELECT tool, status FROM serp_checks") == [{"tool": "SerpApi", "status": "ok"}]  # nothing from the refused answer
     main = view_of(world, keyword_id)["main"]
-    assert (main["tool"], main["p"]) == ("SerpApi", 1) and tiles(world)["not_ranked"] == 0 and tiles(world)["top10"] == 1
+    assert (main["tool"], main["p"]) == ("SerpApi", 1) and tiles(world)["not_ranked"] == 0 and tiles(world)["top10_any"] == 1  # top10 counts sure ones only (fix-all 2026-12-05)
     assert spent(world, "Bright Data") == 1  # the page came back and may have been billed: it stays counted
     assert "hid the address" in rows(world, "SELECT last_error FROM connections WHERE tool = 'Bright Data'")[0]["last_error"]
 
@@ -396,7 +396,7 @@ def test_a_check_read_from_hidden_links_never_reads_as_not_ranked(world):
     assert rows(world, "SELECT status, error FROM serp_checks WHERE id = :i", i=old) == [{"status": "suspect", "error": cleanup.sentence(1)}]
     view = view_of(world, keyword_id)
     assert (view["main"]["tool"], view["main"]["p"]) == ("SerpApi", 1) and [s["tool"] for s in view["suspects"]] == ["Bright Data"]
-    assert tiles(world)["not_ranked"] == 0 and tiles(world)["top10"] == 1
+    assert tiles(world)["not_ranked"] == 0 and tiles(world)["top10_any"] == 1  # top10 counts sure ones only (fix-all 2026-12-05)
 
 
 def test_the_keyword_panel_never_names_google_for_a_hidden_result(world):

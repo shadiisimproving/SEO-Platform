@@ -9,6 +9,7 @@ The counting rules are the point of this file:
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from sqlalchemy import Engine, text
 
 from seo.accounts import access
@@ -16,6 +17,7 @@ from seo.competitors import change_facts, gap_relevance, gaps, profile, quality
 from seo.competitors import pairs as pairs_mod
 from seo.crawl.store import SMALL_EDIT_WORDS
 from seo.competitors.keywords import _iso, require_own
+from seo.core import charset
 from seo.links.service import OWN
 from seo.metrics import weight
 from seo.serp import store
@@ -166,7 +168,8 @@ def _card_facts(conn, hosts: list[str]) -> dict[str, dict]:
     for r in pages:
         held = out.get(str(r["host"]).lower())
         if held is not None and held["about"] is None:
-            held["about"] = {"url": r["url"], "title": r["title"], "description": r["meta_description"] or None}
+            # A title saved as "?" before the tables held every script is cut or left out, never shown as "?" (seo.core.charset).
+            held["about"] = {"url": r["url"], "title": charset.readable(r["title"]), "description": charset.readable(r["meta_description"]) or None}
     return out
 
 
@@ -247,8 +250,69 @@ def keywords(engine: Engine, site_id: int | None = None) -> dict:
             "my_move": _my_move(earlier.get(check.target_id, []), check, mine_all, hosts),
             "rivals_ahead": sorted(ahead, key=lambda a: (a["position"], a["host"])),
         })
-    out.sort(key=lambda k: (-len(k["rivals_ahead"]), k["keyword"].casefold(), k["country"]))
-    return {"sites": sites, "coverage": _coverage(checks, tracked), "total": len(out), "keywords": out[:KEYWORD_ROWS]}
+    demand = _demand(engine, sites, tracked, out)
+    for row in out:
+        row["demand"] = demand.get(row["keyword_id"])
+    # Worth first (expert test 2026-12-05, M10): search volume when a source has it, else our Search Console impressions
+    # (labelled as such on screen), then the keywords with neither; most competitors ahead breaks ties.
+    rank = {"volume": 0, "impressions": 1}
+    out.sort(key=lambda k: (rank.get((k["demand"] or {}).get("source"), 2), -((k["demand"] or {}).get("value") or 0), -len(k["rivals_ahead"]), k["keyword"].casefold(), k["country"]))
+    sources = {(k["demand"] or {}).get("source") for k in out} - {None}
+    order = "volume" if sources == {"volume"} else "impressions" if sources == {"impressions"} else "mixed" if sources else "ahead"
+    return {"sites": sites, "coverage": _coverage(checks, tracked), "total": len(out), "order": order, "keywords": out[:KEYWORD_ROWS]}
+
+
+DEMAND_DAYS = 28  # Search Console impressions over the shared period, as Keywords' Impressions column counts them
+
+
+def _demand_windows(engine: Engine, sites: list[dict]) -> dict[int, tuple]:
+    """Per site, the first and last day of Search Console's shared period (seo.metrics.period.for_site)."""
+    from seo.metrics import period
+
+    windows = {}
+    for site in sites:
+        try:
+            scope, _ = period.for_site(engine, site["id"], DEMAND_DAYS)
+        except Exception:  # noqa: BLE001 - a site with no Search Console yet: no window, no impressions
+            continue
+        windows[site["id"]] = (scope.start, scope.end)
+    return windows
+
+
+def _demand(engine: Engine, sites: list[dict], tracked: dict[int, set[int]], rows: list[dict]) -> dict[int, dict]:
+    """Per keyword id: {"value", "source", ...}. Search volume when a source has it (seo/serp/volumes.py), else my sites'
+    Search Console impressions over the last DEMAND_DAYS final days, every spelling of the keyword added up (store.keyword_key).
+    Impressions are never written as volume: the source says which it is."""
+    from seo.serp import volumes
+
+    if not rows:
+        return {}
+    windows = _demand_windows(engine, sites)
+    out: dict[int, dict] = {}
+    with engine.connect() as conn:
+        found = volumes.lookup(conn, [{"keyword": r["keyword"], "country": r["country"]} for r in rows])
+        for r in rows:
+            hit = volumes.of_row(found, r["keyword"], r["country"])
+            if hit and hit.get("searches") is not None:
+                out[r["keyword_id"]] = {"value": int(hit["searches"]), "source": "volume", "from": hit.get("name") or hit.get("source"), "month": hit.get("month")}
+        shown: dict[int, int] = {}
+        for site_id, (first, last) in windows.items():
+            # A site tracking two spellings of one search gets each its exact query, as Keywords' Impressions column does.
+            shared = store.shared_keys([w for (w,) in conn.execute(text("SELECT k.keyword FROM site_keywords sk JOIN keywords k ON k.id = sk.keyword_id WHERE sk.site_id = :s"), {"s": site_id}).all()])
+            wanted = {store.match_key(r["keyword"], shared): r for r in rows if r["keyword_id"] not in out and site_id in tracked.get(r["keyword_id"], set())}
+            if not wanted:
+                continue
+            for query, impressions in conn.execute(
+                text("SELECT query, SUM(impressions) FROM gsc_query WHERE site_id = :s AND day BETWEEN :a AND :b GROUP BY query_hash, query"),
+                {"s": site_id, "a": first, "b": last},
+            ).all():
+                row = wanted.get(store.match_key(query, shared))
+                if row is not None:
+                    shown[row["keyword_id"]] = shown.get(row["keyword_id"], 0) + int(impressions or 0)
+        for keyword_id, value in shown.items():
+            if value:
+                out[keyword_id] = {"value": value, "source": "impressions", "days": DEMAND_DAYS}
+    return out
 
 
 def totals(engine: Engine, site_id: int | None = None) -> dict:
@@ -305,23 +369,50 @@ def moves(engine: Engine, site_id: int | None = None, days: int = MOVE_DAYS) -> 
             events += [{"rival": by_host[r["host"].lower()], "id": r["id"], "page_id": r["page_id"], "kind": r["kind"], "at": _iso(r["detected_at"]), "url": r["url"], "before": r["before_value"], "after": r["after_value"], "changed_words": r["changed_words"], "summaries": json.loads(r["summaries"]) if isinstance(r["summaries"], str) else r["summaries"]} for r in changes if r["host"].lower() in by_host]
             change_facts.attach(conn, events)
         cutoff = conn.execute(text("SELECT UTC_TIMESTAMP(3) - INTERVAL :days DAY"), {"days": days}).scalar_one()
+        now = conn.execute(text("SELECT UTC_TIMESTAMP(3)")).scalar_one()
     history = store.history_many(engine, [s["id"] for s in sites])
     start = _iso(cutoff)
     ranking_moves = 0
+    rank = {"total": 0, "counted": 0, "up": 0, "down": 0, "ai": 0, "engines": {}, "fresh_days": FRESH_GOOGLE_DAYS}
+    fresh_from = _iso(now - timedelta(days=FRESH_GOOGLE_DAYS))
     for rival in found:
         linked = _site_ids(rival)
         theirs = [check for check in history if tracked.get(check.keyword_id, set()) & linked]
         recent = [{"rival": rival, **event} for event in profile._ranking_timeline(theirs, rival["host"], [s["host"] for s in rival["sites"]]) if event["at"] >= start]
         ranking_moves += len(recent)
+        for event in recent:
+            _count_rank_move(rank, event, fresh_from)
         events += recent
     events.sort(key=lambda e: e["at"], reverse=True)
     events = events[:MOVE_ROWS]
     _attach_my_pages(engine, sites, events)
     return {
-        "sites": sites, "days": days, "periods": list(MOVE_PERIODS), "total": page_changes + ranking_moves, "moves": events,
+        # total: what "Changes" counts. Their page changes, plus ranking moves only from a fresh Google check (expert test
+        # 2026-12-05, M5: 1,621 of 1,886 "changes" were DuckDuckGo moves). Rank moves keep their own count (rank_moves) and
+        # tab; all: every row there is, for "N of M" when the list is cut at MOVE_ROWS.
+        "sites": sites, "days": days, "periods": list(MOVE_PERIODS), "total": page_changes + rank["counted"], "all": page_changes + ranking_moves,
+        "page_changes": page_changes, "rank_moves": rank, "moves": events,
         "blocked": sorted(r["host"] for r in found if crawls[r["id"]]["status"] == "blocked"),
         "not_started": sorted(r["host"] for r in found if crawls[r["id"]]["status"] != "blocked" and not crawls[r["id"]].get("baseline_done")),
     }
+
+
+FRESH_GOOGLE_DAYS = 7  # a Google check this recent can put its ranking moves in the Changes total
+UP_KINDS, DOWN_KINDS = ("rank_up", "rank_new"), ("rank_down", "rank_lost")
+
+
+def _count_rank_move(rank: dict, event: dict, fresh_from: str) -> None:
+    """Adds one ranking or AI Overview move to the counts: by engine (the chips name it), and to "counted" when a fresh
+    Google check found it. Counted over every move, not the MOVE_ROWS sent, so All sites never shows fewer than one site."""
+    rank["total"] += 1
+    engine_name = event.get("engine") or ""
+    per = rank["engines"].setdefault(engine_name, {"up": 0, "down": 0, "ai": 0})
+    side = "up" if event["kind"] in UP_KINDS else "down" if event["kind"] in DOWN_KINDS else "ai"
+    rank[side] += 1
+    per[side] += 1
+    event["counted"] = engine_name == "google" and (event.get("at") or "") >= fresh_from
+    if event["counted"]:
+        rank["counted"] += 1
 
 
 MINOR_KINDS = ("meta", "schema")  # the description under the result and structured data: rarely what moves a ranking

@@ -112,7 +112,7 @@
   const dashChart = { trend: [] };
   function drawAiChart() {
     const box = document.getElementById("dashb-ca-chart");
-    if (!box || !window.CompAI || dashChart.trend.length < 2) return;
+    if (!box || !window.CompAI || dashChart.trend.length < (window.CompAI.TREND_DAYS || 7)) return;
     window.UI.setHTML(box, window.CompAI.chartSvg(dashChart.trend, Math.max(260, Math.floor(box.clientWidth))));
   }
 

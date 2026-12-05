@@ -32,6 +32,10 @@ LANE = "collectors"
 
 MIN_HISTORY_DAYS = 28
 MIN_IMPRESSIONS = 10  # over the days since the search first showed, all its rows added up. The one place this is set.
+# A new search is news only near the top or when many people see it (expert test 2026-12-05: the bell was full of searches
+# at position 30-50 with about 10 impressions). It must be at TOP_POSITION or better, or reach STRONG_IMPRESSIONS.
+TOP_POSITION = 20
+STRONG_IMPRESSIONS = 50
 CATCH_UP_DAYS = 7  # a search has this long to reach the floor; after a long pause, only the last week is looked at
 LISTED = 200  # searches listed in one notification, the most shown first
 KEPT_DAYS = 180
@@ -77,11 +81,18 @@ def _new_since(conn, site_id: int, since: date) -> list[dict]:
             "WHERE q.site_id = :s AND q.day >= :d "
             "AND NOT EXISTS (SELECT 1 FROM gsc_query o WHERE o.site_id = :s AND o.query_hash = q.query_hash AND o.day < :d) "
             "AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.site_id = :s AND n.kind IN (:k, :quiet) AND n.subject_key = q.query_hash) "
-            "GROUP BY q.query_hash HAVING SUM(q.impressions) >= :m ORDER BY impressions DESC, clicks DESC, position, query"
+            "GROUP BY q.query_hash HAVING SUM(q.impressions) >= :m "
+            "AND (SUM(q.position * q.impressions) / NULLIF(SUM(q.impressions), 0) <= :top OR SUM(q.impressions) >= :strong) ORDER BY impressions DESC, clicks DESC, position, query"
         ),
-        {"s": site_id, "d": since, "m": MIN_IMPRESSIONS, "k": KIND, "quiet": QUIET_KIND},
+        {"s": site_id, "d": since, "m": MIN_IMPRESSIONS, "k": KIND, "quiet": QUIET_KIND, "top": TOP_POSITION, "strong": STRONG_IMPRESSIONS},
     ).mappings().all()
     return [dict(r) for r in rows]
+
+
+def worth_telling(position, impressions) -> bool:
+    """The bell's rule for one search (TOP_POSITION / STRONG_IMPRESSIONS), also applied to notifications saved before it."""
+    shown = int(impressions or 0)
+    return shown >= MIN_IMPRESSIONS and ((position is not None and float(position) <= TOP_POSITION) or shown >= STRONG_IMPRESSIONS)
 
 
 def _title(count: int, first: str) -> str:
@@ -130,7 +141,7 @@ def _announce(conn, site_id: int, host: str, day: date, new: list[dict]) -> int:
         before_count = int(old.get("count") or len(before))
     queries = sorted(before + listed, key=lambda q: (-q["impressions"], -q["clicks"], q["query"]))
     count = before_count + len(listed)
-    detail = {"host": host, "day": day.isoformat(), "count": count, "queries": queries[:LISTED], "min_impressions": MIN_IMPRESSIONS}
+    detail = {"host": host, "day": day.isoformat(), "count": count, "queries": queries[:LISTED], "min_impressions": MIN_IMPRESSIONS, "top_position": TOP_POSITION, "strong_impressions": STRONG_IMPRESSIONS}
     title = _title(count, queries[0]["query"])
     body = json.dumps(detail, ensure_ascii=False, default=str)
     if held:

@@ -143,7 +143,9 @@
   function counts(found) {
     if (!found || found.state !== "ok") return "";
     const c = found.counts;
-    const bit = (cls, mark, n, words) => `<span class="rt-count ${cls}" title="${esc(words)}">${mark}<span aria-hidden="true">${esc(place(n))}</span><span class="sr-only">${esc(words)}</span></span>`;
+    // The words themselves are on show ("85 up", "55 down"): a bare number beside a hidden copy read "85 | 85 up | 55 | 55 down"
+    // when the text was read out or copied (Fable expert test 2026-12-05).
+    const bit = (cls, mark, n, words) => `<span class="rt-count ${cls}">${mark}<span>${esc(words)}</span></span>`;
     return `<span class="rt-counts">${bit("rt-c-up", icon("arrow-up"), c.up, fill("{n} up", { n: place(c.up) }))}${bit("rt-c-down", icon("arrow-down"), c.down, fill("{n} down", { n: place(c.down) }))}</span>`;
   }
 

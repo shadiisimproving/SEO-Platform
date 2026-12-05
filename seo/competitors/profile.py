@@ -7,6 +7,7 @@ from sqlalchemy import Engine, text
 from seo.competitors import change_facts, insights, pairs, reading
 from seo.competitors.keywords import _iso, require_own
 from seo.competitors.suggest import domain_of, tracked_competitors
+from seo.core import charset
 from seo.crawl import noise
 from seo.serp import store
 
@@ -105,7 +106,7 @@ def _check_facts(check: store.Check, row, mine_hosts) -> dict:
     """Where and how the check was made, the title of their result, and my best place in that same check."""
     facts = {"country": check.country, "language": check.language, "device": check.device, "location": check.real_location, "depth": check.depth, "results": len(check.results)}
     if row is not None and getattr(row, "title", None):
-        facts["title"] = row.title
+        facts["title"] = charset.readable(row.title)  # a title saved as "?" before the tables held every script: never shown as "?"
     if mine_hosts:
         places = [(hit.position, hit.url, host) for host in mine_hosts if (hit := check.best_on(host)) is not None]
         best = min(places) if places else None
@@ -210,8 +211,13 @@ def profile(engine: Engine, site_id: int, competitor_id: int) -> dict:
     timeline = page_events + _ranking_timeline(past_checks, host, [site["host"]])
     timeline.sort(key=lambda e: e["at"], reverse=True)
 
-    # The headline numbers count each keyword once, however many engines checked it.
-    counted, _ = _keyword_tables(store.one_per_keyword(checks), [], site["host"], host)
+    # The headline numbers count each keyword once, however many engines checked it: the row of the engine that speaks for
+    # it (store.one_per_keyword) carries "counted", and the Keywords tab counts the same rows, so the header and the tab's
+    # Shared / Only them / Only you always agree (expert test 2026-12-05: "Only you 36" over a tab of 127).
+    speaks = {(c.keyword_id, c.engine) for c in store.one_per_keyword(checks)}
+    for row in keywords:
+        row["counted"] = (row["keyword_id"], row["engine"]) in speaks
+    counted = [row for row in keywords if row["counted"]]
     shared = [row for row in counted if row["status"] == "shared"]
     my_positions = [row["my_position"] for row in shared]
     their_positions = [row["their_position"] for row in shared]

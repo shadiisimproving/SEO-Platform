@@ -73,7 +73,11 @@
       const pool = edits.length ? edits : d.moves, seen = new Set(), first = [];
       pool.forEach((e) => { const k = e.rival?.id; if (!seen.has(k)) { seen.add(k); first.push(e); } });
       const list = first.concat(pool.filter((e) => !first.includes(e))).slice(0, 6);
-      const kinds = { edits: d.moves.filter((e) => !isMove(e)).length, up: d.moves.filter((e) => e.kind === "rank_up" || e.kind === "rank_new").length, down: d.moves.filter((e) => e.kind === "rank_down" || e.kind === "rank_lost").length };
+      // Counted by the server over every change (collective.moves), not the rows sent: All sites cut at 2,000 rows once
+      // showed fewer than one site (expert test 2026-12-05, M5). Older answers without them count the rows.
+      const rk = d.rank_moves;
+      const kinds = rk ? { edits: d.page_changes, up: rk.up, down: rk.down } : { edits: d.moves.filter((e) => !isMove(e)).length, up: d.moves.filter((e) => e.kind === "rank_up" || e.kind === "rank_new").length, down: d.moves.filter((e) => e.kind === "rank_down" || e.kind === "rank_lost").length };
+      const engineWord = rankEngines(d);
       const row = (e) => {
         const r = e.rival || {}, site = r.sites?.[0]?.id;
         const what = isMove(e)
@@ -81,11 +85,27 @@
           : `${esc(t(KIND[e.kind] || "changed"))} ${pageLink(e.url)}`;
         return `<li>${logo(r.host, 16)}<span class="cb-x" dir="auto"><b>${esc(r.display || r.host || "")}</b> ${what}<em> · ${esc(window.COMP?.ago ? window.COMP.ago(e.at) : "")}</em></span><button type="button" class="btn btn-small" data-cs-open="${r.id}"${site ? ` data-cs-site="${site}"` : ""}>${t("Open")}</button></li>`;
       };
-      body = `<div class="cbm-chips">${[["edits", "Page edits", ""], ["up", "Went up", "cb-up"], ["down", "Went down", "cb-down"]].map(([k, l, c]) => `<span class="cbm-chip ${c}">${c ? icon(c === "cb-up" ? "arrow-up" : "arrow-down") : icon("pencil")}${esc(t(l))} <b>${num(kinds[k])}</b></span>`).join("")}</div>
+      // Ranking chips name the search engine they come from ("Went up · DuckDuckGo"): rank moves are not Google's unless said.
+      const chipName = (k, l) => `${esc(t(l))}${k !== "edits" && engineWord ? ` <span class="cbm-chip-src">· ${esc(engineWord)}</span>` : ""}`;
+      body = `<div class="cbm-chips">${[["edits", "Page edits", ""], ["up", "Went up", "cb-up"], ["down", "Went down", "cb-down"]].map(([k, l, c]) => `<span class="cbm-chip ${c}">${c ? icon(c === "cb-up" ? "arrow-up" : "arrow-down") : icon("pencil")}${chipName(k, l)} <b>${num(kinds[k])}</b></span>`).join("")}</div>
+        ${rankApart(d) ? `<p class="cb-s cbm-rank-apart">${esc(rankApart(d))}</p>` : ""}
         ${list.length ? `<ul class="cb-feed">${list.map(row).join("")}</ul>` : `<p class="cb-s">${t("No changes in this period.")}</p>`}`;
     }
     const total = d?.total;
     return card("cbm-moved", "Competitors moved", total ? `${fill("last {n} days", { n: num(st.moveDays) })} · ${num(total)} ${t("changes")}` : "", `<button type="button" class="cb-more" data-cs-jump="moves">${t("All changes")}${icon("chevron-right")}</button>`, body, "cbm-moved-card");
+  }
+
+  /* The engines the ranking moves come from, by name ("DuckDuckGo", "Google and Bing"). */
+  const ENGINE_NAMES = { google: "Google", bing: "Bing", duckduckgo: "DuckDuckGo", yandex: "Yandex" };
+  function rankEngines(d) {
+    const names = Object.entries(d?.rank_moves?.engines || {}).filter(([, n]) => n.up + n.down + n.ai > 0).map(([e]) => ENGINE_NAMES[e] || e);
+    return names.length > 1 ? `${names.slice(0, -1).join(", ")} ${t("and")} ${names[names.length - 1]}` : names[0] || "";
+  }
+  /* Ranking moves not in the Changes total (only a fresh Google check's are): said once, with their count. */
+  function rankApart(d) {
+    const rk = d?.rank_moves;
+    const apart = rk ? rk.total - rk.counted : 0;
+    return apart > 0 ? fill(apart === 1 ? "1 ranking move ({engines}) is not in Changes: only fresh Google checks count." : "{n} ranking moves ({engines}) are not in Changes: only fresh Google checks count.", { n: num(apart), engines: rankEngines(d) }) : "";
   }
 
   function summaryTop(given) {
@@ -102,7 +122,7 @@
         extra: rivals && rivals.length ? `<span class="cbm-logos" aria-hidden="true">${rivals.slice(0, 8).map((r) => logo(r.host, 20)).join("")}${rivals.length > 8 ? `<em>+${num(rivals.length - 8)}</em>` : ""}</span>` : "" })}
       ${kpi({ label: "They beat you on", value: kw, sub: kw === undefined ? t("None checked yet") : d.keywords ? (d.keywords.coverage?.tracked_rows > (d.keywords.coverage?.keywords || 0) ? esc(t("of {n} different keywords").replace("{n}", num(d.keywords.coverage.keywords))) : `${t("keywords")} · ${t("of")} <b>${num(d.keywords.coverage?.keywords || 0)}</b> ${t("tracked")}`) : "", attrs: 'data-cs-jump="keywords"', tone: kw ? "cbm-them-t" : "",
         extra: d.keywords && d.keywords.coverage?.keywords ? `<span class="cb-share cbm-share-them" aria-hidden="true"><i class="now" style="width:${pct(kw || 0, d.keywords.coverage.keywords)}%"></i></span>` : "" })}
-      ${kpi({ label: "Changes", value: mv, sub: d.moves ? fill("last {n} days", { n: num(st.moveDays) }) : "", attrs: 'data-cs-jump="moves"', extra: mv ? mini(st.line) : "" })}
+      ${kpi({ label: "Changes", value: mv, sub: d.moves ? `${fill("last {n} days", { n: num(st.moveDays) })}${d.moves.rank_moves && d.moves.rank_moves.total > d.moves.rank_moves.counted ? ` · ${fill("+{n} ranking moves", { n: num(d.moves.rank_moves.total - d.moves.rank_moves.counted) })}` : ""}` : "", attrs: 'data-cs-jump="moves"', extra: mv ? mini(st.line) : "" })}
       ${kpi({ label: "Shared links", value: links, sub: f ? `${t("good domains")} · <b>${num(f.shared)}</b> ${t("link to 2+")}` : "", attrs: 'data-cs-jump="links"',
         extra: f && f.found ? `<span class="cbm-split-sm">${split([[f.good, "good", "Good ones"], [f.flagged, "spam", "Flagged as spam"], [f.old, "old", "Old links"]])}</span>` : "" })}
     </div>`;
@@ -169,7 +189,7 @@
     const of = (n, w) => `${t("of")} <b>${num(n)}</b> ${t(w)}`;
     const toolLine = s.tools?.length ? ` · ${esc(s.tools.join(", "))}` : "";
     const kpis = `<div class="cb-grid cb-kpis cbm-kpis">
-      ${kpi({ label: "With AI Overview", value: s.with_overview, sub: `${of(s.captured, "checked")}${toolLine}`, attrs: 'data-ca-filter="overview"', extra: s.tracked ? `<span class="cb-share" aria-hidden="true"><i class="now" style="width:${pct(s.with_overview, s.tracked)}%"></i></span>` : "" })}
+      ${kpi({ label: "With AI Overview", value: s.with_overview, sub: `${window.CompAI?.checkedOf ? window.CompAI.checkedOf(s) : of(s.captured, "checked")}${toolLine}`, attrs: 'data-ca-filter="overview"', extra: s.tracked ? `<span class="cb-share" aria-hidden="true"><i class="now" style="width:${pct(s.with_overview, s.tracked)}%"></i></span>` : "" })}
       ${kpi({ label: "You're cited", value: s.cited_me, sub: of(s.with_overview, "overviews"), attrs: 'data-ca-filter="cited"', tone: "cbm-you-t", extra: s.with_overview ? `<span class="cb-share" aria-hidden="true"><i class="now" style="width:${pct(s.cited_me, s.with_overview)}%"></i></span>` : "" })}
       ${kpi({ label: "Not checked", value: s.not_captured, sub: of(s.tracked, "keywords"), attrs: 'data-ca-filter="notcaptured"' })}
       ${top ? `<button type="button" class="card cb-kpi cbm-kpi" ${ids.has(top.host) ? `data-ca-rival="${esc(String(ids.get(top.host)))}"` : ""} aria-label="${esc(`${t("Competitor cited most")}: ${top.host}`)}"><span class="cb-l">${t("Competitor cited most")}</span><span class="cb-v cbm-v-host">${logo(top.host, 20)}<b class="cb-word cbm-them-t" dir="auto">${esc(top.host)}</b></span><span class="cb-s"><b>${num(top.keywords)}</b> ${t("keywords")}</span></button>`
@@ -215,7 +235,7 @@
       <div class="cbm-legend cbm-leg-btns">${parts.map(btn).join("")}</div></div></section>`;
   }
 
-  window.OceanMarket = { on, summaryTop, vsCard, movedCard, pipe, vsBar, backlinks, gapsTop, aiTop, probeTop, pairsTop, kpi, split, legend, card, mini };
+  window.OceanMarket = { on, summaryTop, vsCard, movedCard, rankEngines, rankApart, pipe, vsBar, backlinks, gapsTop, aiTop, probeTop, pairsTop, kpi, split, legend, card, mini };
 
   const words = {
     "You vs them": "Vous contre eux", "keywords both of you rank for": "mots-clés où vous êtes tous deux classés", "You ahead": "Vous devant", "They're ahead": "Eux devant",
@@ -239,6 +259,9 @@
     "Your pages vs theirs": "Vos pages contre les leurs", "pairs": "paires", "Even": "À égalité", "Not compared": "Non comparées",
     "Shared links": "Liens partagés", "They beat you on": "Ils vous battent sur", "Competitors": "Concurrents", "Open {rival}": "Ouvrir {rival}",
     "of {n} different keywords": "sur {n} mots-clés différents",
+    "and": "et", "+{n} ranking moves": "+{n} mouvements de position",
+    "1 ranking move ({engines}) is not in Changes: only fresh Google checks count.": "1 mouvement de position ({engines}) n'est pas dans Changements : seuls les contrôles Google récents comptent.",
+    "{n} ranking moves ({engines}) are not in Changes: only fresh Google checks count.": "{n} mouvements de position ({engines}) ne sont pas dans Changements : seuls les contrôles Google récents comptent.",
   };
   window.OceanMarketWords = words;
   window.FR = window.FR || {};

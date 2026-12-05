@@ -25,7 +25,7 @@ from sqlalchemy import Engine, text
 from seo.backlinks import logos
 from seo.backlinks.cleaner import is_spam_score, root_domain
 from seo.competitors import pages
-from seo.core import budget
+from seo.core import budget, charset
 from seo.crawl.extract import extract
 from seo.links import service as links_service
 from seo.links.urls import host_key
@@ -220,6 +220,41 @@ def queue_checks(engine: Engine, part: int = 0) -> None:
         waiting = conn.execute(text("SELECT 1 FROM link_domains WHERE quality = 'pending' LIMIT 1")).first()
     if waiting:
         queue.enqueue(engine, LANE, JOB_KIND, payload={"part": part}, dedupe_key=f"linkgaps:{part}", max_attempts=2)
+    if part == 0:
+        queue_title_reads(engine)
+
+
+TITLE_JOB = "linkgaps.titles"
+
+
+def queue_title_reads(engine: Engine) -> int | None:
+    """Home-page titles saved as "?" while the tables were latin1 (seo.core.charset): read again, title only, so a Russian or
+    Arabic domain shows its real name (expert test 2026-12-05). The verdict stays as it was."""
+    with engine.connect() as conn:
+        waiting = any(charset.damaged(row[0]) for row in conn.execute(text("SELECT page_title FROM link_domains WHERE page_title LIKE '%??%' AND quality <> 'pending'")))
+    return queue.enqueue(engine, LANE, TITLE_JOB, payload={}, dedupe_key="linkgaps:titles", max_attempts=2) if waiting else None
+
+
+@handler(TITLE_JOB)
+def run_title_reads(job, engine: Engine) -> None:
+    started = time.monotonic()
+    fetcher = links_service.fetcher_factory()
+    try:
+        with engine.connect() as conn:
+            todo = [row[0] for row in conn.execute(text("SELECT domain, page_title FROM link_domains WHERE page_title LIKE '%??%' AND quality <> 'pending' ORDER BY domain")) if charset.damaged(row[1])]
+        for domain in todo:
+            if time.monotonic() - started >= CHUNK_SECONDS or not budget.has_room(engine):
+                break
+            try:
+                _, fields = read_home_page(domain, fetcher, lambda n: budget.charge(engine, n))
+            except Exception:  # noqa: BLE001 - one odd page: the next domain carries on
+                fields = None
+            title = (fields.title or "")[:300] if fields else ""
+            with engine.begin() as conn:
+                # Unreadable now: the lost title goes, rather than staying as "?" and being read again forever.
+                conn.execute(text("UPDATE link_domains SET page_title = :t WHERE domain = :d"), {"t": title or None, "d": domain})
+    finally:
+        fetcher.close()
 
 
 def read_home_page(domain: str, fetcher, charge) -> tuple:

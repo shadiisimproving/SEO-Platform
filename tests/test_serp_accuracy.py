@@ -84,6 +84,13 @@ def status(world, check_id):
         return tuple(conn.execute(text("SELECT status, error FROM serp_checks WHERE id = :i"), {"i": check_id}).one())
 
 
+def noted(world, check_id):
+    """The cross-tool rule's mark since the fix-all of 2026-12-05: the check stays usable ("ok") with the reason noted. It is
+    never made suspect merely for disagreeing with other tools; it never vouches for another one."""
+    state, why = status(world, check_id)
+    return state == "ok" and (why or "").startswith("Shares fewer than 4 of its top 10 sites with ")
+
+
 def rejudge(world, keyword_id):
     with world.engine.begin() as conn:
         target = conn.execute(text("SELECT id FROM serp_targets WHERE keyword_id = :k AND engine = 'google'"), {"k": keyword_id}).scalar()
@@ -105,29 +112,32 @@ def test_the_same_query_with_other_accents_or_case_is_not_another_query(world):
     assert status(world, put(world, k, "SerpApi", HONEST, shown="Créer Société Dubaï"))[0] == "ok"
 
 
-def test_a_check_two_other_tools_contradict_together_is_suspect_and_never_shown(world):
-    """HasData and Searlo see the same 10 sites within the hour; SerpApi's page shares 3 of them (fewer than 4)."""
+def test_a_check_two_other_tools_contradict_together_is_noted_and_the_agreeing_tools_are_shown(world):
+    """HasData and Searlo see the same 10 sites within the hour; SerpApi's page shares 3 of them (fewer than 4). SerpApi's
+    check stays usable with its note (never suspect for disagreeing); the two agreeing tools decide what the row shows."""
     [k] = track(world, "creer societe dubai")
     hasdata = put(world, k, "HasData", HONEST, hours_ago=2, mine_at=1)
     searlo = put(world, k, "Searlo", HONEST[:8] + ["https://x1.example/", "https://x2.example/"], hours_ago=1.5, mine_at=1)
     serpapi = put(world, k, "SerpApi", HONEST[:3] + WRONG[:7], hours_ago=1)  # newest, but wrong: we're not in it
     assert status(world, hasdata)[0] == status(world, searlo)[0] == "ok"
-    state, why = status(world, serpapi)
-    assert state == "suspect" and why.startswith("Shares fewer than 4 of its top 10 sites with ")
+    assert noted(world, serpapi)
     from tests.test_refresh import row_of
+    from seo.serp import rankings
     view = row_of(world, k)
-    assert view["main"]["tool"] == "Searlo" and view["main"]["p"] == 1  # the newest check that isn't suspect
-    assert [s["check_id"] for s in view["suspects"]] == [serpapi]
+    assert view["main"]["tool"] == "Searlo" and view["main"]["p"] == 1  # backed by HasData, so it wins over the newer SerpApi
+    assert view["disagree"]["backed_by"] == ["HasData"] and view["trust"] == "agree" and view["suspects"] == []
+    checks = {c["id"]: c for c in rankings.detail(world.engine, world.site, k, "google")["checks"]}
+    assert checks[serpapi]["status"] == "ok" and checks[serpapi]["differs"]["kind"] == "cross" and checks[serpapi]["why"] is None
 
 
-def test_an_older_check_becomes_suspect_when_two_later_tools_agree_against_it(world):
+def test_an_older_check_is_noted_when_two_later_tools_agree_against_it(world):
     [k] = track(world, "ouvrir societe dubai")
     serpapi = put(world, k, "SerpApi", WRONG, hours_ago=3)
     assert status(world, serpapi)[0] == "ok"  # alone, nothing to judge by
     put(world, k, "HasData", HONEST, hours_ago=2)
     assert status(world, serpapi)[0] == "ok"  # two tools that disagree prove nothing yet
     put(world, k, "Searlo", HONEST, hours_ago=1)
-    assert status(world, serpapi)[0] == "suspect"
+    assert noted(world, serpapi)
 
 
 def test_two_tools_that_only_disagree_with_each_other_are_both_kept(world):
@@ -170,7 +180,7 @@ def test_the_same_keyword_spelt_with_accents_is_a_witness_and_googles_own_links_
     put(world, plain, "Searlo", HONEST, hours_ago=3)
     put(world, accented, "HasData", HONEST, hours_ago=2)
     serpapi = put(world, plain, "SerpApi", WRONG, hours_ago=1)
-    assert status(world, serpapi)[0] == "suspect"
+    assert noted(world, serpapi)
     [other] = track(world, "d")
     put(world, other, "Searlo", HONEST, hours_ago=3)
     put(world, other, "Bright Data", ["https://www.google.com/goto?url=CAES"] * 10, hours_ago=2)  # google.com rows: no witness
@@ -196,7 +206,7 @@ def test_the_script_marks_stored_checks_by_the_same_rule_dry_run_first_and_only_
     monkey = mark.run(world.engine, apply=False)
     assert [i for i, _ in monkey["marked"]] == [serpapi] and status(world, serpapi)[0] == "ok"
     done = mark.run(world.engine, apply=True)
-    assert done["tools"] == {"SerpApi on google": 1} and status(world, serpapi)[0] == "suspect"
+    assert done["tools"] == {"SerpApi on google": 1} and noted(world, serpapi)
     assert mark.run(world.engine, apply=True)["marked"] == []
 
 
@@ -311,7 +321,7 @@ def test_one_tools_two_glitched_answers_never_mark_another_tools_check(world):
     put(world, accented, "SerpApi", WRONG, hours_ago=2)
     put(world, plain, "SerpApi", WRONG, hours_ago=1.5)  # the same keyword again, half an hour later: the same run
     bright = put(world, plain, "Bright Data", HONEST, hours_ago=1)
-    assert status(world, bright)[0] == "ok"  # was suspect, "which another check backs"
+    assert status(world, bright) == ("ok", None)  # was suspect, "which another check backs"
     put(world, plain, "Searlo", WRONG, hours_ago=0.5)  # another tool sees SerpApi's page: now it is backed
     rejudge(world, plain)
-    assert status(world, bright)[0] == "suspect"
+    assert noted(world, bright)

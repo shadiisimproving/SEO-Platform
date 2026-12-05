@@ -16,6 +16,7 @@ from seo.backlinks import cleaner, logos
 from seo.backlinks import service as backlinks
 from seo.competitors import gap_relevance, pairs, quality
 from seo.competitors.keywords import _iso, require_own
+from seo.core import charset
 from seo.competitors.suggest import domain_of, my_domains, tracked_competitors
 from seo.core.errors import NotFound, Refused
 from seo.serp import store
@@ -167,7 +168,7 @@ def _links_by_domain(conn, site_id: int, removed: dict[str, list[int]]) -> dict[
         if row["competitor_id"] in removed.get(row["domain"], ()):
             continue
         found.setdefault(row["domain"], []).append({
-            "competitor_id": row["competitor_id"], "host": row["host"], "source_url": row["source_url"], "source_title": row["source_title"], "target_url": row["target_url"],
+            "competitor_id": row["competitor_id"], "host": row["host"], "source_url": row["source_url"], "source_title": charset.readable(row["source_title"]), "target_url": row["target_url"],
             "anchor": row["anchor"], "page_authority": row["page_authority"], "spam_score": row["spam_score"], "rel": row["rel"],
             "first_seen": row["first_seen"].isoformat() if row["first_seen"] else None, "last_seen": row["last_seen"].isoformat() if row["last_seen"] else None,
             "old": is_old(row["last_seen"], row["file_at"]),
@@ -323,7 +324,7 @@ def _all_gaps(engine: Engine, site_id: int) -> dict:
             "domain": domain, "display": store.to_display_host(domain), "competitors": [], "authority": None, "authority_label": None, "spam_score": None, "sample_url": row["sample_url"],
             "sources": set(), "first_seen": row["first_seen_at"], "in_consideration": domain in prospects, "in_todo": domain in planned, "lost_link": domain in lost, "is_competitor": domain in own_rivals,
             "system_quality": row["quality"], "system_reason": row["reason"], "system_at": row["domain_checked_at"], "redirect_to": row["redirect_to"], "kept": decision == "keep",
-            "page_note": row["page_note"], "title": row["page_title"], "top_percent": _top_percent(row["cc_rank"], row["cc_total"]), "cc_rank": row["cc_rank"], "outlinks": row["cc_outlinks"],
+            "page_note": row["page_note"], "title": charset.readable(row["page_title"]), "top_percent": _top_percent(row["cc_rank"], row["cc_total"]), "cc_rank": row["cc_rank"], "outlinks": row["cc_outlinks"],
             "added_by_hand": [], "follows": [],
         })
         entry["follows"].append(row["followed"])

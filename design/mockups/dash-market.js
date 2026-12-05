@@ -115,9 +115,11 @@
         const r = m.rival || {};
         const x = by.get(r.id) || { r, edits: 0, up: 0, down: 0, n: 0 };
         if (!isMove(m)) x.edits += 1; else if (m.kind === "rank_up" || m.kind === "rank_new") x.up += 1; else if (m.kind === "rank_down" || m.kind === "rank_lost") x.down += 1;
-        x.n += 1; by.set(r.id, x);
+        // The count is what Changes counts (comp-summary.js inChanges): ranking moves from a stale or non-Google check show
+        // as their arrows only (expert test 2026-12-05, M5).
+        x.n += !window.COMP?.inChanges || window.COMP.inChanges(m) ? 1 : 0; by.set(r.id, x);
       });
-      const rows = [...by.values()].sort((a, b) => b.n - a.n).map((x) => ({
+      const rows = [...by.values()].sort((a, b) => b.n - a.n || (b.up + b.down) - (a.up + a.down)).map((x) => ({
         label: `<button type="button" class="dm-link" data-cs-open="${esc(String(x.r.id))}"${x.r.sites?.[0]?.id ? ` data-cs-site="${esc(String(x.r.sites[0].id))}"` : ""}>${who(x.r.host, x.r.display || x.r.host)}</button>`,
         sub: [x.edits ? `<span class="dm-mini">${icon("pencil")}${num(x.edits)} ${esc(t(x.edits === 1 ? "edit" : "edits"))}</span>` : "", x.up ? `<span class="dm-mini cb-up">${icon("arrow-up")}${num(x.up)}</span>` : "", x.down ? `<span class="dm-mini cb-down">${icon("arrow-down")}${num(x.down)}</span>` : ""].join(""),
         value: num(x.n),
@@ -128,17 +130,18 @@
     return D.card({ title: "Changes", meta, body }).replace(/(<div class="cb-ch">[\s\S]*?)(<\/div>\s*<div class="cb-body">)/, `$1${compMore("moves")}$2`);
   }
 
-  /* They beat you on: the keywords where most competitors are above you. */
+  /* They beat you on: in the server's order (collective.keywords): the most searched first, by search volume, else by your
+     Search Console impressions, each row saying which (expert test 2026-12-05, M10). */
   function beatTop(entry) {
     const body = D.wait(entry, { what: "They beat you on" }) || (() => {
-      const list = (entry.data.keywords || []).slice().sort((a, b) => (b.rivals_ahead?.length || 0) - (a.rivals_ahead?.length || 0) || (a.rivals_ahead?.[0]?.position || 99) - (b.rivals_ahead?.[0]?.position || 99));
+      const list = (entry.data.keywords || []).slice();
       const rows = list.map((k) => {
         const ahead = (k.rivals_ahead || []).slice().sort((a, b) => a.position - b.position);
         const best = ahead[0];
         const mine = k.my_best?.position;
         return {
           label: window.KeywordLink ? window.KeywordLink.html(k.keyword, { id: k.keyword_id, host: k.my_best?.host || k.my_sites?.[0] }) : esc(k.keyword),
-          sub: `${esc(t("You"))} ${mine ? `#${num(mine)}` : esc(fill("not in the top {n}", { n: num(k.depth || 10) }))} · ${esc(plural(ahead.length, "{n} competitor above", "{n} competitors above"))}`,
+          sub: `${esc(t("You"))} ${mine ? `#${num(mine)}` : esc(fill("not in the top {n}", { n: num(k.depth || 10) }))} · ${esc(plural(ahead.length, "{n} competitor above", "{n} competitors above"))}${k.demand && window.COMP?.demandText ? ` · ${esc(window.COMP.demandText(k))}` : ""}`,
           value: best ? `<span class="dm-best" title="${esc(best.host)}">${logo(best.host, 14)}#${num(best.position)}</span>` : "",
         };
       });

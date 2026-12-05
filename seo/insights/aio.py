@@ -73,6 +73,33 @@ def lower_stakes(engine: Engine, site_id: int, findings: list[Finding]) -> None:
         f.settle()
 
 
+LOOK_KINDS = frozenset({"ctr_drop"})  # findings whose advice was "look at its results page for an AI Overview"
+
+
+def mark_checks(engine: Engine, site_id: int, findings: list[Finding]) -> None:
+    """Whether the app itself looked for an AI Overview on the finding's search (Fable expert test 2026-12-05: the advice told
+    the reader to look by hand at what the app can check). evidence["aio"]: {"state": "present" | "absent", "checked"}
+    from the last readable check; {"state": "unchecked", "keyword_id"} for a tracked keyword no check could read yet, so the
+    screen offers the app's own check; {"state": "untracked"} otherwise (the screen offers Track first)."""
+    wanted = [f for f in findings if f.kind in LOOK_KINDS and f.query]
+    if not wanted:
+        return
+    seen = states(engine, site_id)
+    with engine.connect() as conn:
+        tracked = {_key(r["keyword"]): r["id"] for r in conn.execute(
+            text("SELECT k.id, k.keyword FROM site_keywords sk JOIN keywords k ON k.id = sk.keyword_id WHERE sk.site_id = :s"), {"s": site_id}
+        ).mappings()}
+    for f in wanted:
+        key = _key(f.query)
+        latest = seen.get((site_id, key))
+        if latest:
+            f.evidence["aio"] = {"state": latest[0]["state"], "checked": latest[0]["at"].date().isoformat()}
+        elif key in tracked:
+            f.evidence["aio"] = {"state": "unchecked", "keyword_id": int(tracked[key])}
+        else:
+            f.evidence["aio"] = {"state": "untracked"}
+
+
 def changes(engine: Engine, site_id: int | None, now: datetime, days: int = 7) -> list[dict]:
     """What changed between the last two readable checks, when the newer one is from the last `days` days."""
     out = []
