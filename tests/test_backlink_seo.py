@@ -153,6 +153,20 @@ def test_top_linking_sites_mark_a_logged_link_as_site_seen(world):
     assert world.link(logged)["gsc"]["seen"] == "page"  # the exact page outranks the site
 
 
+def test_referring_domains_join_search_consoles_list_and_logged_links(world):
+    """Expert test 2026-12-05 (M6): the Links area only knew hand-entered links; the Top linking sites export was stored and
+    never shown."""
+    world.add("https://www.blog.example/another")
+    world.add("https://press.example/story")
+    before = world.client.get(f"/api/backlinks/linking-sites?site_id={world.own}").get_json()
+    assert before["only_logged"] and before["from_search_console"] == 0 and before["total"] == 2
+    world.upload("Site,Linking pages,Target pages\nblog.example,12,3\nnews.example,1,1\n")
+    after = world.client.get(f"/api/backlinks/linking-sites?site_id={world.own}").get_json()
+    assert [(d["domain"], d["linking_pages"], d["sources"]) for d in after["domains"]] == [
+        ("blog.example", 12, ["Search Console", "Logged by you"]), ("news.example", 1, ["Search Console"]), ("press.example", None, ["Logged by you"])]
+    assert not after["only_logged"] and after["from_search_console"] == 2 and after["imported_at"]
+
+
 def test_top_linked_pages_are_read_and_a_gone_one_shows_in_reclaim(world):
     world.pages["shop-one.test/old/"] = 410
     zipped = io.BytesIO()

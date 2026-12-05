@@ -278,3 +278,33 @@ def import_file(engine: Engine, site_id, name: str, data: bytes) -> dict:
 
 def last_latest_import(conn, site_id: int) -> datetime | None:
     return conn.execute(text("SELECT MAX(imported_at) FROM gsc_link_imports WHERE site_id = :s AND kind = 'latest'"), {"s": site_id}).scalar()
+
+
+def linking_sites(engine: Engine, site_id: int, limit: int = 500) -> dict:
+    """Referring domains, from every source the app has: Search Console's Top linking sites export, and the domains of links
+    logged by hand or found by Search Console's Latest links or Bing. Most linking pages first (expert test 2026-12-05, M6)."""
+    with engine.connect() as conn:
+        require_own(conn, site_id)
+        gsc = conn.execute(text("SELECT domain, linking_pages, target_pages FROM gsc_linking_sites WHERE site_id = :s"), {"s": site_id}).mappings().all()
+        logged = conn.execute(text(
+            "SELECT domain, COUNT(*) n, SUM(status IN ('live', 'lost', 'planned')) mine, GROUP_CONCAT(DISTINCT COALESCE(found_by, '') SEPARATOR '|') found_by "
+            "FROM backlinks WHERE site_id = :s AND status <> 'ignored' GROUP BY domain"), {"s": site_id}).mappings().all()
+        imported = conn.execute(text("SELECT MAX(imported_at) FROM gsc_link_imports WHERE site_id = :s AND kind = 'sites'"), {"s": site_id}).scalar()
+    rows: dict[str, dict] = {}
+    for r in gsc:
+        rows[r["domain"]] = {"domain": r["domain"], "linking_pages": r["linking_pages"], "target_pages": r["target_pages"], "links_logged": 0, "sources": ["Search Console"]}
+    for r in logged:
+        domain = cleaner.root_domain(r["domain"]) or r["domain"]
+        entry = rows.setdefault(domain, {"domain": domain, "linking_pages": None, "target_pages": None, "links_logged": 0, "sources": []})
+        entry["links_logged"] += int(r["mine"] or 0)
+        for name in (r["found_by"] or "").split("|"):
+            if name and name not in entry["sources"]:
+                entry["sources"].append(name)
+        if r["mine"] and "Logged by you" not in entry["sources"]:
+            entry["sources"].append("Logged by you")
+    ordered = sorted(rows.values(), key=lambda e: (-(e["linking_pages"] or 0), -e["links_logged"], e["domain"]))
+    return {
+        "domains": ordered[:limit], "total": len(ordered), "from_search_console": len(gsc),
+        "only_logged": not gsc and all(e["sources"] == ["Logged by you"] for e in ordered),
+        "imported_at": imported.strftime("%Y-%m-%dT%H:%M:%SZ") if imported else None,
+    }

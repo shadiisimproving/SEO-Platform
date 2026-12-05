@@ -1040,8 +1040,11 @@ def findings(data: dict) -> dict:
 
 # The made-up site serves no sitemap, so since the health test checks sitemaps (2026-11-18) every finished test also
 # finds "No sitemap found" (seo/health/audit.py), with its cost on the score. Nothing else about these scans changes.
-NO_SITEMAP = {"sitemap_missing": 1}
-NO_SITEMAP_COST = 8
+# The made-up site is a tree, two links per page, so its last 16 pages are 4 clicks from the home page: since the depth
+# check (2026-12-05) every finished test also finds them, at 2 x sqrt(16/31) points.
+DEEP = {"deep_pages": [f"/p{n}" for n in range(15, 31)]}
+ALWAYS = {"sitemap_missing": 1, "deep_pages": 16}
+ALWAYS_COST = 9
 
 
 def plant_problems(world):
@@ -1069,8 +1072,8 @@ def test_a_test_in_chunks_scores_every_page_not_just_the_last_chunk(world):
     data = world.test_all(audit_id)
     result = data["audit"]
     assert (result["status"], result["pages_read"], result["pages_seen"], result["pages_not_read"]) == ("complete", 32, 32, 0)
-    assert findings(data) == PLANTED
-    assert result["counts"] == {**{code: len(pages) for code, pages in PLANTED.items()}, **NO_SITEMAP}
+    assert findings(data) == {**PLANTED, **DEEP}
+    assert result["counts"] == {**{code: len(pages) for code, pages in PLANTED.items()}, **ALWAYS}
     assert Counter(world.site.page_requests()).most_common(1)[0][1] == 1
     assert world.saved() == 0
 
@@ -1098,11 +1101,11 @@ def test_a_kill_does_not_count_a_page_twice_in_the_findings(world):
     data = world.test_all(audit_id)
     result = data["audit"]
     assert (result["status"], result["pages_read"], result["pages_seen"]) == ("complete", 32, 32)
-    assert findings(data) == PLANTED
-    assert result["counts"] == {**{code: len(pages) for code, pages in PLANTED.items()}, **NO_SITEMAP}
+    assert findings(data) == {**PLANTED, **DEEP}
+    assert result["counts"] == {**{code: len(pages) for code, pages in PLANTED.items()}, **ALWAYS}
     with world.engine.connect() as conn:
         codes = [row[0] for row in conn.execute(text("SELECT code FROM health_issues WHERE audit_id = :i AND code <> 'links_in'"), {"i": audit_id})]  # links_in is the internal links report, not a check
-    assert sorted(codes) == sorted([*PLANTED, *NO_SITEMAP, "sitemap"])  # one row each; "sitemap" holds the sitemap report, like links_in
+    assert sorted(codes) == sorted([*PLANTED, *ALWAYS, "sitemap"])  # one row each; "sitemap" holds the sitemap report, like links_in
 
 
 def test_a_kill_repeating_a_chunk_with_problems_counts_them_once(world):
@@ -1112,8 +1115,8 @@ def test_a_kill_repeating_a_chunk_with_problems_counts_them_once(world):
     world.chunk()  # up to /p2
     world.killed_chunk(health.run_audit, after_requests=3)  # robots.txt, /p3, /p4, and it dies asking for /p5
     world.to_the_end()
-    assert findings(world.test_all(audit_id)) == {"no_meta": ["/p4", "/p5"]}
-    assert world.test_of(audit_id)["counts"] == {"no_meta": 2, **NO_SITEMAP}
+    assert findings(world.test_all(audit_id)) == {"no_meta": ["/p4", "/p5"], **DEEP}
+    assert world.test_of(audit_id)["counts"] == {"no_meta": 2, **ALWAYS}
 
 
 def test_a_test_paused_for_budget_stays_running_and_raises_nothing(world, monkeypatch):
@@ -1147,7 +1150,7 @@ def test_a_test_carries_on_the_next_day_and_only_then_says_what_it_found(world, 
     data = world.test_all(audit_id)
     result = data["audit"]
     assert (result["status"], result["pages_seen"], result["paused_until"]) == ("complete", 32, None)
-    assert findings(data) == PLANTED
+    assert findings(data) == {**PLANTED, **DEEP}
     assert result["site_problems"] == ["ssl_expired"]
     assert "health_site" in [a["kind"] for a in world.alerts()]
     assert health.enqueue_due(world.engine) == []
@@ -1162,7 +1165,7 @@ def test_a_test_with_no_budget_on_its_first_day_carries_on_too(world):
     assert world.site.requests == []
     world.next_day()
     world.to_the_end()
-    assert world.test_of(audit_id)["score"] == 100 - NO_SITEMAP_COST
+    assert world.test_of(audit_id)["score"] == 100 - ALWAYS_COST
 
 
 def test_stop_between_chunks_keeps_what_the_test_found(world, monkeypatch):
@@ -1258,7 +1261,7 @@ def test_a_test_whose_job_is_really_gone_ends_as_failed_and_its_state_goes(world
 def test_a_crash_in_a_later_chunk_is_reported_and_its_state_goes(world, monkeypatch):
     audit_id = world.start_test()
     world.chunk()
-    monkeypatch.setattr(health, "extract", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(health, "read_page", lambda *a, **k: 1 / 0)
     world.chunk()
     result = world.test_of(audit_id)
     assert result["status"] == "failed"
@@ -1289,7 +1292,7 @@ def test_a_database_hiccup_only_costs_that_chunk_of_a_test(world, monkeypatch):
     world.to_the_end()
     data = world.test_all(audit_id)
     assert data["audit"]["status"] == "complete"
-    assert findings(data) == PLANTED
+    assert findings(data) == {**PLANTED, **DEEP}
 
 
 def test_robots_txt_failing_in_a_later_chunk_is_not_a_whole_site_problem_yet(world):
@@ -1303,7 +1306,7 @@ def test_robots_txt_failing_in_a_later_chunk_is_not_a_whole_site_problem_yet(wor
     world.sql("UPDATE jobs SET run_after = UTC_TIMESTAMP(3)")
     world.to_the_end()
     result = world.test_of(audit_id)
-    assert (result["status"], result["score"], result["pages_seen"], result["site_problems"]) == ("complete", 100 - NO_SITEMAP_COST, 31, [])
+    assert (result["status"], result["score"], result["pages_seen"], result["site_problems"]) == ("complete", 100 - ALWAYS_COST, 31, [])
 
 
 def test_progress_numbers_of_a_test_are_saved_during_a_chunk(world):

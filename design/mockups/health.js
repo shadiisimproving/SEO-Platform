@@ -12,12 +12,17 @@
 
   // The same plain words as seo/health/audit.py, so an alert can say them without loading its whole test.
   const CHECK_WORDS = {
-    broken_pages: "Error pages", broken_links: "Broken links", server_errors: "Server errors",
+    broken_pages: "Error pages", broken_links: "Broken links inside your site", server_errors: "Server errors",
     noindex: "Hidden from search engines", canonical_elsewhere: "Canonical points elsewhere", no_title: "No title",
     duplicate_title: "Duplicate titles", no_h1: "No main heading (H1)", many_h1: "Several main headings",
     no_meta: "No meta description", duplicate_meta: "Duplicate meta descriptions", images_no_alt: "Images missing alt text",
     almost_no_text: "Almost no text", redirect_chains: "More than 2 redirects", slow_pages: "Slower than 5 seconds", robots_blocked: "Blocked by robots.txt",
     not_indexed: "Not indexed by Google",
+    broken_links_out: "Broken links to other websites", long_title: "Title over 65 characters",
+    canonical_bad: "Canonical points to a page that isn't indexed or redirects", orphan_pages: "Sitemap pages no page links to",
+    schema_errors: "Structured data that can't be read", hreflang_problems: "Language links (hreflang) with problems",
+    deep_pages: "More than 3 clicks from the start page", heavy_images: "Images over 100 KB",
+    slow_lcp: "Main content slow to show (LCP over 2.5 s)", slow_lcp_site: "Whole site slow for real visitors (LCP over 2.5 s)",
     // The sitemap checks (seo/health/audit.py SITEMAP_CHECKS), shown in their own card
     sitemap_missing: "No sitemap found", sitemap_unreachable: "Sitemap can't be reached", sitemap_invalid: "Sitemap isn't valid XML",
     sitemap_too_big: "Sitemap over 50,000 pages or 50 MB", sitemap_not_in_robots: "Sitemap not named in robots.txt",
@@ -229,6 +234,8 @@
     } catch { ht.indexing = { failed: true }; }
     const box = UI?.$("#ht-indexing");
     if (box) UI.setHTML(box, indexingInner());
+    const head = UI?.$("#ht-indexing-h");
+    if (head) UI.setHTML(head, indexingTitle());
     const line = UI?.$("#ht-score-index");
     if (line) UI.setHTML(line, scoreIndexLine());
     const top = UI?.$("#okp-ht-kpis"); // the new design's number cards say the same count
@@ -435,6 +442,16 @@
     not_indexed: "Google read these and left them out. Make each one worth indexing (more useful text, links from your strong pages) or noindex it. Comes from Search Console.",
     redirect_chains: "Link straight to the final address.",
     slow_pages: "Check images and scripts, then hosting.",
+    broken_links_out: "Fix or remove each link. From the Links checker's last scan.",
+    long_title: "Shorten each title to about 60 characters, most important words first.",
+    canonical_bad: "Point each canonical to the final, indexed address.",
+    orphan_pages: "Link to each one from a related page, or take it out of the sitemap.",
+    schema_errors: "Fix the JSON-LD so it reads (test it in Google's Rich Results Test).",
+    hreflang_problems: "Use valid codes, link each page to itself, and make every language page link back.",
+    deep_pages: "Link to them from the menu, a hub page or related pages.",
+    heavy_images: "Compress them or use WebP. From your last Site audit.",
+    slow_lcp: "Make the main image or text show sooner: smaller images, less script. From PageSpeed Insights.",
+    slow_lcp_site: "Real visitors wait too long. Measure your top pages in PageSpeed, then fix the slowest. From Clarity.",
     robots_blocked: "Search engines can't read these. If one should be found, remove its Disallow line in robots.txt. Not scored.",
     start_page_down: "Check the hosting first.",
     start_page_noindex: "Remove its noindex, unless the site should stay hidden.",
@@ -499,7 +516,7 @@
     return `<section class="card ht-checks">
       <div class="card-head"><h2>${t("Checks")}</h2><span class="end small muted">${num(found.length)} ${t("with problems")}</span></div>
       ${found.length ? `<div class="ht-check-heads small muted" aria-hidden="true"><span>${t("Problem")}</span><span>${t("Severity")}</span><span>${t("Pages")}</span><span>${t("Since last test")}</span></div>${found.map((c) => checkRow(c, compared)).join("")}` : `<p class="lc-none small sec">${t("No problems found.")}</p>`}
-      ${clean.length ? `<details class="ht-clean" data-ht-check="clean" ${ht.openChecks.has("clean") ? "open" : ""}><summary>${icon("chevron-right", "ht-chev")}${num(clean.length)} ${t(clean.length === 1 ? "check passed" : "checks passed")}</summary><ul class="ht-clean-list">${clean.map(cleanRow).join("")}</ul></details>` : ""}
+      ${clean.length ? `<details class="ht-clean" data-ht-check="clean" ${ht.openChecks.has("clean") ? "open" : ""}><summary>${icon("chevron-right", "ht-chev")}${num(clean.length)} ${t(clean.length === 1 ? "check passed" : "checks passed")}<span class="small muted ht-clean-names">: ${esc(clean.map((c) => t(c.meaning)).join(", "))}</span></summary><ul class="ht-clean-list">${clean.map(cleanRow).join("")}</ul></details>` : ""}
     </section>`;
   }
 
@@ -559,8 +576,28 @@
     return `<p class="ht-answer lc-none">${parts.join(" ")}</p>${table}`;
   }
 
+  /* The card lists the pages NOT on Google when there are some, so its title says that ("On Google 29" read as the opposite). */
+  const indexingTitle = () => UI.t(ht.indexing?.not_indexed_count ? "Not on Google" : "On Google");
   function indexingCard() {
-    return `<section class="card ht-indexing"><div class="card-head"><h2>${UI.t("On Google")}</h2><span class="end small muted">${UI.t("Search Console, page by page")}</span></div><div id="ht-indexing">${indexingInner()}</div></section>`;
+    return `<section class="card ht-indexing"><div class="card-head"><h2 id="ht-indexing-h">${indexingTitle()}</h2><span class="end small muted">${UI.t("Search Console, page by page")}</span></div><div id="ht-indexing">${indexingInner()}</div></section>`;
+  }
+
+  /* Speed (expert test 2026-12-05, M11): the answer first, then the measured pages slowest first. PageSpeed measures the home
+     page and the 20 pages with the most clicks each week; Clarity's download gives the whole site's real visitors. */
+  const fill = (words, values) => UI.t(words).replace(/\{(\w+)\}/g, (all, k) => (k in values ? values[k] : all));
+  function speedCard(sp) {
+    const { t, num, esc } = UI;
+    const sec = (ms) => (ms === null || ms === undefined ? "—" : `${UI.dec ? UI.dec(Math.round(ms / 100) / 10) : (ms / 1000).toFixed(1)} s`);
+    const pages = sp.pages || [];
+    const parts = [];
+    if (pages.length) parts.push(sp.slow ? fill("{n} of {total} pages measured show their main content after 2.5 s.", { n: num(sp.slow), total: num(pages.length) }) : fill("All {total} pages measured show their main content within 2.5 s.", { total: num(pages.length) }));
+    else parts.push(`${t("No page measured yet.")}${UI.tip("PageSpeed Insights measures your home page and your 20 pages with the most clicks every week. With no key Google's shared free limit is often used up: add a free key in Settings.")}`);
+    if (sp.site) parts.push(fill("Real visitors (Clarity, {from} to {to}): LCP {lcp}, INP {inp}.", { from: UI.fmtDateOnly(sp.site.from), to: UI.fmtDateOnly(sp.site.to), lcp: sec(sp.site.lcp_ms), inp: sp.site.inp_ms === null || sp.site.inp_ms === undefined ? "—" : `${num(sp.site.inp_ms)} ms` }));
+    const who = (p) => t(p.field === "page" ? "Real visitors" : p.field === "site" ? "Whole site's visitors" : "Lab test");
+    const rows = pages.slice(0, 21).map((p) => `<tr style="cursor:default"><td class="head-cell">${COMP.link(p.url, pathOnly(p.url))}</td><td class="r tabular ${p.slow ? "crit" : ""}" data-label="LCP">${sec(p.lcp_ms)}</td><td class="r tabular" data-label="INP">${p.inp_ms === null || p.inp_ms === undefined ? "—" : `${num(p.inp_ms)} ms`}</td><td class="r tabular" data-label="${t("Score")}">${p.performance === null || p.performance === undefined ? "—" : num(p.performance)}</td><td class="small muted" data-label="${t("From")}">${esc(who(p))}</td></tr>`).join("");
+    const table = rows ? `<div class="ht-list"><div class="table-wrap"><table class="data lc-table" id="ht-speed"><thead><tr><th scope="col">${t("Page")}</th><th scope="col" class="r">LCP</th><th scope="col" class="r">INP</th><th scope="col" class="r">${t("Score")}</th><th scope="col">${t("From")}</th></tr></thead><tbody>${rows}</tbody></table></div></div>` : "";
+    return `<section class="card ht-speed"><div class="card-head"><h2>${t("Speed")}</h2><span class="end small muted">${t("On phones, PageSpeed Insights weekly")}</span></div>
+      <p class="ht-answer lc-none">${parts.join(" ")}</p>${table}</section>`;
   }
 
   function linksCard(d) {
@@ -585,7 +622,7 @@
         ${everyPage.rows.map((p) => `<tr style="cursor:default"><td class="head-cell">${COMP.link(p.url, pathOnly(p.url))}</td><td class="r tabular" data-label="${t("Links in")}">${num(p.links_in)}</td></tr>`).join("")}</tbody></table></div>
         ${TP.footer(PAGES.linksIn, everyPage, { noun: t("pages"), capped: r.pages_read > every.length ? t("{sent} of {total}, fewest links in first").replace("{sent}", num(every.length)).replace("{total}", num(r.pages_read)) : null })}</div>` : every.length ? `<p class="small sec">${t("No page matches.")}</p>` : ""}
         ${r.sitemap_cut ? `<p class="small muted">${t("Sitemap only partly read: list may be incomplete.")}</p>` : ""}</div>` : "";
-    return `<section class="card ht-links"><div class="card-head"><h2>${t("Internal links")}</h2><span class="end small muted">${((n) => `${num(n)} ${t(n === 1 ? "page tested" : "pages tested")}`)(d.audit?.pages_read || r.pages_read)}</span></div>
+    return `<section class="card ht-links"><div class="card-head"><h2>${t("Internal links")}</h2><span class="end small muted">${((n) => `${num(n)} ${t(n === 1 ? "page tested" : "pages tested")}`)(d.audit?.pages_read || r.pages_read)}${UI.tip("Pages that answered with a web page. Redirects and error pages have no links to count, so this can be a little below the test's Pages read.")}</span></div>
       <p class="ht-answer lc-none">${parts.join(" ")}</p>${table}
       <div style="padding:10px 18px 14px"><button type="button" class="btn btn-small" data-ht-links-all aria-expanded="${Boolean(ht.linksAll)}">${t(ht.linksAll ? "Show less" : "Show all pages")}</button></div>${all}</section>`;
   }
@@ -717,6 +754,7 @@
       ${ht.open?.checks ? checksCard(ht.open) : ""}
       ${ht.open?.audit ? sitemapCard(ht.open) : ""}
       ${ht.server ? indexingCard() : ""}
+      ${ht.open?.speed ? speedCard(ht.open.speed) : ""}
       ${ht.open?.internal_links ? linksCard(ht.open) : ""}
       ${historyCard()}`;
   }
@@ -1005,7 +1043,29 @@
     "Warning": "Avertissement",
     "Info": "Info",
     "Error pages": "Pages en erreur",
-    "Broken links": "Liens cassés",
+    "Broken links": "Liens cassés", "Broken links inside your site": "Liens cassés dans votre site", "Broken links to other websites": "Liens cassés vers d'autres sites",
+    "Title over 65 characters": "Titre de plus de 65 caractères", "Canonical points to a page that isn't indexed or redirects": "Canonique vers une page non indexée ou redirigée",
+    "Sitemap pages no page links to": "Pages du sitemap sans aucun lien vers elles", "Structured data that can't be read": "Données structurées illisibles",
+    "Language links (hreflang) with problems": "Liens de langue (hreflang) avec des problèmes", "More than 3 clicks from the start page": "À plus de 3 clics de la page de départ",
+    "Images over 100 KB": "Images de plus de 100 Ko", "Main content slow to show (LCP over 2.5 s)": "Contenu principal lent à s'afficher (LCP de plus de 2,5 s)",
+    "Whole site slow for real visitors (LCP over 2.5 s)": "Site entier lent pour les vrais visiteurs (LCP de plus de 2,5 s)",
+    "Fix or remove each link. From the Links checker's last scan.": "Corrigez ou retirez chaque lien. Vient du dernier passage du vérificateur de liens.",
+    "Shorten each title to about 60 characters, most important words first.": "Raccourcissez chaque titre à environ 60 caractères, mots importants en premier.",
+    "Point each canonical to the final, indexed address.": "Faites pointer chaque canonique vers l'adresse finale et indexée.",
+    "Link to each one from a related page, or take it out of the sitemap.": "Faites un lien vers chacune depuis une page proche, ou retirez-la du sitemap.",
+    "Fix the JSON-LD so it reads (test it in Google's Rich Results Test).": "Corrigez le JSON-LD pour qu'il soit lisible (testez-le dans le test des résultats enrichis de Google).",
+    "Use valid codes, link each page to itself, and make every language page link back.": "Utilisez des codes valides, faites un lien de chaque page vers elle-même, et que chaque version linguistique renvoie le lien.",
+    "Link to them from the menu, a hub page or related pages.": "Faites des liens vers elles depuis le menu, une page centrale ou des pages proches.",
+    "Compress them or use WebP. From your last Site audit.": "Compressez-les ou passez au WebP. Vient de votre dernier audit du site.",
+    "Make the main image or text show sooner: smaller images, less script. From PageSpeed Insights.": "Affichez plus tôt l'image ou le texte principal : images plus légères, moins de scripts. Vient de PageSpeed Insights.",
+    "Real visitors wait too long. Measure your top pages in PageSpeed, then fix the slowest. From Clarity.": "Les vrais visiteurs attendent trop. Mesurez vos pages principales dans PageSpeed, puis corrigez les plus lentes. Vient de Clarity.",
+    "Not on Google": "Absentes de Google", "Speed": "Vitesse", "On phones, PageSpeed Insights weekly": "Sur mobile, PageSpeed Insights chaque semaine",
+    "{n} of {total} pages measured show their main content after 2.5 s.": "{n} des {total} pages mesurées affichent leur contenu principal après 2,5 s.",
+    "All {total} pages measured show their main content within 2.5 s.": "Les {total} pages mesurées affichent toutes leur contenu principal en moins de 2,5 s.",
+    "No page measured yet.": "Aucune page mesurée pour l'instant.",
+    "PageSpeed Insights measures your home page and your 20 pages with the most clicks every week. With no key Google's shared free limit is often used up: add a free key in Settings.": "PageSpeed Insights mesure chaque semaine votre page d'accueil et vos 20 pages les plus cliquées. Sans clé, la limite gratuite partagée de Google est souvent atteinte : ajoutez une clé gratuite dans les Réglages.",
+    "Real visitors (Clarity, {from} to {to}): LCP {lcp}, INP {inp}.": "Vrais visiteurs (Clarity, du {from} au {to}) : LCP {lcp}, INP {inp}.",
+    "Real visitors": "Vrais visiteurs", "Whole site's visitors": "Visiteurs du site entier", "Lab test": "Test en labo", "From": "Source", "Pages that answered with a web page. Redirects and error pages have no links to count, so this can be a little below the test's Pages read.": "Pages qui ont répondu par une page web. Les redirections et pages en erreur n'ont pas de liens à compter : ce nombre peut être un peu sous les Pages lues du test.",
     "Server errors": "Erreurs serveur",
     "Hidden from search engines": "Cachées aux moteurs de recherche",
     "Canonical points elsewhere": "Canonique vers une autre page",

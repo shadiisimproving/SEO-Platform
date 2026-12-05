@@ -175,6 +175,14 @@ def _path(url: str | None) -> str:
     return urlsplit(url or "").path or "/"
 
 
+def problem_key(url: str | None) -> str:
+    """One page on one host: www and case of the host don't count, the trailing slash does not either."""
+    parts = urlsplit(url or "")
+    host = (parts.hostname or "").lower()
+    host = host[4:] if host.startswith("www.") else host
+    return f"{host}{(parts.path or '/').rstrip('/') or '/'}"
+
+
 def _why(r: dict) -> str:
     """The old guess, kept for a page whose searches Google hides entirely: its position, its impressions, or the rest."""
     p0, p1, i0, i1 = r["position_before"], r["position"], r["impressions_before"], r["impressions"]
@@ -416,7 +424,7 @@ def dropped_out(ctx: Ctx) -> Result:
             "dropped_out", "changed", r["page"], page=r["page"], at_stake=monthly, severity="big" if monthly >= rules.GONE_BIG_CLICKS else "normal",
             evidence={
                 "path": _path(r["page"]), "clicks_before": r["clicks_before"], "impressions_before": r["impressions_before"], "position_before": rnd(r["position_before"]),
-                "last_seen": last[0]["d"].isoformat() if last and last[0]["d"] else None, "days": rules.GONE_DAYS, "causes": causes.get(_path(r["page"]), []),
+                "last_seen": last[0]["d"].isoformat() if last and last[0]["d"] else None, "days": rules.GONE_DAYS, "causes": causes.get(problem_key(r["page"]), []),
             },
         ).settle())
     return out
@@ -431,17 +439,19 @@ NOT_ON_GOOGLE = (
 
 
 def _known_problems(ctx: Ctx) -> dict[str, list]:
-    """What the last health test, Links Checker and URL Inspection said about each page, by path: noindex, an error, a
-    redirect, not on Google."""
+    """What the last health test, Links Checker and URL Inspection said about each page, by host and path (problem_key):
+    noindex, an error, a redirect, not on Google. By path alone, a broken link to cdpn.io/<my path> was blamed on my own
+    page at that path (expert test 2026-12-05, M2)."""
     found: dict[str, list] = {}
 
     def add(url, code):
         if isinstance(url, dict):
             url = url.get("url") or url.get("page")
         if isinstance(url, str):
-            found.setdefault(_path(url), [])
-            if code not in found[_path(url)]:
-                found[_path(url)].append(code)
+            key = problem_key(url)
+            found.setdefault(key, [])
+            if code not in found[key]:
+                found[key].append(code)
 
     for row in ctx.fetch(
         "SELECT i.code, i.pages FROM health_issues i JOIN (SELECT MAX(id) id FROM health_audits WHERE site_id = :s AND status = 'complete') last ON last.id = i.audit_id "

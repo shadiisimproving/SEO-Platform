@@ -430,6 +430,9 @@ def links(engine: Engine, site_id: int | None = None) -> dict:
     return {
         "sites": sites, "gaps": good[:LINK_ROWS], "old": old[:LINK_ROWS], "flagged": flagged[:LINK_ROWS],
         "funnel": {"found": len(everything), "good": len(good), "old": len(old), "flagged": len(flagged), "checking": len(everything) - len(good) - len(old) - len(flagged),
-                   "shared": sum(1 for g in good if g["rival_count"] >= 2)},
+                   "shared": sum(1 for g in good if g["rival_count"] >= 2),
+                   # Good by the file's score, but the app's own check flagged them: never counted or listed as "good" on the
+                   # dashboards (C3, expert test 2026-12-05). The Link gaps tab shows them with the flag.
+                   "app_flagged": sum(1 for g in good if g["app_flag"])},
         "score_scale": scale, "rivals_total": len(rival_ids), "rivals_with_data": len(with_data), "rivals": sorted(every_rival.values(), key=lambda r: r["host"]),
     }

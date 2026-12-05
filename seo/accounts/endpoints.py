@@ -375,6 +375,7 @@ ENDPOINTS: dict[str, tuple[str, str, str]] = {
     "backlinks_api.boosts_delete": ("backlinks", "write", ""),
     "backlinks_api.disavow_file": ("backlinks", "read", ""),
     "backlinks_api.gsc_import": ("backlinks", "write", ""),
+    "backlinks_api.linking_sites": ("backlinks", "read", ""),
     "backlinks_api.reclaim_list": ("backlinks", "read", ""),
     "backlinks_api.reclaim_dismiss": ("backlinks", "write", ""),
     "backlinks_api.summary": ("backlinks today", "read", "all"),

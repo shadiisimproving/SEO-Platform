@@ -35,6 +35,7 @@
     no_leads: { name: "Clicks but no leads", title: "{path}" },
     duplicate: { name: "One page, several addresses", title: "{path}" },
     shown_broken: { name: "Shown but broken", title: "{path}" },
+    wrong_domain: { name: "Links to the wrong domain", title: "{path} has {n} links to the wrong domain ({host})" },
     data_gaps: { name: "Data gaps", title: "Search Console data has gaps" },
     task_result: { name: "Task result", title: "{title}" },
     note_result: { name: "Note result", title: "{title}" },
@@ -125,7 +126,7 @@
     const kind = KIND[f.kind] || { title: "{path}" };
     return fill(kind.fresh && (e.percent === null || e.percent === undefined) ? kind.fresh : kind.title, {
       path: e.path || pathOf(f.page), percent: num(Math.abs(e.percent || 0)), query: f.query || "", day: dayLabel(e.day, true), clicks: num(e.clicks ?? 0), usual: num(Math.round(e.usual ?? 0)),
-      segment: segmentName(e), sign: e.down ? "−" : "+", word: e.label || e.word || "", title: e.title || "", n: num(e.count ?? 0), pos: dec1(e.position), pct: num(e.below_best ?? 0),
+      segment: segmentName(e), sign: e.down ? "−" : "+", word: e.label || e.word || "", title: e.title || "", n: num(e.count ?? 0), pos: dec1(e.position), pct: num(e.below_best ?? 0), host: e.host || "",
     });
   }
   /* One line under the title: the numbers that make it a finding. */
@@ -161,6 +162,7 @@
       case "no_leads": return fill("{c} clicks, {s} visits, 0 leads in {d} days", { c: num(e.clicks), s: num(e.sessions), d: num(e.days) });
       case "duplicate": return fill("{n} addresses · {i} impressions", { n: num(e.count), i: num(e.impressions) });
       case "shown_broken": return `${fill("Shown {i} times this week", { i: num(e.impressions) })} · ${e.causes.map(cause).join(", ")}`;
+      case "wrong_domain": return fill("They point to {host} with your own page addresses, so they're broken", { host: e.host });
       case "data_gaps": return [e.partial?.length ? fill("{n} days partly read", { n: num(e.partial.length) }) : "", e.verify ? fill("{n} days differ from Search Console", { n: num(e.verify.days) }) : ""].filter(Boolean).join(" · ");
       case "rank_drop": case "rank_rise": return fill("Search Console average {a}, last check {b}", { a: dec1(e.position), b: scrapedWord(e) });
       // Only I moved: "You fell below", never "passed you" (SEO review 2026-11-17).
@@ -236,6 +238,7 @@
       case "compete_pages": return fill("Keep {page}", { page: pathOf(e.keep) });
       case "lead_low": return e.share !== null && e.share !== undefined ? fill("{s}% of your leads", { s: num(e.share) }) : "";
       case "shown_broken": return `${t("This week")} · ${e.causes.map(cause).join(", ")}`;
+      case "wrong_domain": return fill("{n} links to {host}", { n: num(e.count), host: e.host });
       case "segment": return fill("Rest of site: {c}", { c: signed(e.others_change) });
       case "slide": return t("Over 8 weeks");
       case "task_result": case "note_result": return e.ready ? "" : reasonOf(f);
@@ -251,7 +254,7 @@
     // Unstable ranking is a chance to win (Quick wins, "To win"), so blue like the other chances since 2026-11-17.
     loss: ["page_down", "dropped_out", "decay", "query_down", "ctr_drop", "brand_split", "slide", "lead_page", "rank_drop", "rival_passed", "long_drop"],
     gain: ["page_up", "rank_rise", "task_result", "note_result"],
-    tech: ["duplicate", "shown_broken", "data_gaps", "compete", "compete_pages", "page_switch"],
+    tech: ["duplicate", "shown_broken", "wrong_domain", "data_gaps", "compete", "compete_pages", "page_switch"],
     info: ["no_demand"],
   };
   const FAMILY_OF = Object.fromEntries(Object.entries(FAMILY).flatMap(([fam, kinds]) => kinds.map((k) => [k, fam])));
@@ -263,7 +266,7 @@
   }
   IN.parts = { subjectOf: (f) => subjectOf(f), kindName: (f) => kindName(f), kindFamily: (f) => kindFamily(f) }; // the Search Dashboard's To do first
   // Kinds about a page: the page is named on top already, so "Page that ranks" would say it twice.
-  const PAGE_IS_SUBJECT = ["dropped_out", "page_down", "page_up", "decay", "lead_page", "lead_low", "compete_pages", "no_leads", "duplicate", "shown_broken", "questions", "page_near", "task_result"];
+  const PAGE_IS_SUBJECT = ["dropped_out", "page_down", "page_up", "decay", "lead_page", "lead_low", "compete_pages", "no_leads", "duplicate", "shown_broken", "wrong_domain", "questions", "page_near", "task_result"];
 
   // Hidden searches are more than half of the change: no listed part is named as its cause (findings stored before 18 Nov).
   const hiddenMost = (e) => Math.abs(e.parts?.hidden || 0) > Math.abs(e.change || 0) / 2;
@@ -362,6 +365,7 @@
     no_leads: "Make the next step clear: a form, a phone number, one plain call to action.",
     duplicate: "Point the other addresses to one with a redirect or a canonical tag.",
     shown_broken: "Fix the page: Google keeps showing it, so visitors land on an error.",
+    wrong_domain: "Edit the page: change each link to your own site's address.",
     data_gaps: "Read those days again from Overview, with Matches Search Console.",
     rank_drop: "Check the page works and what changed, then see who is above it now.",
     rank_rise: "See what changed here, and repeat it on similar pages.",
@@ -1446,7 +1450,10 @@
     "Query losing places": "Requête qui perd des places", "One device or country": "Un appareil ou un pays", "Unstable ranking": "Classement instable", "Brand hides a loss": "La marque cache une perte",
     "Slowly losing places": "Perd lentement des places", "Near page 1 on many searches": "Proche de la page 1 sur beaucoup de recherches", "No page of its own": "Pas de page à elle",
     "Question searches": "Recherches en questions", "Topic without a strong page": "Sujet sans page forte", "Worth tracking": "À suivre", "Page that brings leads": "Page qui apporte des leads",
-    "Clicks but no leads": "Des clics mais pas de leads", "One page, several addresses": "Une page, plusieurs adresses", "Shown but broken": "Affichée mais cassée", "Data gaps": "Trous dans les données",
+    "Clicks but no leads": "Des clics mais pas de leads", "One page, several addresses": "Une page, plusieurs adresses", "Shown but broken": "Affichée mais cassée", "Links to the wrong domain": "Liens vers le mauvais domaine",
+    "{path} has {n} links to the wrong domain ({host})": "{path} a {n} liens vers le mauvais domaine ({host})",
+    "They point to {host} with your own page addresses, so they're broken": "Ils pointent vers {host} avec les adresses de vos propres pages : ils sont cassés",
+    "{n} links to {host}": "{n} liens vers {host}", "Edit the page: change each link to your own site's address.": "Modifiez la page : remplacez chaque lien par l'adresse de votre propre site.", "Data gaps": "Trous dans les données",
     "Task result": "Résultat d'une tâche", "Note result": "Résultat d'une note",
     "{segment}: {sign}{percent}% clicks": "{segment} : {sign}{percent} % de clics", "Non-brand clicks fell {percent}%": "Les clics hors marque ont baissé de {percent} %",
     "Searches with “{word}”": "Recherches avec « {word} »",

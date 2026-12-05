@@ -166,7 +166,8 @@ def content(engine, args) -> Report:
     ]
     report.tables.append(Table("pages", "Pages", [
         C("page", "Page", "url", get=page_address), C("category", "Kind of page", "text", translate=True, width=1.8), C("clicks", "Google clicks", "int"), C("impressions", "Impressions", "int"),
-        C("position", "Position", "position"), C("jump_impressions", "Jump-link impressions", "int"), C("sessions", "Visits", "int"), C("leads", "Leads", "float"), C("ai", "AI visits", "int"),
+        C("ctr", "Click rate", "pct"), C("position", "Position", "position"), C("indexed", "On Google", "bool"), C("words", "Words", "int"), C("updated", "Last updated", "date"),
+        C("jump_impressions", "Jump-link impressions", "int"), C("sessions", "Visits", "int"), C("leads", "Leads", "float"), C("ai", "AI visits", "int"),
     ], pages, total=data.get("total_pages"), key=lambda r: f"{r.get('host') or ''}|{r.get('path') or ''}"))
     _google_days(report, scope, data)
     report.tables.append(Table("social", "Social networks", [C("source", "Network", "text"), C("sessions", "Visits", "int")], data.get("social") or [], empty="No visits from social networks in this period."))

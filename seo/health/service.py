@@ -23,7 +23,7 @@ from sqlalchemy.exc import OperationalError
 from seo.accounts import access
 from seo.core import budget
 from seo.core.errors import Conflict, NotFound, NotOwnSite, Refused, UnknownSite
-from seo.crawl.extract import extract
+from seo.siteaudit.page import read as read_page  # the page's fields and the Site audit's facts (structured data, hreflang)
 from seo.health import audit, sitemaps
 from seo.links import saved_state, service as links_service
 from seo.crawl import sitemap
@@ -278,6 +278,86 @@ def not_indexed_pages(engine: Engine, site_id: int) -> list[str]:
         )]
 
 
+LCP_MAX_AGE_DAYS = 60  # a speed test older than this may no longer be true
+SITE_AUDIT_MAX_AGE_DAYS = 90
+
+
+def slow_pages_measured(engine: Engine, site_id: int) -> tuple[list[str], int | None]:
+    """Real speed. Pages whose newest PageSpeed run (phone) has a Largest Contentful Paint over 2.5 s; and, only when no page
+    has been measured, the whole site's LCP from the newest Clarity download (its Performance overview), else None."""
+    with engine.connect() as conn:
+        rows = conn.execute(text(
+            "SELECT r.url, r.lcp_ms FROM cwv_runs r JOIN (SELECT MAX(id) id FROM cwv_runs WHERE site_id = :s AND strategy = 'mobile' "
+            f"AND ran_at >= UTC_TIMESTAMP(3) - INTERVAL {LCP_MAX_AGE_DAYS} DAY GROUP BY url) n ON n.id = r.id"
+        ), {"s": site_id}).all()
+        if rows:
+            return sorted(url for url, lcp in rows if lcp is not None and lcp > audit.SLOW_LCP_MS), None
+        data = conn.execute(text(
+            "SELECT data FROM clarity_reports WHERE site_id = :s AND kind = 'dashboard' AND period_end >= UTC_DATE() - INTERVAL 120 DAY ORDER BY period_end DESC, id DESC LIMIT 1"
+        ), {"s": site_id}).scalar()
+    perf = (_counts(data).get("performance") or {}) if data else {}
+    lcp = perf.get("lcp_ms")
+    return [], lcp if isinstance(lcp, (int, float)) else None
+
+
+def broken_links_elsewhere(engine: Engine, site_id: int, host: str) -> list[str]:
+    """My pages holding a broken link to another website, from the Links checker's last complete scan."""
+    with engine.connect() as conn:
+        rows = conn.execute(text(
+            "SELECT i.target_url, i.pages FROM link_issues i JOIN (SELECT MAX(id) id FROM link_scans WHERE site_id = :s AND status = 'complete') last "
+            "ON last.id = i.scan_id WHERE i.category = 'broken'"
+        ), {"s": site_id}).all()
+    pages: dict[str, None] = {}
+    for target, held in rows:
+        if host_key(target) == host:
+            continue  # my own site's broken links are this test's own broken_links check
+        for page in (held if isinstance(held, list) else json.loads(held or "[]")):
+            url = page.get("url") if isinstance(page, dict) else page
+            if isinstance(url, str):
+                pages[url] = None
+    return list(pages)
+
+
+def heavy_image_pages(engine: Engine, site_id: int) -> list[str]:
+    """Pages with an image over 100 KB, from the newest complete Site audit of this site, the only reader that weighs images."""
+    with engine.connect() as conn:
+        audit_id = conn.execute(text(
+            f"SELECT MAX(id) FROM site_audits WHERE site_id = :s AND status = 'complete' AND created_at >= UTC_TIMESTAMP(3) - INTERVAL {SITE_AUDIT_MAX_AGE_DAYS} DAY"
+        ), {"s": site_id}).scalar()
+        if audit_id is None:
+            return []
+        rows = conn.execute(text("SELECT url, issues FROM site_audit_pages WHERE audit_id = :a AND issue_count > 0 ORDER BY url"), {"a": audit_id}).all()
+    return [url for url, held in rows if "image_large" in (held if isinstance(held, list) else json.loads(held or "[]"))]
+
+
+def _more_issues(engine: Engine, row, found: audit.Findings, issues: dict, not_indexed: list[str], listed) -> None:
+    """The checks that read what other parts of the app know: the Links checker, speed tests, the Site audit, Search
+    Console's index and the sitemap's orphans."""
+    site_id = row["site_id"]
+    out = broken_links_elsewhere(engine, site_id, row["host"])
+    if out:
+        issues["broken_links_out"] = out
+    slow, site_lcp = slow_pages_measured(engine, site_id)
+    if slow:
+        issues["slow_lcp"] = slow
+    elif site_lcp is not None and site_lcp > audit.SLOW_LCP_MS:
+        issues["slow_lcp_site"] = [row["start_url"]]
+    heavy = heavy_image_pages(engine, site_id)
+    if heavy:
+        issues["heavy_images"] = heavy
+    if not_indexed:  # a canonical naming a page Google left out
+        left_out = {audit.address_key(u) for u in not_indexed}
+        bad = [page for page, target in found.canonicals.items() if audit.canonical_is_bad(found, target, left_out)]
+        if bad:
+            issues["canonical_bad"] = list(dict.fromkeys([*issues.get("canonical_bad", []), *bad]))
+    if listed is not None and found.linked_from:
+        report = audit.internal_links(found, [e.url for e in listed.entries], row["start_url"])
+        orphans = [u for u in report["orphans"] if not audit.is_paginated(u)
+                   and (found.statuses.get(audit.address_key(u)) or [None])[0] == "ok"]  # an error, a redirect, a blocked page are other checks'
+        if orphans:
+            issues["orphan_pages"] = orphans
+
+
 LINKS_IN_CODE = "links_in"  # a health_issues row that holds the internal links report, not a check: page_count stays 0
 
 
@@ -298,6 +378,7 @@ def _end_with_results(
         missing = not_indexed_pages(engine, row["site_id"])
         if missing:
             issues["not_indexed"] = missing
+        _more_issues(engine, row, found, issues, missing, listed)
     site_codes = list(dict.fromkeys(found.site_codes))
     scored = bool(found.pages_seen or site_codes)
     if scored and not scan.stopped:  # a test that stops says what it found by then: it doesn't start asking the website while someone waits
@@ -415,16 +496,16 @@ def run_audit(job, engine: Engine) -> None:
                 )
 
     def on_page(url, result) -> None:
-        fields = None
+        fields = facts = None
         if result.status == "ok" and result.body is not None:
             page = result.final_url or url
             try:
-                fields = extract(result.body, page, charset=result.charset)
+                fields, facts = read_page(result.body, page, charset=result.charset)
                 if host_key(page) == host:  # the internal links report: who links to whom on my own site
                     audit.count_links_in(found, page, extract_links(result.body, page, result.charset), lambda u: host_key(u) == host)
             except (ValueError, RecursionError):  # one page the reader can't take must not end the whole test (F97)
-                fields = None
-        audit.look_at_page(found, url, result, fields, start_url)
+                fields = facts = None
+        audit.look_at_page(found, url, result, fields, start_url, facts)
         audit.note_status(found, url, result, fields)  # what it answered, so the sitemap checks needn't ask again
 
     fetcher = None
@@ -692,7 +773,33 @@ def detail(engine: Engine, audit_id: int) -> dict:
         "site_problems": [{"code": code, "meaning": audit.SITE_CHECKS[code][0]} for code in _counts(row["counts"]).get("site", [])],
         "internal_links": internal_links_report(engine, row["site_id"], links_row),
         "sitemap": sitemap_report(sitemap_row),
+        "speed": speed_report(engine, row["site_id"]),
     }
+
+
+def speed_report(engine: Engine, site_id: int) -> dict:
+    """The Speed card: each measured page's newest phone run (PageSpeed, weekly, top pages by clicks), slowest first, and the
+    whole site's from the newest Clarity download."""
+    from seo.metrics.service import speed_run  # noqa: PLC0415 - metrics reads this module
+
+    with engine.connect() as conn:
+        rows = conn.execute(text(
+            "SELECT r.url, r.strategy, r.performance, r.lcp_ms, r.inp_ms, r.cls, r.field_data, r.field_origin, r.ran_at FROM cwv_runs r "
+            "JOIN (SELECT MAX(id) id FROM cwv_runs WHERE site_id = :s AND strategy = 'mobile' "
+            f"AND ran_at >= UTC_TIMESTAMP(3) - INTERVAL {LCP_MAX_AGE_DAYS} DAY GROUP BY url) n ON n.id = r.id"
+        ), {"s": site_id}).mappings().all()
+        clarity = conn.execute(text(
+            "SELECT data, period_start, period_end FROM clarity_reports WHERE site_id = :s AND kind = 'dashboard' ORDER BY period_end DESC, id DESC LIMIT 1"
+        ), {"s": site_id}).mappings().first()
+    pages = [{"url": r["url"], **speed_run(r), "slow": r["lcp_ms"] is not None and r["lcp_ms"] > audit.SLOW_LCP_MS} for r in rows]
+    pages.sort(key=lambda p: -(p["lcp_ms"] or 0))
+    site = None
+    if clarity:
+        perf = _counts(clarity["data"]).get("performance") or {}
+        if perf.get("lcp_ms") is not None or perf.get("inp_ms") is not None:
+            site = {"lcp_ms": perf.get("lcp_ms"), "inp_ms": perf.get("inp_ms"), "cls": perf.get("cls"),
+                    "from": clarity["period_start"].isoformat(), "to": clarity["period_end"].isoformat()}
+    return {"pages": pages, "slow": sum(1 for p in pages if p["slow"]), "site": site, "line_ms": audit.SLOW_LCP_MS}
 
 
 def sitemap_report(row) -> dict | None:

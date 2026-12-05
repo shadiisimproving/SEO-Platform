@@ -569,3 +569,34 @@ def read_again(engine: Engine, site_id: int) -> dict:
             raise Refused("Tracking is off, so its pages aren't read. Set it to On or Pages only first.")
     suggest.queue_crawl(engine, site_id)
     return reading(engine, site_id)
+
+
+def page_categories(engine: Engine, site_id: int) -> dict[str, str]:
+    """Each page's category, as the site map's By category view places it (breadcrumb, category links, category pages):
+    path -> the name of the category box under the home page. Content's "Visits by page type" uses it instead of the
+    first folder, which put 56% of one site's visits in "Other pages" (expert test 2026-12-05). Pages the map hangs
+    straight off the home page, with nothing under them, are "Other pages"; the home page is "Home page"."""
+    try:
+        answer = site_map(engine, site_id, "category")
+    except Exception:  # noqa: BLE001 - no map (a site never read) means the usual folder types
+        return {}
+    items = answer["boxes"]
+    kids: Counter = Counter(item["parent"] for item in items if item["parent"] is not None)
+    out: dict[str, str] = {}
+    for item in items:
+        if item["kind"] not in ("page", "home") or not item.get("path"):
+            continue
+        if item["kind"] == "home":
+            out[item["path"]] = "Home page"
+            continue
+        top = item
+        while top["parent"] is not None and items[top["parent"]]["parent"] is not None:
+            top = items[top["parent"]]
+        if top["kind"] == "group":  # "Pages with no category", "Articles with no category"
+            name = "Other pages"
+        elif kids[top["id"]]:
+            name = top["label"] or top["path"]  # the page's title, the site's name already taken off ("Visa")
+        else:
+            name = "Other pages"
+        out[item["path"]] = name
+    return out

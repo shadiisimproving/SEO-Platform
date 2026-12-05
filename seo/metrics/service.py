@@ -7,6 +7,7 @@ SQL here writes {leads} for the column a screen adds up and {conv} for the visit
 """
 from __future__ import annotations
 
+import json
 import re
 from collections import defaultdict
 from datetime import date, timedelta
@@ -525,13 +526,25 @@ def channels(scope: Scope) -> dict:
 # ---- Conversions ---------------------------------------------------------------------------------
 
 
-def _categorise(engine: Engine, site_ids: list[int]):
+def _categorise(engine: Engine, site_ids: list[int], use_map: bool = False):
+    """A page's type: the site's own category rules first, then (use_map) the site map's By category view, which reads
+    breadcrumbs and category links, then the page's first folder. The fixed folder types left 56% of one site's visits in
+    "Other pages" (expert test 2026-12-05); the map knows a /visa-.../ post sits in "Visa"."""
     compiled = [(_compile(rule["pattern"]), rule["value"]) for rule in rules(engine, "category", site_ids) if rule["value"]]
+    mapped: dict[int, dict[str, str]] = {}
+    if use_map:
+        from seo.pages.sitemap_tree import page_categories
 
-    def name(path: str) -> str:
+        for site_id in site_ids:
+            mapped[site_id] = {_path(path): label for path, label in page_categories(engine, site_id).items()}
+
+    def name(path: str, site_id: int | None = None) -> str:
         for pattern, value in compiled:
             if pattern.fullmatch(path):
                 return value
+        found = mapped.get(site_id, {}).get(_path(path)) if site_id is not None else None
+        if found and found != "Other pages":
+            return found
         parts = [part for part in path.split("/") if part]
         return "Home page" if not parts else "/" + parts[0] + "/" if len(parts) > 1 else "Other pages"
     return name
@@ -558,10 +571,10 @@ def conversions(scope: Scope) -> dict:
         _add_day(daily, row)
     pages = _page_rows(scope)
     hosts = _hosts(scope)
-    categorise = _categorise(scope.engine, scope.site_ids)
+    categorise = _categorise(scope.engine, scope.site_ids, use_map=True)
     types: dict[str, dict] = defaultdict(lambda: {"sessions": 0, "leads": 0.0, "conv": 0.0, "pages": 0})
     for row in pages:
-        item = types[categorise(row["path"])]
+        item = types[categorise(row["path"], row["site_id"])]
         _add(item, row)
         item["pages"] += 1
     total = _totals(by_channel.values())
@@ -702,13 +715,17 @@ def content(scope: Scope, limit: int = 500) -> dict:
         if _is_ai(row["domain"], ai):
             item = page(row["site_id"], row["path"])
             item["ai"] = (item["ai"] or 0) + int(row["sessions"] or 0)
-    categorise = _categorise(scope.engine, scope.site_ids)
+    categorise = _categorise(scope.engine, scope.site_ids, use_map=True)
+    facts = _page_facts(scope.engine, scope.site_ids, hosts)
     rows = [
         {
-            "host": item["host"], "path": spelling.get(key, item["path"]), "key": item["path"], "category": categorise(item["path"]), "sessions": item["sessions"], "leads": round(item["leads"], 2) if item["leads"] is not None else None,
+            "host": item["host"], "path": spelling.get(key, item["path"]), "key": item["path"], "category": categorise(item["path"], key[0]), "sessions": item["sessions"], "leads": round(item["leads"], 2) if item["leads"] is not None else None,
             "clicks": item["clicks"], "impressions": item["impressions"], "position": round(item["w"] / item["impressions"], 1) if item["impressions"] else None, "ai": item["ai"],
             "jump_impressions": item["jump_impressions"], "jump_clicks": item["jump_clicks"],
             "unknown": _unknown_page(item["path"]),
+            # What content decisions need beside the numbers (expert test 2026-12-05): click rate, length, last update, on Google.
+            "ctr": round(item["clicks"] / item["impressions"], 4) if item["impressions"] and item["clicks"] is not None else None,
+            **facts.get(key, {"words": None, "updated": None, "indexed": None}),
         }
         for key, item in pages.items()
     ]
@@ -720,6 +737,51 @@ def content(scope: Scope, limit: int = 500) -> dict:
         "social": social_networks(scope),
         "hid_rows": _hidden(scope), "gsc_window": gsc_window, "lead_kind": scope.lead_kind,
     }
+
+
+def _page_facts(engine: Engine, site_ids: list[int], hosts: dict[int, str]) -> dict[tuple[int, str], dict]:
+    """(site_id, path) -> words (the app's last read of the page), updated (the page's own "modified" date, else its
+    "published" date) and indexed (Search Console's newest URL inspection: True on Google, False not, None never asked).
+    Blank, never a guess, for a page the app hasn't read or asked about."""
+    from seo.crawl import pagedates
+    from seo.insights.movement import NOT_ON_GOOGLE
+
+    out: dict[tuple[int, str], dict] = {}
+
+    def fact(site_id: int, url: str) -> dict:
+        return out.setdefault((site_id, _path(url)), {"words": None, "updated": None, "indexed": None})
+
+    with engine.connect() as conn:
+        for site_id in site_ids:
+            host = (hosts.get(site_id) or "").lower()
+            if not host:
+                continue
+            bare = host[4:] if host.startswith("www.") else host
+            rows = conn.execute(text(
+                "SELECT p.url, p.word_count, p.extras FROM pages p JOIN domains d ON d.id = p.domain_id "
+                "WHERE d.host IN :hosts AND p.content_hash IS NOT NULL AND (p.last_status IS NULL OR p.last_status = 'ok') ORDER BY p.id"
+            ).bindparams(bindparam("hosts", expanding=True)), {"hosts": [bare, f"www.{bare}"]}).mappings()
+            for row in rows:
+                item = fact(site_id, row["url"])
+                extras = row["extras"]
+                if isinstance(extras, str):
+                    try:
+                        extras = json.loads(extras)
+                    except ValueError:
+                        extras = None
+                extras = extras if isinstance(extras, dict) else {}
+                day = pagedates.page_day(extras.get("modified")) or pagedates.page_day(extras.get("published"))
+                item["words"] = row["word_count"] if item["words"] is None else item["words"]
+                item["updated"] = day.isoformat() if day and item["updated"] is None else item["updated"]
+            for row in conn.execute(text(
+                f"SELECT i.url, (i.verdict IN ('PASS', 'PARTIAL')) on_google, ({NOT_ON_GOOGLE}) off_google FROM gsc_inspections i "
+                "JOIN (SELECT url, MAX(inspected_at) at FROM gsc_inspections WHERE site_id = :s GROUP BY url) n ON n.url = i.url AND n.at = i.inspected_at "
+                "WHERE i.site_id = :s"
+            ), {"s": site_id}).mappings():
+                verdict = True if row["on_google"] else False if row["off_google"] else None
+                if verdict is not None:
+                    fact(site_id, row["url"])["indexed"] = verdict
+    return out
 
 
 def social_networks(scope: Scope) -> list[dict]:

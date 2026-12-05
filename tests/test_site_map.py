@@ -321,3 +321,20 @@ def test_a_listing_page_does_not_take_its_posts_categories():
     listing = b"""<html><body class="archive category"><article class="post category-a"><a rel="category tag" href="/category/a/">A</a></article>
       <article class="post category-b"><a rel="category tag" href="/category/b/">B</a></article></body></html>"""
     assert extract(listing, "https://blog.example/category/a/").extras["place"] == {"crumbs": [], "cats": [], "slugs": []}
+
+
+def test_page_categories_name_each_page_by_the_category_box_it_sits_under(engine, blog):
+    """Content's "Visits by page type" reads this: the category the By category view puts a page in, not its first folder."""
+    cats = sitemap_tree.page_categories(engine, blog)
+    assert cats["/"] == "Home page"
+    assert cats["/clean-filter/"] == "AC articles" and cats["/ac-brands/"] == "AC articles"  # flat addresses, placed by breadcrumb and class
+    assert cats["/category/ac/"] == "AC articles"  # the category page itself is in its own category
+    assert cats["/best-printer/"] == "Printing articles"
+    assert cats["/contact/"] == "Other pages"  # hangs off the home page with nothing under it
+    assert cats["/lonely/"] == "Other pages"  # "Articles with no category" is not a type
+
+
+def test_page_categories_of_a_site_never_read_is_empty(engine):
+    with engine.begin() as conn:
+        own = conn.execute(text("INSERT INTO sites (host, start_url, kind) VALUES ('empty.example', 'https://empty.example/', 'own')")).lastrowid
+    assert sitemap_tree.page_categories(engine, own) == {}

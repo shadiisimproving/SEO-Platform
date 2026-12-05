@@ -53,6 +53,12 @@ def gsc_import():
     return jsonify(gsc_links.import_file(_engine(), _site_arg(request.form.get("site_id")), upload.filename or "links.csv", data))
 
 
+@backlinks_api.get("/backlinks/linking-sites")
+def linking_sites():
+    """Referring domains: Search Console's Top linking sites export, plus the domains of logged and found links."""
+    return jsonify(gsc_links.linking_sites(_engine(), _site_arg(request.args.get("site_id"))))
+
+
 @backlinks_api.get("/backlinks/reclaim")
 def reclaim_list():
     return jsonify(pages=reclaim.list_for_site(_engine(), _site_arg(request.args.get("site_id"))))

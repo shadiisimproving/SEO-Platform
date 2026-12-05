@@ -5,6 +5,7 @@ Only structure is judged: nothing here depends on a word list or on text length 
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from urllib.parse import unquote, urljoin, urlsplit
 
@@ -20,11 +21,31 @@ MAX_PAGES_LISTED = 200
 # character count covers scripts written without spaces, where a whole paragraph can look like one word.
 THIN_CHARACTERS = 200
 THIN_WORDS = 50
+LONG_TITLE = 65  # Google cuts titles near 60 characters; past 65 the end is almost always lost
+DEEP_CLICKS = 3  # clicks from the start page
+SLOW_LCP_MS = 2500  # Google's line for a good Largest Contentful Paint
+# Checks that are about the whole site at once, kept as one row (the start page) but counted as every page.
+WHOLE_SITE_CODES = frozenset({"slow_lcp_site"})
+_PAGINATED = re.compile(r"/(?:page|p|seite|pagina)/\d+/?$", re.IGNORECASE)
+_PAGE_QUERY = re.compile(r"(?:^|&)(?:page|paged|p|pg)=\d+(?:&|$)", re.IGNORECASE)
+
+
+def is_paginated(url: str) -> bool:
+    """Page 2, 3… of a list (/blog/page/2/, ?paged=3). Its title and description repeat page 1's by design, and a sitemap
+    rightly leaves it out, so these never count as duplicates or as missing from the sitemap (expert test 2026-12-05)."""
+    try:
+        parts = urlsplit(url or "")
+    except ValueError:
+        return False
+    return bool(_PAGINATED.search(parts.path) or _PAGE_QUERY.search(parts.query))
 
 # code: (what it means, how much it can cost out of 100 when every page has it, severity)
 CHECKS: dict[str, tuple[str, int, str]] = {
     "broken_pages": ("Error pages", 28, CRIT),
-    "broken_links": ("Broken links", 18, CRIT),
+    "broken_links": ("Broken links inside your site", 18, CRIT),
+    # The Links checker's last complete scan: links to other websites that are broken. Health reads only my own site, so
+    # without this the two screens disagreed ("Broken links" passed here while the checker showed 8, expert test 2026-12-05).
+    "broken_links_out": ("Broken links to other websites", 6, WARN),
     "server_errors": ("Server errors", 16, CRIT),
     "noindex": ("Hidden from search engines", 8, WARN),
     "canonical_elsewhere": ("Canonical points elsewhere", 6, WARN),
@@ -38,6 +59,18 @@ CHECKS: dict[str, tuple[str, int, str]] = {
     "almost_no_text": ("Almost no text", 5, WARN),
     "redirect_chains": ("More than 2 redirects", 3, INFO),
     "slow_pages": ("Slower than 5 seconds", 6, WARN),
+    # Added after the expert test of 2026-12-05 (M1): checks the crawl can make from what it already reads.
+    "long_title": (f"Title over {LONG_TITLE} characters", 1, INFO),
+    "canonical_bad": ("Canonical points to a page that isn't indexed or redirects", 6, WARN),
+    "orphan_pages": ("Sitemap pages no page links to", 3, WARN),
+    "schema_errors": ("Structured data that can't be read", 3, WARN),
+    "hreflang_problems": ("Language links (hreflang) with problems", 3, WARN),
+    "deep_pages": (f"More than {DEEP_CLICKS} clicks from the start page", 2, INFO),
+    # From the last Site audit of this site that weighed its images: only where the size is known.
+    "heavy_images": ("Images over 100 KB", 2, INFO),
+    # Real speed: PageSpeed per page (Google's real visitors when it has them), else the whole site's from a Clarity download.
+    "slow_lcp": ("Main content slow to show (LCP over 2.5 s)", 10, WARN),
+    "slow_lcp_site": ("Whole site slow for real visitors (LCP over 2.5 s)", 8, WARN),
     # From Search Console's URL inspection, not from the crawl (SEO-expert test 2026-12-05): a site scored 95 with 17% of its
     # pages "crawled, not indexed". Pages Google left out on purpose of the owner (noindex, redirect) are not counted.
     "not_indexed": ("Not indexed by Google", 20, WARN),
@@ -94,6 +127,9 @@ class Findings:
     # What each address of my site answered in this test, for the sitemap checks: page key -> [kind, detail]. Kinds: ok
     # (indexable), noindex, canonical (detail: where to), redirect (detail: where to), broken (detail: the HTTP code), unknown.
     statuses: dict[str, list] = field(default_factory=dict)  # keyed by address_key
+    canonicals: dict[str, str] = field(default_factory=dict)  # page -> the other page its canonical names
+    hreflang: dict[str, list] = field(default_factory=dict)  # page -> [[code, address]], only pages that have any
+    depth: dict[str, int] = field(default_factory=dict)  # page key -> clicks from the start page, as the crawl first found it
 
     def add(self, code: str, url: str) -> None:
         self.by_code.setdefault(code, []).append(url)
@@ -101,13 +137,14 @@ class Findings:
     def to_json(self) -> dict:
         """Saved with the crawl's own state and at the same moment, so a chunk repeated after a kill can't count a page twice."""
         return {"pages_seen": self.pages_seen, "by_code": self.by_code, "site_codes": self.site_codes, "titles": self.titles, "metas": self.metas, "looked_at": sorted(self.looked_at),
-                "links_in": self.links_in, "link_names": self.link_names, "linked_from": sorted(self.linked_from), "statuses": self.statuses}
+                "links_in": self.links_in, "link_names": self.link_names, "linked_from": sorted(self.linked_from), "statuses": self.statuses,
+                "canonicals": self.canonicals, "hreflang": self.hreflang, "depth": self.depth}
 
     @classmethod
     def from_json(cls, data: dict) -> Findings:
         return cls(data["pages_seen"], data["by_code"], data["site_codes"], data["titles"], data["metas"], set(data["looked_at"]),
                    dict(data.get("links_in") or {}), dict(data.get("link_names") or {}), set(data.get("linked_from") or []),  # saved before links were counted: none
-                   dict(data.get("statuses") or {}))
+                   dict(data.get("statuses") or {}), dict(data.get("canonicals") or {}), dict(data.get("hreflang") or {}), dict(data.get("depth") or {}))
 
     def first_look(self, url: str) -> bool:
         """Each page counts once, however many links or redirects lead to it."""
@@ -134,9 +171,14 @@ def count_links_in(found: Findings, page: str, links: list[str], on_site) -> Non
         key = page_key(normal)
         if key != source:
             targets.setdefault(key, normal)
+    level = found.depth.get(source)
+    if level is None and not found.depth:  # the first page read is the start page
+        level = found.depth[source] = 0
     for key, normal in targets.items():
         found.links_in[key] = found.links_in.get(key, 0) + 1
         found.link_names.setdefault(key, normal)
+        if level is not None and key not in found.depth:  # pages are read breadth first, so the first depth is the shortest
+            found.depth[key] = level + 1
 
 
 FEW_LINKS_IN = 2  # an important page with this many pages or fewer linking to it
@@ -189,7 +231,7 @@ def robots_words(*values: str | None) -> set[str]:
     return words
 
 
-def look_at_page(found: Findings, url: str, result: FetchResult, fields: PageFields | None, start_url: str) -> None:
+def look_at_page(found: Findings, url: str, result: FetchResult, fields: PageFields | None, start_url: str, facts: dict | None = None) -> None:
     """Judges one answer. A page the crawl skipped or couldn't judge lowers nothing: robots.txt said no, it blocked us, it isn't a web page."""
     is_start = page_key(url) == page_key(start_url)
     status = result.status
@@ -219,10 +261,22 @@ def look_at_page(found: Findings, url: str, result: FetchResult, fields: PageFie
             found.site_codes.append("start_page_noindex")
     if fields.canonical and _points_elsewhere(fields.canonical, page):
         found.add("canonical_elsewhere", page)
+        try:
+            found.canonicals[page] = urljoin(page, fields.canonical)
+        except ValueError:
+            pass
     if not fields.title:
         found.add("no_title", page)
     else:
         found.titles.setdefault(fields.title.casefold(), []).append(page)
+        if len(fields.title) > LONG_TITLE:
+            found.add("long_title", page)
+    if facts:
+        if facts.get("schema_invalid"):
+            found.add("schema_errors", page)
+        pairs = [[p.get("code") or "", p.get("url") or ""] for p in facts.get("hreflang") or []]
+        if pairs:
+            found.hreflang[page] = pairs[:60]
     if not fields.meta_description:
         found.add("no_meta", page)
     else:
@@ -295,16 +349,49 @@ def add_link_results(found: Findings, scan: ScanResult, on_site) -> None:
 
 
 def finish(found: Findings) -> dict[str, list[str]]:
-    """Every code with the distinct pages it affects."""
-    for pages_with_title in found.titles.values():
-        if len(pages_with_title) > 1:
-            for url in pages_with_title:
-                found.add("duplicate_title", url)
-    for pages_with_meta in found.metas.values():
-        if len(pages_with_meta) > 1:
-            for url in pages_with_meta:
-                found.add("duplicate_meta", url)
+    """Every code with the distinct pages it affects. Page 2, 3… of a list never count as duplicates of page 1."""
+    for code, groups in (("duplicate_title", found.titles), ("duplicate_meta", found.metas)):
+        for pages in groups.values():
+            pages = [url for url in pages if not is_paginated(url)]
+            if len(pages) > 1:
+                for url in pages:
+                    found.add(code, url)
+    for page, target in found.canonicals.items():
+        if canonical_is_bad(found, target):
+            found.add("canonical_bad", page)
+    for page in hreflang_problems(found):
+        found.add("hreflang_problems", page)
+    for key, level in found.depth.items():
+        if level > DEEP_CLICKS and key in found.linked_from:  # only pages that were read and answered
+            found.add("deep_pages", found.link_names.get(key, key))
     return {code: list(dict.fromkeys(urls)) for code, urls in found.by_code.items()}
+
+
+def canonical_is_bad(found: Findings, target: str, not_indexed: set[str] | None = None) -> bool:
+    """The page a canonical names redirects, gives an error or is noindex (as this test saw it), or Google left it out."""
+    state = (found.statuses.get(address_key(target)) or [None])[0]
+    if state in ("redirect", "broken", "noindex"):
+        return True
+    return bool(not_indexed) and address_key(target) in not_indexed
+
+
+def hreflang_problems(found: Findings) -> list[str]:
+    """Pages whose language links have a wrong code, don't name the page itself, or name a page that doesn't link back
+    (only judged for a page this test read), or name a page that redirects or gives an error."""
+    from seo.siteaudit.page import hreflang_problem  # noqa: PLC0415 - the Site audit's own rule, so both screens agree
+
+    keys = {page_key(page): pairs for page, pairs in found.hreflang.items()}
+    bad = []
+    for page, pairs in found.hreflang.items():
+        own = page_key(page)
+        targets = {page_key(url) for _, url in pairs if url}
+        wrong = any(hreflang_problem(code) for code, _ in pairs)
+        no_self = own not in targets
+        no_return = any(target in keys and own not in {page_key(u) for _, u in keys[target] if u} for target in targets if target != own)
+        dead = any((found.statuses.get(address_key(url)) or [None])[0] in ("redirect", "broken") for _, url in pairs if url)
+        if wrong or no_self or no_return or dead:
+            bad.append(page)
+    return bad
 
 
 def sitemap_cost(sitemap: dict | None) -> float:
@@ -333,7 +420,7 @@ def score(issues: dict[str, list[str]], site_codes: list[str], pages_seen: int, 
     for code, urls in issues.items():
         if code in CHECKS and CHECKS[code][1] and urls:  # a check that weighs nothing is only listed
             found_something = True
-            share = min(1.0, len(urls) / pages)
+            share = 1.0 if code in WHOLE_SITE_CODES else min(1.0, len(urls) / pages)
             total -= CHECKS[code][1] * math.sqrt(share)
     for code in dict.fromkeys(site_codes):
         total -= SITE_CHECKS[code][1]

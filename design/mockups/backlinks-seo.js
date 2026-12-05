@@ -133,6 +133,20 @@
     return `<span class="nowrap">${UI.dec(v.value)} ${mark}</span>`;
   }
   const authorityCell = (b) => scoreCell(linkScore(b));
+  /* The link's rel as the last check read it (expert test 2026-12-05): most bought press links should say sponsored, and a
+     nofollow or sponsored link passes little ranking value. "—" until a check has read the page. */
+  function relCell(b) {
+    const c = b.check || {}, reasons = c.reasons || [];
+    const rel = String(c.rel || "").toLowerCase().split(/\s+/);
+    const words = [];
+    if (rel.includes("sponsored") || reasons.includes("sponsored")) words.push(["Sponsored", "sponsored"]);
+    if (rel.includes("nofollow") || reasons.includes("nofollow") || (c.is_nofollow && !rel.includes("sponsored") && !rel.includes("ugc"))) words.push(["Nofollow", "nofollow"]);
+    if (rel.includes("ugc") || reasons.includes("ugc")) words.push(["UGC", "ugc"]);
+    if (reasons.includes("page_nofollow")) words.push(["Nofollow (whole page)", "page_nofollow"]);
+    if (words.length) return words.map(([w, r]) => `<span class="tag warn" data-tip="${esc(t(REASON_TIPS[r] || ""))}" tabindex="0">${esc(t(w))}</span>`).join(" ");
+    if (c.is_nofollow === false) return `<span class="sec">${esc(t("Followed"))}</span>`;
+    return '<span class="muted">—</span>';
+  }
 
   const looksSpammy = (b) => (b.check?.outbound_links || 0) > MANY_OUTBOUND || window.BacklinkCleaner.isSpamScore(b.spam);
 
@@ -682,7 +696,7 @@
   const FILTER_WORDS = { lost: "Lost", useful: "Useful", visits: "Sends visits", noindex: "Linking page not indexed", useless: "Not useful" };
   const SHOW_WORDS = { all: "All links", mediators: "Mediators", found: "Links you didn't add", reclaim: "Gone pages" };
   /* The links table's columns, as mockup.js draws them: [key, heading(s), shown by default]. The source page always shows. */
-  const COLS = [["target", ["Target"], true], ["keyword", ["Keyword"], false], ["anchor", ["Anchor type"], false], ["status", ["Status"], true], ["authority", ["Authority"], true],
+  const COLS = [["target", ["Target"], true], ["keyword", ["Keyword"], false], ["anchor", ["Anchor type"], false], ["status", ["Status"], true], ["rel", ["Link type"], true], ["authority", ["Authority"], true],
     ["traffic", ["Site traffic"], false], ["visits", ["Visits"], true], ["leads", ["Leads"], false], ["cost", ["Cost per visit"], false], ["mediator", ["Mediator", "Mediator"], false]];
   const EMPTY_CELL = /^[\s—–-]*$/;
 
@@ -698,6 +712,13 @@
     ].filter(Boolean);
   }
 
+  /* Authority stays "—" while Open PageRank refuses its key (expert test 2026-12-05, M6): said here, with the way to fix it. */
+  function authorityNote() {
+    const c = (window.CONNECTIONS || []).find((x) => x.id === "openpagerank");
+    if (!c || c.status !== "failing") return "";
+    return `<p class="note warn bl-opr-note">${UI.icon("triangle-alert")}<span>${esc(t("Authority isn't looked up: Open PageRank refused its key."))}${c.error ? UI.tip(c.error) : ""} <a href="#settings">${esc(t("Fix it in Settings"))}</a></span></p>`;
+  }
+
   function answerHtml(all) {
     const rows = needsYou(all);
     const head = rows.length
@@ -706,7 +727,7 @@
     // On a phone the first three rows show and the rest wait behind "Show N more", so a link row still fits on the first screen.
     const list = rows.map((r, i) => `<li class="bl-need${i >= 3 ? " bl-need-more" : ""}" data-need="${r.key}"><span class="bl-need-mark">${r.mark}</span><span class="bl-need-word">${esc(t(r.word))}</span><b class="bl-need-n tabular">${UI.num(r.n)}</b><button type="button" class="btn btn-small" data-bl-go="${r.key}">${esc(t(r.act))}</button></li>`).join("");
     const more = rows.length > 3 ? `<li class="bl-need-toggle"><button type="button" class="link-btn" data-bl-needs-more aria-expanded="${SIMPLE.needsOpen}">${esc(t("Show {n} more").replace("{n}", UI.num(rows.length - 3)))}</button></li>` : "";
-    return `<section class="card bl-answer" aria-label="${esc(t("What needs you"))}">${head}${list ? `<ul class="bl-needs${SIMPLE.needsOpen ? " open" : ""}">${list}${more}</ul>` : ""}</section>`;
+    return `<section class="card bl-answer" aria-label="${esc(t("What needs you"))}">${head}${list ? `<ul class="bl-needs${SIMPLE.needsOpen ? " open" : ""}">${list}${more}</ul>` : ""}${authorityNote()}</section>`;
   }
 
   /* An answer row's action: the section, the list and the filter that show those links, then the keyboard goes to the list. */
@@ -919,7 +940,7 @@
     init(ui, helpers) { UI = ui; H = helpers; bind(); sample(); watchPage(); TP.on(PAGES.sites, () => UI.render()); TP.on(PAGES.reclaim, () => UI.render()); },
     noteSite: (host, facts) => { if (host && facts) S.sites.set(host, facts); },
     filterRows, filterChips, viewSwitch, trafficTotals, byWebsite, websiteTable, searchBox, resetPages, sortRows, sortHead, nextSort, PAGES, trafficHead, trafficCell, anchorTag, anchorWord, anchorOptions,
-    badge, liveNote, authorityCell, authorityOf, authoritySort, scoreCell, panelBlocks, repaint, foundTools, foundButton, foundSeen, reclaimBody, reclaimCount, budgetBar, duplicateNote,
+    badge, liveNote, authorityCell, relCell, authorityOf, authoritySort, scoreCell, panelBlocks, repaint, foundTools, foundButton, foundSeen, reclaimBody, reclaimCount, budgetBar, duplicateNote,
     answerHtml, needsYou, goTo, // the Links Dashboard's What needs you, and its rows' way into Backlinks (dash-market.js)
     forget: () => { S.reclaim.clear(); S.budgets.clear(); S.effects.clear(); },
   };
@@ -946,7 +967,7 @@
     "Page-wide nofollow.": "Nofollow sur toute la page.",
     "Marked nofollow.": "Marqué nofollow.",
     "Marked sponsored.": "Marqué sponsored.",
-    "Marked ugc.": "Marqué ugc.",
+    "Marked ugc.": "Marqué ugc.", "Link type": "Type de lien", "Authority isn't looked up: Open PageRank refused its key.": "L'autorité n'est pas cherchée : Open PageRank refuse sa clé.", "Fix it in Settings": "La corriger dans les Réglages", "Sponsored": "Sponsorisé", "Nofollow": "Nofollow", "UGC": "UGC", "Nofollow (whole page)": "Nofollow (toute la page)", "Followed": "Suivi",
     "Main version is another page.": "La version principale est une autre page.",
     "Links to 100+ sites.": "Pointe vers plus de 100 sites.",
     "Counted by Google?": "Compté par Google ?",

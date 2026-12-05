@@ -2013,5 +2013,8 @@ Object.assign(window.FR, {
  "This file is too large. The limit is 25 MB.": "Ce fichier est trop lourd. La limite est de 25 Mo.",
  "Claude declined to answer this one.": "Claude a refusé de répondre à celle-ci.",
  "Choose the day this note is about.": "Choisissez le jour concerné par cette note.",
- "About {n} clicks a month at stake": "Environ {n} clics par mois en jeu"
+ "About {n} clicks a month at stake": "Environ {n} clics par mois en jeu",
+ // Site health and page detail speed (expert test 2026-12-05)
+ "Google's shared free limit is used up, so speed isn't measured. Add a free PageSpeed key to measure your pages every week.": "La limite gratuite partagée de Google est atteinte : la vitesse n'est pas mesurée. Ajoutez une clé PageSpeed gratuite pour mesurer vos pages chaque semaine.",
+ "PageSpeed Insights measures your home page and your 20 pages with the most clicks every week. With no key Google's shared free limit is often used up: add a free key in Settings.": "PageSpeed Insights mesure chaque semaine votre page d'accueil et vos 20 pages les plus cliquées. Sans clé, la limite gratuite partagée de Google est souvent atteinte : ajoutez une clé gratuite dans les Réglages."
 });
