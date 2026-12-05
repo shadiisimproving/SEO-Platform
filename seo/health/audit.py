@@ -77,6 +77,13 @@ CHECKS: dict[str, tuple[str, int, str]] = {
     # Listed so a page hidden by a wrong Disallow line shows somewhere, but never scored: blocking /admin is often meant.
     "robots_blocked": ("Blocked by robots.txt", 0, INFO),
 }
+
+# Checks added after the expert test of 2026-12-05. A test saved before them never ran them, so the screen must not
+# list them as "passed" for that test: tests saved since record what they ran in counts["ran"].
+ADDED_2026_12 = frozenset({
+    "broken_links_out", "long_title", "canonical_bad", "orphan_pages", "schema_errors", "hreflang_problems", "deep_pages",
+    "heavy_images", "slow_lcp", "slow_lcp_site", "not_indexed",
+})
 # Problems with the whole site: a fixed cost, and an alert on their own.
 SITE_CHECKS: dict[str, tuple[str, int]] = {
     "start_page_down": ("Start page didn't load", 60),

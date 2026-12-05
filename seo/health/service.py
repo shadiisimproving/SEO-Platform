@@ -386,7 +386,7 @@ def _end_with_results(
         if problem:
             site_codes.append(problem)
     status, reason, error = ("stopped", "user", None) if scan.stopped else ("complete", None, None) if scored else ("failed", None, f"No page could be read: {_why_nothing_was_read(scan)}"[:500])
-    counts = {"pages_seen": found.pages_seen, "issues": {code: len(urls) for code, urls in issues.items()}, "site": site_codes}
+    counts = {"pages_seen": found.pages_seen, "issues": {code: len(urls) for code, urls in issues.items()}, "site": site_codes, "ran": sorted(audit.CHECKS)}
     if sitemap_report and not scan.stopped:
         counts["issues"].update(sitemap_report["counts"])  # the real count, not only the rows kept
         counts["sitemap"] = sitemaps.summary(sitemap_report)
@@ -756,13 +756,15 @@ def detail(engine: Engine, audit_id: int) -> dict:
         before = _comparable_before(conn, row) if row["status"] == "complete" else None  # the same comparison the alerts made
     previous = _counts(before["counts"]).get("issues", {}) if before else {}
     found = {i["code"]: i for i in issues}
+    stored = _counts(row["counts"]).get("ran")
+    ran = set(stored) if stored is not None else set(audit.CHECKS) - audit.ADDED_2026_12  # older tests: only the checks of their time
     checks = []
     for code, (meaning, weight, severity) in audit.CHECKS.items():
         item = found.get(code)
         pages = (item["pages"] if isinstance(item["pages"], list) else json.loads(item["pages"] or "[]")) if item else []
         checks.append({
             "code": code, "meaning": meaning, "severity": severity, "weight": weight, "count": item["page_count"] if item else 0, "pages": pages,
-            "previous": previous.get(code, 0) if before else None,
+            "previous": previous.get(code, 0) if before else None, "ran": code in ran or code in found,
         })
     checks.sort(key=lambda c: (c["count"] == 0, -c["weight"]))
     return {

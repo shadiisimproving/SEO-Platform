@@ -94,9 +94,11 @@
     }
     const list = c.all.map((row) => {
       const v = row.engines[c.e] || {}, m = v.main;
-      const now = m?.status === "ok" ? (m.p || Infinity) : null;
+      // Same rule as the Top 10 card: a position we aren't sure of (tools disagree, old check) sits on its own rung, not in Top 3.
+      const unsure = m?.status === "ok" && Boolean(m.p) && "trust" in v && !v.trust;
+      const now = unsure ? null : m?.status === "ok" ? (m.p || Infinity) : null;
       const was = known(v.was) ? v.was : v.move === "new" || v.move === "out" ? Infinity : null;
-      return { row, now, was: v.move ? was : null };
+      return { row, now, was: v.move ? was : null, unsure };
     });
     return { state: "ok", list, nowWord: t("Last check"), wasWord: t("Check before"), source: "ours" };
   }
@@ -111,6 +113,8 @@
       const rungs = r.source === "ours" ? RUNGS_OURS : RUNGS_GSC;
       const count = (field, lo, hi) => r.list.filter((x) => known(x[field]) && x[field] > lo && x[field] <= hi).length;
       const counts = rungs.map(([label, lo, hi]) => [label, count("now", lo, hi), count("was", lo, hi)]);
+      const unsure = r.list.filter((x) => x.unsure).length;
+      if (unsure) counts.push(["Not sure", unsure, 0]);
       const max = Math.max(1, ...counts.flatMap(([, a, b]) => [a, b]));
       const compared = r.list.filter((x) => known(x.was)).length;
       body = !counts.some(([, a, b]) => a || b) ? `<p class="cb-s">${t("No positions yet. Press Refresh to check them.")}</p>`
@@ -409,7 +413,7 @@
   const words = {
     "only when sure": "seulement si sûr", "{n} not sure": "{n} pas sûrs",
     "Counted only when sure: the main tool's check is under 14 days old, two tools agree, or Search Console's average is within 5 places.": "Compté seulement si sûr : le contrôle de l'outil principal a moins de 14 jours, deux outils sont d'accord, ou la moyenne Search Console est à 5 places près.",
-    "Keyword positions": "Positions des mots-clés", "Biggest moves": "Plus gros mouvements", "Going down": "En baisse", "Lower": "Plus bas", "Lower or not found": "Plus bas ou absent",
+    "Keyword positions": "Positions des mots-clés", "Biggest moves": "Plus gros mouvements", "Going down": "En baisse", "Lower": "Plus bas", "Lower or not found": "Plus bas ou absent", "Not sure": "Pas sûr",
     "Week to {day}": "Semaine au {day}", "Last check": "Dernier contrôle", "Check before": "Contrôle précédent", "Our checks": "Nos contrôles", "was": "avant",
     "No Search Console data yet.": "Pas encore de données Search Console.", "No positions yet. Press Refresh to check them.": "Pas encore de positions. Appuyez sur Actualiser pour les contrôler.",
     "No keyword moved since the period before.": "Aucun mot-clé n'a bougé depuis la période précédente.", "Nothing went up.": "Rien n'est monté.", "New": "Nouveau", "Lost": "Perdu",

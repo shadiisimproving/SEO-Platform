@@ -75,7 +75,7 @@
     "Our check": "Notre contrôle", "our checks": "nos contrôles", "Checked by": "Contrôlé par", "Rankings from engines' own tools and our own checks": "Positions venant de l'outil de chaque moteur et de nos propres contrôles",
     "Not confirmed yet": "Pas encore confirmé", "First check with this tool, and nothing to compare it with yet.": "Premier contrôle avec cet outil, et rien encore pour le comparer.",
     "A competitor is cited instead": "Un concurrent est cité à la place", "No AI Overview on this search": "Pas d'aperçu IA sur cette recherche", "The check couldn't read the AI Overview": "Le contrôle n'a pas pu lire l'aperçu IA",
-    "vs last check": "vs dernier contrôle", "No change": "Pas de changement", "First check": "Premier contrôle", "Only one check so far: nothing to compare yet.": "Un seul contrôle pour l'instant : rien à comparer.",
+    "vs last check": "vs dernier contrôle", "No Change column yet.": "Pas encore de colonne Variation.", "No change": "Pas de changement", "First check": "Premier contrôle", "Only one check so far: nothing to compare yet.": "Un seul contrôle pour l'instant : rien à comparer.",
     "Checking with {tool}…": "Contrôle avec {tool}…", "Checking…": "Contrôle en cours…", "Waiting for its first check": "En attente de son premier contrôle",
     "{n} up": "{n} en hausse", "{n} down": "{n} en baisse", "{n} new in top 10": "{n} nouveaux dans le top 10", "Nothing moved": "Rien n'a bougé", "Show them": "Les afficher", "This Refresh": "Cette actualisation",
     "Uses {n} of your {left} free {tool} searches": "Utilise {n} de vos {left} recherches {tool} gratuites", "Uses {n} of your {left} free {tool} search": "Utilise {n} de vos {left} recherches {tool} gratuites",
@@ -481,16 +481,18 @@
      line above the table says why, instead of "— tool changed" on every row (Fable expert test 2026-12-05). */
   const noCompare = (view) => Boolean(view?.main) && (view.change === null || view.change === undefined) && !view.move;
   function changeHint(rows) {
-    K.changeQuiet = false;
+    K.changeQuiet = false; K.changeHidden = false;
     if (state.engine === "all") return "";
     const e = engineOf(), checked = rows.filter((row) => row.engines[e]?.main);
     const none = checked.filter((row) => noCompare(row.engines[e])).length;
     if (!checked.length || none * 2 <= checked.length) return "";
     K.changeQuiet = true;
+    K.changeHidden = none === checked.length; // not one row can compare: the column only takes room from the AI column
     const main = K.settings?.main_tool;
     const words = main ? t("Change is empty on {n} of {m} keywords: no earlier check by the same tool to compare with. It fills in from the next check with {tool}, the main tool.").replace("{tool}", t(main))
       : t("Change is empty on {n} of {m} keywords: no earlier check by the same tool to compare with. Pick a main tool in Settings so every check compares with the last one.");
-    return `<p class="note kw-change-hint">${icon("info")}<span>${esc(words.replace("{n}", num(none)).replace("{m}", num(checked.length)))}</span></p>`;
+    const lead = K.changeHidden ? `${t("No Change column yet.")} ` : "";
+    return `<p class="note kw-change-hint">${icon("info")}<span>${esc(lead + words.replace("{n}", num(none)).replace("{m}", num(checked.length)))}</span></p>`;
   }
   function changeCell(view) {
     const c = view.change;
@@ -687,7 +689,7 @@
       : `${OWN_TOOL[e] ? `<td class="c" data-label="${OWN_TOOL[e]} · ${t(K.worldCol ? "in its country" : "avg position")}">${ownCell(view, row, e)}</td>` : ""}
          ${K.showWorld ? `<td class="c" data-label="${t("All countries")}">${worldCell(view)}</td>` : ""}
          <td data-label="${t("Our check")}">${scrapedCell(row, e)}</td>
-         <td class="c" data-label="${t("Change")}">${changeCell(view)}</td>
+         ${K.changeHidden ? "" : `<td class="c" data-label="${t("Change")}">${changeCell(view)}</td>`}
          ${colVol(e) ? `<td class="c" data-label="${t("Impressions (28 days)")}">${impressionsOf(row, e) === null ? '<span class="muted dash">—</span>' : e === "google" && row.other_spellings ? `<span class="tabular" data-tip="${esc(t("Includes other spellings of it, such as without accents."))}">${num(impressionsOf(row, e))}<sup class="kw-spell" aria-hidden="true">*</sup><span class="sr"> (${esc(t("Includes other spellings of it, such as without accents."))})</span></span>` : num(impressionsOf(row, e))}</td>` : ""}
          ${colSv() ? `<td class="c" data-label="${t("Volume")}">${volCell(row)}</td>` : ""}
          ${state.cols.trend ? `<td data-label="${t("Trend")}">${trend}</td>` : ""}
@@ -718,7 +720,7 @@
       ? shownEngines().map(([id, label]) => `<th scope="col"><span class="th-engine">${logo(id, 16)}${label}</span></th>`).join("")
       : `${OWN_TOOL[e] ? sortHeader("own", OWN_TOOL[e], "c", t(K.worldCol ? "in its country" : "avg position"), [K.worldCol ? t("Search Console's average position in the keyword's own country.") : UI.def?.(UI.defKey?.("avg position")) || "", t(TWO_SOURCES)].filter(Boolean).join(" "), true) : ""}
          ${K.showWorld ? sortHeader("world", t("All countries"), "c", t("avg position"), t("Search Console's average position across every country.")) : ""}
-         ${sortHeader("pos", t("Our check"), "", "", [UI.def?.(UI.defKey?.("Scraped results")) || "", OWN_TOOL[e] ? t(TWO_SOURCES) : ""].filter(Boolean).join(" "))}${sortHeader("chg", t("Change"), "c", t("vs last check"))}
+         ${sortHeader("pos", t("Our check"), "", "", [UI.def?.(UI.defKey?.("Scraped results")) || "", OWN_TOOL[e] ? t(TWO_SOURCES) : ""].filter(Boolean).join(" "))}${K.changeHidden ? "" : sortHeader("chg", t("Change"), "c", t("vs last check"))}
          ${colVol(e) ? sortHeader("vol", t("Impressions"), "c", e === "google" ? t("28 days") : t(OWN_TOOL[e]), e === "google" ? `${t("Search Console impressions, last 28 days. Exact volume isn't available for free.")}${K.noVol && !state.cols.vol ? ` ${t("No search volume yet, so impressions show here. Add a file or get Bing's in Volumes.")}` : ""}` : "") : ""}
          ${colSv() ? sortHeader("sv", t("Volume"), "c", t("a month"), t("Searches a month, with where the number comes from: Bing (Bing's own searches) or a file you added. Never Search Console's impressions, and never Google's volume unless the file is.")) : ""}
          ${state.cols.trend ? `<th scope="col">${t("Trend")}</th>` : ""}${state.cols.page ? `<th scope="col"><span data-tip="${esc(t("The page our check found. Search Console's most-shown page over 28 days is another one."))}">${t("Page")}</span></th>` : ""}${showCol("ai", e) ? `<th scope="col">${t("AI")}</th>` : ""}`;

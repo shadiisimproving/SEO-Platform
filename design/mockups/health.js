@@ -511,12 +511,13 @@
   function checksCard(d) {
     const { t, icon, num, status, esc } = UI;
     const compared = comparison(d).kind === "change";
-    const found = d.checks.filter((c) => c.count > 0), clean = d.checks.filter((c) => c.count === 0);
+    const found = d.checks.filter((c) => c.count > 0), clean = d.checks.filter((c) => c.count === 0 && c.ran !== false), notRun = d.checks.filter((c) => c.count === 0 && c.ran === false);
     const cleanRow = (c) => { const sev = c.severity === "crit" ? "crit" : c.severity === "warn" ? "warn" : "info"; return `<li><span class="ht-clean-what">${esc(t(c.meaning))}</span><span class="ht-check-sev">${status(sev, t(SEVERITY[sev]))}</span>${compared && c.previous ? `<span class="ht-check-change">${changeCell(c, compared)}</span>` : ""}</li>`; };
     return `<section class="card ht-checks">
       <div class="card-head"><h2>${t("Checks")}</h2><span class="end small muted">${num(found.length)} ${t("with problems")}</span></div>
       ${found.length ? `<div class="ht-check-heads small muted" aria-hidden="true"><span>${t("Problem")}</span><span>${t("Severity")}</span><span>${t("Pages")}</span><span>${t("Since last test")}</span></div>${found.map((c) => checkRow(c, compared)).join("")}` : `<p class="lc-none small sec">${t("No problems found.")}</p>`}
       ${clean.length ? `<details class="ht-clean" data-ht-check="clean" ${ht.openChecks.has("clean") ? "open" : ""}><summary>${icon("chevron-right", "ht-chev")}${num(clean.length)} ${t(clean.length === 1 ? "check passed" : "checks passed")}<span class="small muted ht-clean-names">: ${esc(clean.map((c) => t(c.meaning)).join(", "))}</span></summary><ul class="ht-clean-list">${clean.map(cleanRow).join("")}</ul></details>` : ""}
+      ${notRun.length ? `<p class="small muted ht-not-run">${icon("clock", "ht-chev")}${num(notRun.length)} ${t(notRun.length === 1 ? "new check runs at the next test" : "new checks run at the next test")}: ${esc(notRun.map((c) => t(c.meaning)).join(", "))}</p>` : ""}
     </section>`;
   }
 
@@ -1133,6 +1134,8 @@
     "No problems found.": "Aucun problème trouvé.",
     "check passed": "vérification réussie",
     "checks passed": "vérifications réussies",
+    "new check runs at the next test": "nouvelle vérification faite au prochain test",
+    "new checks run at the next test": "nouvelles vérifications faites au prochain test",
     "Stopped by you": "Arrêté par vous",
     "How": "Comment",
     "Score": "Score",

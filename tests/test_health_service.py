@@ -1433,8 +1433,22 @@ def test_detail_lists_every_check_with_its_meaning_found_ones_first(world):
     assert {c["code"] for c in data["checks"]} == set(audit.CHECKS)
     check = data["checks"][0]
     assert check == {
-        "code": "no_meta", "meaning": audit.CHECKS["no_meta"][0], "severity": "info", "weight": 3, "count": 1, "pages": ["https://shop.example/a"], "previous": None,
+        "code": "no_meta", "meaning": audit.CHECKS["no_meta"][0], "severity": "info", "weight": 3, "count": 1, "pages": ["https://shop.example/a"], "previous": None, "ran": True,
     }
+
+
+def test_a_test_saved_before_the_new_checks_does_not_claim_they_passed(world):
+    """A test from before 2026-12-05 never ran the checks added then: they show as "runs at the next test", not passed."""
+    data = world.run_test()
+    assert all(c["ran"] for c in data["checks"])  # a new test ran every check
+    with world.engine.begin() as conn:
+        row = conn.execute(text("SELECT id, counts FROM health_audits ORDER BY id DESC LIMIT 1")).mappings().first()
+        old = {k: v for k, v in json.loads(row["counts"]).items() if k != "ran"}
+        conn.execute(text("UPDATE health_audits SET counts = :c WHERE id = :i"), {"c": json.dumps(old), "i": row["id"]})
+    again = health.detail(world.engine, row["id"])
+    not_run = {c["code"] for c in again["checks"] if not c["ran"]}
+    assert not_run == set(audit.ADDED_2026_12) - {c["code"] for c in again["checks"] if c["count"]}
+    assert "no_meta" not in not_run
 
 
 def test_the_first_test_has_nothing_to_compare_with(world):

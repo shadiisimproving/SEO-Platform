@@ -191,3 +191,8 @@ body:has(#nb-fab) #page .content { padding-bottom: 72px; }
   .ht-sm-check .ht-list, .ht-sm-check .ht-find, .ht-sm-check .ht-sm-line { padding-left: 18px; }
 }
 @media (max-width: 640px) { .ht-sm-check .ht-check-act { padding-left: 18px; } }
+/* Passed checks: count and names read as one sentence (the flex row squeezed "23 checks passed" into a column). */
+.ht-clean > summary { display: block; line-height: 1.5; }
+.ht-clean > summary .ht-chev { display: inline-block; vertical-align: -2px; margin-right: 6px; }
+.ht-not-run { padding: 4px 18px 12px; margin: 0; }
+.ht-not-run .ht-chev { display: inline-block; vertical-align: -2px; margin-right: 6px; }

@@ -314,9 +314,10 @@
     else {
       const per = (d.competitors || []).map((c) => ({ id: c.id, host: c.host, n: good.filter((g) => (g.competitors || g.rivals || []).some((r) => r.id === c.id)).length })).filter((c) => c.n).sort((a, b) => b.n - a.n);
       const appFlagged = f.app_flagged_current ?? f.app_flagged ?? 0;
-      cards = window.OceanMarket.gapsTop({ found: f.found, spam: f.filtered, good: Math.max(0, (f.good || 0) - (f.old || 0) - appFlagged), old: f.old || 0, oldIncluded: false, appFlagged, per, extra: "" });
+      cards = window.OceanMarket.gapsTop({ found: f.found, spam: f.filtered, good: Math.max(0, (f.good || 0) - (f.old || 0)), old: f.old || 0, oldIncluded: false, appFlagged, per, extra: "" });
     }
-    const pick = good.filter((g) => !g.in_consideration && !g.in_todo).sort((a, b) => (b.competitor_count || 0) - (a.competitor_count || 0) || (b.authority || 0) - (a.authority || 0));
+    // The best to ask first: no automatic SEO-tool sites, on-topic ones first (gap_relevance tiers, expert test 2026-12-05).
+    const pick = good.filter((g) => !g.in_consideration && !g.in_todo && !g.auto_site).sort((a, b) => (a.tier ?? 1) - (b.tier ?? 1) || (b.competitor_count || 0) - (a.competitor_count || 0) || (b.authority || 0) - (a.authority || 0));
     const rows = pick.map((g) => ({
       label: who(g.domain, g.display || g.domain),
       sub: `${esc(plural(g.competitor_count || 0, "links to {n} competitor", "links to {n} competitors"))}${g.authority !== null && g.authority !== undefined ? ` · <span title="${esc(g.authority_label || "")}">${esc(t("Authority"))} ${num(g.authority)}</span>` : ""}`,
