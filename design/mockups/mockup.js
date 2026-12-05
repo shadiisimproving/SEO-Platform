@@ -336,7 +336,7 @@
     const who = user ? `<div class="acct-who"><div class="t" dir="auto">${esc(user.name)}</div><div class="s muted" dir="auto">${esc(user.email || "")}</div></div><hr>` : "";
     return `${who}<button data-go="settings">${icon("settings")}${t("Settings")}</button>
       <button data-mock="theme" data-v="${dark ? "light" : "dark"}">${icon(dark ? "sun" : "moon")}${t(dark ? "Light mode" : "Dark mode")}</button>
-      ${window.NEWMENU ? `<button data-design="${window.NEWMENU.designOn() ? "old" : "new"}">${icon("layout-dashboard")}${t(window.NEWMENU.designOn() ? "Use the old design" : "Use the new design")}</button>` : ""}
+      ${window.NEWMENU && !window.NEWMENU.designOn() ? `<button data-design="new">${icon("layout-dashboard")}${t("Use the new design")}</button>` : ""}
       <button data-mock="lang" data-v="${fr ? "en" : "fr"}" lang="${fr ? "en" : "fr"}">${icon("languages")}${fr ? "English" : "Français"}</button>
       ${user ? `<hr><button data-lv-signout title="${esc(t("Signs you out on every device"))}">${icon("log-out")}${t("Sign out everywhere")}</button>` : ""}`;
   };
