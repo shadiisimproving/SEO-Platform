@@ -172,23 +172,39 @@ def _attention(engine: Engine, site_id: int | None) -> list[dict]:
                         item.update(page=found["page"], window=_finding_window(found["data_through"]))
             items.append(item)
         # Clarity only gives the last 3 days, so a gap becomes permanent. Say how long is left, counted from the last good pull.
+        gaps = []
         for row in conn.execute(
             text(
                 f"SELECT ss.site_id, s.host, TIMESTAMPDIFF(HOUR, ss.last_ok_at, UTC_TIMESTAMP(3)) AS hours FROM site_sources ss JOIN sites s ON s.id = ss.site_id "
                 f"WHERE ss.source = 'clarity' AND ss.not_used = 0 AND ss.secret IS NOT NULL AND ss.last_ok_at IS NOT NULL {clause}"
             ), values).mappings().all():
             if row["hours"] >= CLARITY_WARN_HOURS:
-                left = CLARITY_LIMIT_HOURS - row["hours"]
-                items.append({
-                    "id": f"clarity-{row['site_id']}", "severity": "crit" if left <= 12 else "warn", "kind": "clarity_gap", "host": row["host"],
-                    "title": f"Clarity data lost in {left} h" if left > 0 else "Clarity data is being lost",
-                    "detail": "Clarity keeps only 3 days of data.", "link": "#settings", "created_at": None, "rank": LOST_FOR_GOOD_SOON,
-                    "words": {"title": ["Clarity data lost in {n} h", {"n": left}] if left > 0 else ["Clarity data is being lost", {}], "detail": ["Clarity keeps only 3 days of data.", {}]},
-                })
+                gaps.append(row)
+        items += _clarity_gap_rows(gaps)
         for row in conn.execute(text("SELECT kind, last_error, id FROM jobs WHERE status = 'dead' AND finished_at > UTC_TIMESTAMP(3) - INTERVAL 7 DAY ORDER BY id DESC LIMIT 5")).mappings().all():
             if not site_id and access.current().full:  # app-wide job errors may name any site: for full access only
                 items.append({"id": f"job-{row['id']}", "severity": "warn", "kind": "job_dead", "host": None, "title": f"A background job stopped: {row['kind']}", "detail": (row["last_error"] or "")[:200], "link": "#today", "created_at": None, "rank": OTHER})
     return _one_row_per_certificate(_one_row_per_failing_source(items))
+
+
+def _clarity_gap_rows(gaps: list) -> list[dict]:
+    """Clarity data about to be lost, one row. Several sites at once is one thing to fix (the Clarity token or the
+    background work), so it is one row naming them, never the same row once per site (expert test 2026-12-05)."""
+    if not gaps:
+        return []
+    left = min(CLARITY_LIMIT_HOURS - row["hours"] for row in gaps)
+    hosts = sorted(row["host"] for row in gaps)
+    many = len(hosts) > 1
+    if left > 0:
+        title = ["Clarity data lost in {n} h on {count} sites", {"n": left, "count": len(hosts)}] if many else ["Clarity data lost in {n} h", {"n": left}]
+    else:
+        title = ["Clarity data is being lost on {count} sites", {"count": len(hosts)}] if many else ["Clarity data is being lost", {}]
+    detail = ["Clarity keeps only 3 days of data: {hosts}", {"hosts": ", ".join(hosts)}] if many else ["Clarity keeps only 3 days of data.", {}]
+    return [{
+        "id": "clarity-" + "-".join(str(row["site_id"]) for row in sorted(gaps, key=lambda r: r["site_id"])), "severity": "crit" if left <= 12 else "warn", "kind": "clarity_gap",
+        "host": None if many else hosts[0], "hosts": hosts, "title": title[0].format(**title[1]), "detail": detail[0].format(**detail[1]), "link": "#settings",
+        "created_at": None, "rank": LOST_FOR_GOOD_SOON, "words": {"title": title, "detail": detail},
+    }]
 
 
 def _one_row_per_certificate(items: list[dict]) -> list[dict]:
@@ -537,7 +553,39 @@ _FINDING_TITLES = {
     "lead_page": "{path} brings leads and is losing clicks",
     "lead_low": "{path} brings leads but ranks at {pos}",
     "shown_broken": "Google shows {path}, but it's broken",
+    # Every kind is said as a whole sentence: a row that read only "/" was a click-rate drop on the home page (M9).
+    "page_up": "{path} gained {percent}% Google clicks",
+    "ctr_drop": "“{query}” gets fewer clicks at the same position",
+    "questions": "{path} shows for {n} question searches",
+    "track": "“{query}” is worth tracking",
+    "no_leads": "{path} gets clicks but no leads",
+    "duplicate": "{path} is reached at {n} addresses",
+    "data_gaps": "Search Console data has gaps",
+    "task_result": "Result of “{title}”",
+    "note_result": "Result of “{title}”",
+    "rank_drop": "“{query}” just dropped in your rank checks",
+    "rank_rise": "“{query}” just climbed in your rank checks",
+    "rival_passed": "A rival passed you on “{query}”",
+    "rival_gap": "Rivals lead on “{query}”, and people search it",
+    "striking": "“{query}” is almost on page 1, both sources agree",
+    "rank_no_click": "“{query}” ranks but isn't clicked",
+    "page_switch": "Google shows another page for “{query}”",
+    "no_demand": "Nobody searches “{query}” in Search Console",
 }
+# A finding about a page whose usual title names a search: said about the page instead.
+_PAGE_TITLES = {
+    "ctr_drop": "{path} gets fewer clicks at the same position", "low_ctr": "{path} is clicked less than usual", "no_click": "{path} is seen but never clicked",
+    "almost": "{path} is almost on page 1", "top3": "{path} is close to the top 3", "query_down": "{path} lost places on Google",
+}
+_LEAD_FINDINGS = ("lead_page", "lead_low", "no_leads")  # said only for sites that picked their lead events (M8)
+
+
+def _finding_title(f: dict) -> str:
+    if not f["query"] and f["kind"] in _PAGE_TITLES:
+        return _PAGE_TITLES[f["kind"]]
+    if f["kind"] in _FINDING_TITLES:
+        return _FINDING_TITLES[f["kind"]]
+    return "“{query}”: worth a look" if f["query"] else "{path}: worth a look"
 
 
 def _finding_row(f: dict) -> dict:
@@ -546,16 +594,19 @@ def _finding_row(f: dict) -> dict:
     values = {
         "path": evidence.get("path") or _path(f["page"] or "/"), "percent": abs(evidence.get("percent") or 0), "query": f["query"] or "", "day": evidence.get("day") or "",
         "word": evidence.get("label") or evidence.get("word") or "", "segment": segment.capitalize() if evidence.get("dim") == "device" else segment.upper(),
-        "n": evidence.get("count") or 0, "pos": evidence.get("position") if evidence.get("position") is not None else "",
+        "n": evidence.get("count") or evidence.get("queries_count") or 0, "pos": evidence.get("position") if evidence.get("position") is not None else "",
+        "title": evidence.get("title") or "",
     }
+    template = _finding_title(f)
     return _with_cause({
         "id": f"finding-{f['key']}", "seen_key": f["key"], "kind": "search_finding", "finding": f["kind"], "finding_id": f["id"], "severity": "warn", "stake": round(f["at_stake"]),
         "rank": LOSING_RESULTS if f["group"] in ("changed", "decline") else OTHER, "host": f["host"],
-        "title": _FINDING_TITLES.get(f["kind"], "{path}").format(**values), "detail": f"~{round(f['at_stake'])} clicks/month at stake",
+        "title": template.format(**values), "detail": f"~{round(f['at_stake'])} clicks/month at stake",
         "page": f["page"], "query": f["query"], "keyword_id": evidence.get("keyword_id"), "link": f"#insights/{f['id']}", "created_at": None,
         "window": _finding_window(f.get("data_through")),
         # The same sentence as parts, so the screen can say it in the reader's language (English key, values apart).
-        "words": {"title": [_FINDING_TITLES.get(f["kind"], "{path}"), values], "detail": ["~{n} clicks/month at stake", {"n": round(f["at_stake"])}],
+        # The period it speaks of, so a page "losing" here and "going up this week" below never reads as a bug (M9).
+        "words": {"title": [template, values], "detail": ["~{n} clicks/month at stake", {"n": round(f["at_stake"])}], "period": ["Last 28 days", {}],
                   **({"segment_dim": evidence.get("dim")} if evidence.get("segment") else {})},
     }, _evidence_cause(f["kind"], evidence))
 
@@ -807,57 +858,276 @@ def _day(day: date) -> str:
 def _leads_drops(engine: Engine, site_id: int | None, until: date | None = None) -> list[dict]:
     """A site whose GA4 leads fell more than chance explains, the last 28 days against the 28 before, each ending on GA4's own last day.
     `until`: the last day the Today cards show. The drop ends there too when GA4 has it, so the card and this row count the
-    same days (side by side they gave two different counts, full-app test 2026-11-26)."""
+    same days (side by side they gave two different counts, full-app test 2026-11-26).
+
+    Only for sites that picked their lead events. A site that hasn't counts every key event, and a key event isn't an
+    enquiry: "Key events fell 66%, Urgent, losing leads" was one event that stopped being sent while enquiries rose
+    (expert test 2026-12-05, C1). Such a site gets one "Pick your lead events" row instead (_pick_lead_events)."""
     rows = []
     with engine.connect() as conn:
         for site in _own_sites(conn, site_id):
             kind = lead_rules.kind(engine, [site["id"]])
-            col = lead_rules.count_sql(kind)
-            ga4 = conn.execute(text(f"SELECT MIN(day) a, MAX(day) b, SUM({col} > 0) leads_rows FROM ga4_source_daily WHERE site_id = :s"), {"s": site["id"]}).mappings().first()
-            if not ga4["b"] or not ga4["leads_rows"]:
+            if kind != lead_rules.LEADS:
                 continue
-            end = min(ga4["b"], until) if until else ga4["b"]
-            start, before_start = end - timedelta(days=LEADS_DAYS - 1), end - timedelta(days=2 * LEADS_DAYS - 1)
-            if ga4["a"] > before_start:
-                continue  # no full period before to compare with
-            if any(c["kind"] in ("rose", "fell") for c in ga4_checks.crossing(ga4_checks.tracking_changes(engine, site["id"], kind), before_start, end)):
-                continue  # GA4 counted them another way in one of the periods: not a fall in leads (W1). Key events that
-                # stopped altogether still raise it: a broken form and a broken tag both need the owner.
-            found = conn.execute(
-                text(f"SELECT SUM(IF(day >= :a, {col}, 0)) now_l, SUM(IF(day < :a, {col}, 0)) was_l FROM ga4_source_daily WHERE site_id = :s AND day BETWEEN :ba AND :b"),
-                {"s": site["id"], "a": start, "ba": before_start, "b": end},
-            ).mappings().first()
-            now, was = round(float(found["now_l"] or 0)), round(float(found["was_l"] or 0))
+            found = _lead_counts(conn, engine, site["id"], kind, until)
+            if not found or found["across_change"]:
+                continue
+            now, was, start, end = found["now"], found["was"], found["from"], found["to"]
             if not _below_chance(now, was):
                 continue
             percent = round((was - now) / was * 100)
-            word = "Leads" if kind == lead_rules.LEADS else "Key events"
             # One key per site, as a page drop has one per page: GA4's newest day moves daily, so a key holding it brought
             # a drop marked as seen back the next day. Seen, it stays hidden for SEEN_DROP_DAYS, then comes back if still there.
             key = digest("leads", str(site["id"]))
             values = {"percent": percent, "was": was, "now": now}
             rows.append({
                 "id": f"leads-{key}", "seen_key": key, "kind": "leads_drop", "severity": "crit" if percent >= 50 else "warn", "rank": LOSING_RESULTS, "host": site["host"],
-                "title": f"{word} fell {percent}%: {was} → {now}", "detail": f"{_day(start)} – {_day(end)} vs the 28 days before", "link": "#conversions", "created_at": None,
+                "title": f"Leads fell {percent}%: {was} → {now}", "detail": f"{_day(start)} – {_day(end)} vs the 28 days before", "link": "#conversions", "created_at": None,
                 "leads": now, "leads_was": was, "from": start.isoformat(), "to": end.isoformat(), "lead_kind": kind,
-                "words": {"title": [word + " fell {percent}%: {was} → {now}", values], "detail": ["{from} – {to} vs the 28 days before", {"from": start.isoformat(), "to": end.isoformat()}]},
+                "words": {"title": ["Leads fell {percent}%: {was} → {now}", values], "detail": ["{from} – {to} vs the 28 days before", {"from": start.isoformat(), "to": end.isoformat()}]},
                 # ISO days, put into the reader's language by the screen (a French screen read "1 Nov" before 2026-12-01).
             })
     return rows
+
+
+def _lead_counts(conn, engine: Engine, site_id: int, kind: str, until: date | None) -> dict | None:
+    """Leads (or key events) of the last 28 days and the 28 before, ending on GA4's last day (or `until`). None without
+    two full periods. across_change: GA4 counted them another way inside the 56 days (W1): no fair comparison."""
+    col = lead_rules.count_sql(kind)
+    ga4 = conn.execute(text(f"SELECT MIN(day) a, MAX(day) b, SUM({col} > 0) leads_rows FROM ga4_source_daily WHERE site_id = :s"), {"s": site_id}).mappings().first()
+    if not ga4["b"] or not ga4["leads_rows"]:
+        return None
+    end = min(ga4["b"], until) if until else ga4["b"]
+    start, before_start = end - timedelta(days=LEADS_DAYS - 1), end - timedelta(days=2 * LEADS_DAYS - 1)
+    if ga4["a"] > before_start:
+        return None  # no full period before to compare with
+    changes = ga4_checks.crossing(ga4_checks.tracking_changes(engine, site_id, kind), before_start, end)
+    found = conn.execute(
+        text(f"SELECT SUM(IF(day >= :a, {col}, 0)) now_l, SUM(IF(day < :a, {col}, 0)) was_l FROM ga4_source_daily WHERE site_id = :s AND day BETWEEN :ba AND :b"),
+        {"s": site_id, "a": start, "ba": before_start, "b": end},
+    ).mappings().first()
+    # Key events per visit that rose or fell, or an event by name that started (one taking another's place), are GA4
+    # counting another way. Key events that stopped, in total or one by name, still raise a fall: a broken form and a
+    # broken tag both need the owner.
+    across = any(c["kind"] in ("rose", "fell") or (c.get("event") and c["kind"] == "started") for c in changes)
+    return {"now": round(float(found["now_l"] or 0)), "was": round(float(found["was_l"] or 0)), "from": start, "to": end, "across_change": across, "changes": changes}
+
+
+def _pick_lead_events(engine: Engine, site_id: int | None, until: date | None = None) -> list[dict]:
+    """One row for the sites with key events but no lead events picked: Today can't tell a lost enquiry from a tag that
+    changed until the owner ticks which key events are leads (Settings → Sites). With several such sites, one row names
+    them all. When their key events fell, the row says so, and names the event that stopped or started."""
+    sites, fell, said = [], [], None
+    with engine.connect() as conn:
+        for site in _own_sites(conn, site_id):
+            if lead_rules.kind(engine, [site["id"]]) != lead_rules.KEY_EVENTS:
+                continue
+            if not conn.execute(text("SELECT 1 FROM ga4_source_daily WHERE site_id = :s AND key_events > 0 LIMIT 1"), {"s": site["id"]}).first():
+                continue  # no key event at all: nothing to pick from yet
+            sites.append(site)
+            found = _lead_counts(conn, engine, site["id"], lead_rules.KEY_EVENTS, until)
+            if found and _below_chance(found["now"], found["was"]):
+                fell.append((site, found))
+            if found and said is None:
+                said = next((c for c in reversed(found["changes"]) if c.get("event")), None)
+    if not sites:
+        return []
+    hosts = [site["host"] for site in sites]
+    key = digest("pick-leads", *hosts)
+    if len(sites) == 1:
+        title, values = "Pick your lead events", {}
+    else:
+        title, values = "Pick your lead events on {n} sites", {"n": len(sites)}
+    if len(fell) == 1:
+        _, found = fell[0]
+        percent = round((found["was"] - found["now"]) / found["was"] * 100)
+        detail = ["Key events fell {percent}% ({was} → {now}), but they count more than enquiries", {"percent": percent, "was": found["was"], "now": found["now"]}]
+    else:
+        detail = ["Today counts every key event, not only enquiries", {}]
+    row = {
+        "id": f"pick-leads-{key}", "seen_key": key, "kind": "pick_leads", "severity": "warn", "rank": DATA_STOPPED, "reason": "setup",
+        "host": hosts[0] if len(hosts) == 1 else None, "hosts": hosts, "title": title.format(**values), "detail": detail[0].format(**detail[1]),
+        "link": "#settings", "created_at": None, "words": {"title": [title, values], "detail": detail},
+    }
+    if said:
+        cause = {"stopped": "“{event}” stopped being sent on {day}", "started": "“{event}” started being sent on {day}",
+                 "rose": "“{event}” jumped on {day}", "fell": "“{event}” fell away on {day}"}[said["kind"]]
+        row["cause"] = {"why": "event", **said}
+        row["words"]["cause"] = [cause, {"event": said["event"], "day": said["day"]}]
+    return [row]
+
+
+# ---- the long view, and site problems that compete with the click findings ------------------------------------------
+# Do these first was led by 28-day wobbles worth 16–47 clicks a month while 29 pages weren't on Google, real visitors
+# waited 6.7 s, 8 links were broken, the Google rank checks were two weeks old and clicks sat 80% below their best
+# (expert test 2026-12-05, C4 and M9). These rows put those facts in the same list, each a whole sentence.
+SITE_PROBLEM = DATA_STOPPED  # ranked with stopped data: above the chances to win, below what is being lost now
+STALE_RANK_DAYS = 7  # Google rank checks older than this are out of date
+SLOW_LCP_MS, SLOW_INP_MS = 4000, 500  # Google's "poor" lines for real visitors
+DEAD_CLICKS_PER_VISIT, DEAD_CLICKS_MIN_VISITS, CLARITY_DAYS = 0.25, 50, 28
+PATHS_NAMED = 3
+_PAGE_NUMBER = re.compile(r"/page/\d+/?$")  # /blog/page/2/: a list page, left to the site's own rules
+
+
+def _paths(urls: list[str]) -> str:
+    shown = [_path(u) for u in urls[:PATHS_NAMED]]
+    return ", ".join(shown) + ("…" if len(urls) > PATHS_NAMED else "")
+
+
+def _long_rows(engine: Engine, site_id: int | None) -> list[dict]:
+    """Google clicks far below the best 90 days of 16 months (seo/metrics/long_view.py), one row per site, ranked by the
+    clicks a month it stands for, so it can come first."""
+    from seo.metrics import long_view
+
+    with engine.connect() as conn:
+        ids = [row["id"] for row in _own_sites(conn, site_id)]
+    rows = []
+    for view in long_view.for_sites(engine, ids):
+        key = digest("long-view", str(view["site_id"]), view["best_to"])
+        said = long_view.words(view)
+        rows.append({
+            "id": f"long-{key}", "seen_key": key, "kind": "long_drop", "severity": "crit" if view["below_best"] >= 60 else "warn", "rank": LOSING_RESULTS,
+            "reason": "losing_clicks", "host": view["host"], "site_id": view["site_id"], "stake": view["stake"], "long_view": view,
+            "title": said["title"][0].replace("{best_from_month} – {best_to_month}", f"{view['best_from'][:7]} – {view['best_to'][:7]}").format(pct=view["below_best"]),
+            "detail": said["detail"][0].format(**said["detail"][1]), "link": "#overview", "open": {"range": "16m"}, "created_at": None, "words": said,
+        })
+    return rows
+
+
+def _problem(kind: str, site: dict, title: list, detail: list, link: str, severity: str = "warn", reason: str = "site_problem", **extra) -> dict:
+    key = digest("problem", kind, str(site["id"]))  # one per kind and site: marked as seen, it stays hidden a week whatever its count
+    return {
+        "id": f"{kind}-{key}", "seen_key": key, "kind": kind, "severity": severity, "rank": SITE_PROBLEM, "reason": reason, "host": site["host"], "site_id": site["id"],
+        "title": title[0].format(**title[1]), "detail": detail[0].format(**detail[1]), "link": link, "created_at": None, "words": {"title": title, "detail": detail}, **extra,
+    }
+
+
+def _site_problems(engine: Engine, site_id: int | None) -> list[dict]:
+    """Pages not on Google, broken links, slow pages for real visitors, Clarity's dead clicks, important pages missing from
+    the sitemap and Google rank checks gone stale: one row each per site, each a whole sentence."""
+    from seo.health.service import not_indexed_pages
+
+    rows = []
+    with engine.connect() as conn:
+        sites = _own_sites(conn, site_id)
+        for site in sites:
+            sid = site["id"]
+            # Not on Google, the pages that had clicks first.
+            missing = not_indexed_pages(engine, sid)
+            if missing:
+                clicked = {r[0]: int(r[1] or 0) for r in conn.execute(text("SELECT page, SUM(clicks) FROM gsc_page WHERE site_id = :s GROUP BY page"), {"s": sid}).all()}
+                missing.sort(key=lambda u: (-clicked.get(u, 0), u))
+                n = len(missing)
+                title = ["{n} of your pages aren't on Google", {"n": n}] if n > 1 else ["{path} isn't on Google", {"path": _path(missing[0])}]
+                rows.append(_problem("not_indexed", site, title, ["Search Console's inspection says so: {paths}", {"paths": _paths(missing)}], "#health/test", pages=missing[:20]))
+            # Broken links, from the newest finished links check.
+            scan = conn.execute(text("SELECT id FROM link_scans WHERE site_id = :s AND status = 'complete' ORDER BY id DESC LIMIT 1"), {"s": sid}).scalar()
+            if scan:
+                broken = conn.execute(text("SELECT target_url, pages FROM link_issues WHERE scan_id = :i AND category = 'broken' ORDER BY id"), {"i": scan}).all()
+                targets = list(dict.fromkeys(r[0] for r in broken))
+                if targets:
+                    on = []
+                    for _, pages in broken:
+                        for page in (json.loads(pages) if isinstance(pages, str) else pages or []):
+                            if isinstance(page, str) and page not in on:
+                                on.append(page)
+                    n = len(targets)
+                    title = ["{n} broken links on your pages", {"n": n}] if n > 1 else ["A broken link on your pages", {}]
+                    rows.append(_problem("broken_links", site, title, ["On {paths}", {"paths": _paths(on)}], "#health/links"))
+            # Important pages missing from the sitemap, list pages (/page/2/) left out.
+            found = conn.execute(text(
+                "SELECT i.pages FROM health_issues i JOIN (SELECT MAX(id) id FROM health_audits WHERE site_id = :s AND status = 'complete') a ON a.id = i.audit_id "
+                "WHERE i.code = 'sitemap_missing_pages' AND i.page_count > 0"
+            ), {"s": sid}).scalar()
+            if found:
+                pages = json.loads(found) if isinstance(found, str) else found
+                urls = [p if isinstance(p, str) else (p or {}).get("url") for p in pages]
+                urls = [u for u in urls if u and not _PAGE_NUMBER.search(urlsplit(u).path)]
+                if urls:
+                    title = ["{n} important pages aren't in your sitemap", {"n": len(urls)}] if len(urls) > 1 else ["{path} isn't in your sitemap", {"path": _path(urls[0])}]
+                    rows.append(_problem("sitemap_missing", site, title, ["Google finds pages faster from the sitemap: {paths}", {"paths": _paths(urls)}], "#health/test"))
+            rows += _speed_rows(conn, site)
+            rows += _dead_click_rows(conn, site)
+            # Google rank checks out of date.
+            last = conn.execute(text(
+                "SELECT MAX(c.checked_at) FROM serp_checks c JOIN serp_targets t ON t.id = c.target_id JOIN site_keywords sk ON sk.keyword_id = t.keyword_id "
+                "WHERE sk.site_id = :s AND t.engine = 'google' AND c.status = 'ok'"
+            ), {"s": sid}).scalar()
+            now = conn.execute(text("SELECT UTC_TIMESTAMP(3)")).scalar()
+            if last is not None and (now - last).days > STALE_RANK_DAYS:
+                days = (now - last).days
+                rows.append(_problem("stale_ranks", site, ["Google positions were last checked {n} days ago", {"n": days}],
+                                     ["Keywords shows positions from {day}. Check them again.", {"day": last.date().isoformat()}], "#keywords", reason="data_old"))
+    return rows
+
+
+def _speed_rows(conn, site: dict) -> list[dict]:
+    """Real visitors' speed, when it is known: the newest Clarity download, or PageSpeed's real-visitor numbers."""
+    lcp = inp = None
+    source, span = None, None
+    report = conn.execute(text("SELECT data, period_start, period_end FROM clarity_reports WHERE site_id = :s AND kind = 'dashboard' ORDER BY period_end DESC, id DESC LIMIT 1"), {"s": site["id"]}).first()
+    if report:
+        perf = (json.loads(report[0]) if isinstance(report[0], str) else report[0] or {}).get("performance") or {}
+        lcp, inp, source, span = perf.get("lcp_ms"), perf.get("inp_ms"), "Clarity", (report[1].isoformat(), report[2].isoformat())
+    run = conn.execute(text("SELECT lcp_ms, inp_ms, ran_at FROM cwv_runs WHERE site_id = :s AND field_data = 1 AND strategy = 'mobile' ORDER BY id DESC LIMIT 1"), {"s": site["id"]}).first()
+    if run and (not report or run[2].date() > report[2]):
+        lcp, inp, source, span = run[0], run[1], "PageSpeed", (run[2].date().isoformat(), run[2].date().isoformat())
+    slow_lcp = isinstance(lcp, (int, float)) and lcp > SLOW_LCP_MS
+    slow_inp = isinstance(inp, (int, float)) and inp > SLOW_INP_MS
+    if not (slow_lcp or slow_inp):
+        return []
+    if slow_lcp:
+        title = ["Real visitors wait {s} s for your pages to show", {"s": round(lcp / 1000, 1)}]
+    else:
+        title = ["Your pages answer a tap in {ms} ms, slow for real visitors", {"ms": int(inp)}]
+    detail = ["{source}, {from} – {to}: under 2.5 s and 200 ms is good", {"source": source, "from": span[0], "to": span[1]}]
+    return [_problem("slow_pages", site, title, detail, "#content", lcp_ms=lcp, inp_ms=inp)]
+
+
+def _dead_click_rows(conn, site: dict) -> list[dict]:
+    """Clarity's dead clicks (a click on something that does nothing), when they are many for the visits: the last 28 days
+    of the daily reads, with the pages most of them were on when Clarity said so."""
+    row = conn.execute(text(
+        "SELECT SUM(sessions) s, SUM(dead_clicks) d, MIN(day) a, MAX(day) b FROM clarity_daily WHERE site_id = :s AND day > (SELECT MAX(day) FROM clarity_daily WHERE site_id = :s) - INTERVAL :n DAY"
+    ), {"s": site["id"], "n": CLARITY_DAYS}).mappings().first()
+    visits, dead = int(row["s"] or 0), int(row["d"] or 0)
+    if visits < DEAD_CLICKS_MIN_VISITS or dead < visits * DEAD_CLICKS_PER_VISIT:
+        return []
+    pages: dict[str, int] = {}
+    for (raw,) in conn.execute(text("SELECT raw FROM clarity_daily WHERE site_id = :s AND day BETWEEN :a AND :b"), {"s": site["id"], "a": row["a"], "b": row["b"]}).all():
+        for block in (json.loads(raw) if isinstance(raw, str) else raw or []):
+            if isinstance(block, dict) and block.get("metricName") == DEAD_CLICK_PAGES:
+                for item in block.get("information") or []:
+                    if item.get("url") and item.get("dead_clicks"):
+                        pages[item["url"]] = pages.get(item["url"], 0) + int(item["dead_clicks"])
+    title = ["{n} dead clicks in {v} visits: visitors click on things that do nothing", {"n": dead, "v": visits}]
+    if pages:
+        ranked = sorted(pages, key=lambda u: -pages[u])
+        detail = ["Clarity, last 28 days. Most on {paths}", {"paths": _paths(ranked)}]
+    else:
+        detail = ["Clarity, last 28 days. Watch a few recordings to see where.", {}]
+    return [_problem("dead_clicks", site, title, detail, "#content", pages=sorted(pages, key=lambda u: -pages[u])[:10])]
+
+
+DEAD_CLICK_PAGES = "DeadClickPages"  # the block the Clarity collector adds to a day's read: dead clicks per page (collectors/others.py)
 
 
 def _todo(engine: Engine, site_id: int | None, moves: list[dict], until: date | None = None) -> tuple[list[dict], set[str]]:
     """One list, ranked by what is being lost. Returns which pages it names, so they aren't repeated under Going down."""
     seen = _seen_drops(engine)
     drops = sorted((move for move in moves if _is_big_drop(move) and move["key"] not in seen), key=lambda move: move["clicks"] - move["was"])[:BIG_DROPS_SHOWN]
-    rows = _attention(engine, site_id) + _leads_drops(engine, site_id, until) + [_drop_row(move) for move in drops]
+    rows = _attention(engine, site_id) + _leads_drops(engine, site_id, until) + _pick_lead_events(engine, site_id, until) + [_drop_row(move) for move in drops]
     named = {move["page"] for move in drops}
     from seo.insights import service as insights  # the biggest Search insights, one per query or page
 
-    rows += [_finding_row(f) for f in insights.today_rows(engine, site_id) if f["key"] not in seen and not (f["page"] and f["page"] in named and f["kind"] == "page_down")]
+    found = insights.today_rows(engine, site_id)
+    picked = set(lead_rules.lead_sites(engine, sorted({f["site_id"] for f in found})))
+    found = [f for f in found if f["kind"] != "long_drop" and (f["kind"] not in _LEAD_FINDINGS or f["site_id"] in picked)]
+    rows += [_finding_row(f) for f in found if f["key"] not in seen and not (f["page"] and f["page"] in named and f["kind"] == "page_down")]
+    rows += [row for row in _long_rows(engine, site_id) + _site_problems(engine, site_id) if row["seen_key"] not in seen]
     rows += [row for row in _ai_overview_rows(engine, site_id) if row["seen_key"] not in seen]
     rows += [row for row in _google_update_rows(engine, site_id) if row["seen_key"] not in seen]
-    rows = [row for row in rows if not (row["kind"] == "leads_drop" and row["seen_key"] in seen)]
+    rows = [row for row in rows if not (row["kind"] in ("leads_drop", "pick_leads") and row["seen_key"] in seen)]
     rows.sort(key=_order)
     for item in rows:
         item["reason"] = _reason(item)
@@ -897,6 +1167,59 @@ def _lanes(engine: Engine) -> list[dict]:
 
 def _percent(now, was) -> int | None:
     return round((now - was) / was * 100) if was else None
+
+
+# ---- Keywords on page 1 -------------------------------------------------------------------------------------------
+# A "now" number: the last 28 final days of Search Console, whatever period is picked, and a keyword counts only with
+# PAGE_ONE_MIN_IMPRESSIONS impressions in them. A weekly count with no minimum went 9 → 50 → 31 (23 of them under 5
+# impressions), and "was 97" showed for a period with no earlier data (expert test 2026-12-05, M4).
+PAGE_ONE_DAYS, PAGE_ONE_MIN_IMPRESSIONS, PAGE_ONE_POSITION = 28, 20, 10.5
+
+
+def page_one(engine: Engine, site_id: int | None) -> dict:
+    """{value, was, of, counted, from, to}: tracked keywords whose impression-weighted Search Console position over the
+    last 28 final days is on page 1, among those with enough impressions to say. `was`: the 28 days before, only when
+    Search Console's stored searches reach back that far (else None, and the screen says nothing about before)."""
+    from seo.serp import store
+
+    total = {"value": 0, "was": 0, "of": 0, "counted": 0, "from": None, "to": None}
+    knew_before = False
+    with engine.connect() as conn:
+        for site in _own_sites(conn, site_id):
+            tracked = {store.keyword_key(r[0]) for r in conn.execute(text("SELECT k.keyword FROM site_keywords sk JOIN keywords k ON k.id = sk.keyword_id WHERE sk.site_id = :s"), {"s": site["id"]}).all()}
+            total["of"] += len(tracked)
+            end = _gsc_final_day(conn, "gsc_query", site["id"])
+            if end is None or not tracked:
+                continue
+            now_from, was_from, was_to = end - timedelta(days=PAGE_ONE_DAYS - 1), end - timedelta(days=2 * PAGE_ONE_DAYS - 1), end - timedelta(days=PAGE_ONE_DAYS)
+            total["from"], total["to"] = min(filter(None, [total["from"], now_from.isoformat()])), max(filter(None, [total["to"], end.isoformat()]))
+            began = conn.execute(text("SELECT MIN(day) FROM gsc_query WHERE site_id = :s"), {"s": site["id"]}).scalar()
+            before = bool(began) and began <= was_from
+            knew_before = knew_before or before
+            rows = conn.execute(text(
+                "SELECT query, SUM(IF(day >= :nf, impressions, 0)) ni, SUM(IF(day >= :nf, position * impressions, 0)) nw, "
+                "SUM(IF(day <= :wt, impressions, 0)) wi, SUM(IF(day <= :wt, position * impressions, 0)) ww "
+                "FROM gsc_query WHERE site_id = :s AND day BETWEEN :wf AND :e GROUP BY query_hash, query"
+            ), {"s": site["id"], "nf": now_from, "wt": was_to, "wf": was_from, "e": end}).mappings().all()
+            sums: dict[str, list[float]] = {}
+            for r in rows:
+                key = store.keyword_key(r["query"])
+                if key in tracked:
+                    slot = sums.setdefault(key, [0, 0.0, 0, 0.0])
+                    slot[0] += int(r["ni"] or 0)
+                    slot[1] += float(r["nw"] or 0)
+                    slot[2] += int(r["wi"] or 0)
+                    slot[3] += float(r["ww"] or 0)
+            for ni, nw, wi, ww in sums.values():
+                if ni >= PAGE_ONE_MIN_IMPRESSIONS:
+                    total["counted"] += 1
+                    total["value"] += nw / ni <= PAGE_ONE_POSITION
+                if before and wi >= PAGE_ONE_MIN_IMPRESSIONS:
+                    total["was"] += ww / wi <= PAGE_ONE_POSITION
+    if not knew_before:
+        total["was"] = None
+    total["min_impressions"], total["days"] = PAGE_ONE_MIN_IMPRESSIONS, PAGE_ONE_DAYS
+    return total
 
 
 def _search_args(args: dict | None) -> dict:
@@ -941,12 +1264,44 @@ def _ga4_windows(last_day: date, length: int, compare: str, gap: int | None = No
     return first, last_day, first - timedelta(days=length), first - timedelta(days=1)
 
 
-def _site_strip(engine: Engine, site_id: int | None, args: dict, length: int, gap: int | None = None) -> list[dict]:
+def ga4_span(engine: Engine, site_id: int | None, window: dict, has_clicks: bool, length: int, compare: str, gap: int | None = None) -> tuple | None:
+    """The Google Analytics days Today counts, for every site alike: Traffic's own rule (service.channels after
+    period.one_period and _trim_to_data). The shared period's days and its comparison, cut back to the newest GA4 day of
+    the sites shown, the comparison cut to as many days. Each site counting back from its own last GA4 day had Today at
+    880 visits −31% beside Traffic's 878 −29% for the same period (expert test 2026-12-05, M7). Without Search Console
+    days, the period ends on GA4's last day, as before. None: no GA4 rows at all."""
+    clause, values = _site_filter(site_id)
+    with engine.connect() as conn:
+        last = conn.execute(text(f"SELECT MAX(g.day) FROM ga4_source_daily g JOIN sites s ON s.id = g.site_id WHERE s.kind = 'own' {clause}"), values).scalar()
+    if last is None:
+        return None
+    if not has_clicks or not window.get("from"):
+        return _ga4_windows(last, length, compare, gap)
+    a, b = date.fromisoformat(window["from"]), date.fromisoformat(window["to"])
+    if compare == "none":
+        ca = cb = None
+    elif compare == "yoy":
+        ca, cb = search._year_before(a), search._year_before(b)
+    elif compare == "custom":
+        ca = a - timedelta(days=gap) if gap else None
+        cb = ca + (b - a) if ca else None
+    else:
+        cb = a - timedelta(days=1)
+        ca = cb - (b - a)
+    if a <= last < b:
+        b = last
+        if ca is not None:
+            cb = min(cb, ca + (b - a))
+    return a, b, ca, cb
+
+
+def _site_strip(engine: Engine, site_id: int | None, args: dict, length: int, gap: int | None = None, span: tuple | None = None) -> list[dict]:
     """Per site, the period against the one before. Blank means no data, never zero.
 
-    Google clicks use the shared period (search.resolve), and visits and leads count those same days. A site with no Search
-    Console days ends on GA4's own last day: counting back from today would make every site look like
-    it fell. A site without a full earlier period has nothing fair to compare with, so it shows no change.
+    Google clicks use the shared period (search.resolve). Visits and leads count one GA4 period for every site (ga4_span),
+    the very days Traffic counts, so the sites add up to Traffic's total. A site without a fair earlier period (GA4 has
+    data on fewer than half its days, ga4_checks.little_before) has nothing to compare with, so it shows no change, as on
+    Traffic.
     """
     strip = []
     compare = args.get("compare") or "prev"
@@ -957,33 +1312,30 @@ def _site_strip(engine: Engine, site_id: int | None, args: dict, length: int, ga
         col = lead_rules.count_sql(kind)
         row = {"id": site["id"], "host": site["host"], "visits": None, "visits_was": None, "visits_change": None, "visits_note": None, "unusual": None, "leads": None, "leads_was": None, "leads_change": None, "leads_state": "no_ga4", "lead_kind": kind, "lead_changes": [], "other_hosts": [], "clicks": None, "clicks_was": None, "clicks_change": None, "through": None, "visits_through": None, "trend": [], "_daily": {"visits": {}, "leads": {}}}
         clicks = _clicks(engine, site["id"], args)
-        # Visits and leads count the same days as Google clicks (owner, 2026-11-24): one period on the whole screen.
-        shared_last = date.fromisoformat(clicks["window"]["to"]) if clicks["value"] is not None else None
         with engine.connect() as conn:
             row["alerts"] = int(conn.execute(text("SELECT COUNT(*) FROM alerts WHERE site_id = :s AND acknowledged_at IS NULL"), {"s": site["id"]}).scalar() or 0)
             ga4 = conn.execute(text(f"SELECT MIN(day) first_day, MAX(day) last_day, SUM({col} > 0) leads_rows FROM ga4_source_daily WHERE site_id = :s"), {"s": site["id"]}).mappings().first()
-            if ga4["last_day"]:
-                last_day = min(ga4["last_day"], shared_last) if shared_last else ga4["last_day"]
-                a, b, ca, cb = _ga4_windows(last_day, length, compare, gap)
+            if ga4["last_day"] and span:
+                a, b, ca, cb = span
                 values = {"s": site["id"], "a": a, "b": b, "ca": ca or date(1900, 1, 1), "cb": cb or date(1900, 1, 1)}
                 found = conn.execute(
                     text(f"SELECT SUM(IF(day BETWEEN :a AND :b, sessions, 0)) now_v, SUM(IF(day BETWEEN :ca AND :cb, sessions, 0)) was_v, SUM(IF(day BETWEEN :a AND :b, {col}, 0)) now_l, SUM(IF(day BETWEEN :ca AND :cb, {col}, 0)) was_l FROM ga4_source_daily WHERE site_id = :s AND (day BETWEEN :a AND :b OR day BETWEEN :ca AND :cb)"),
                     values,
                 ).mappings().first()
-                compared = ca is not None and ga4["first_day"] <= ca
-                if ca is not None and (compared or int(found["was_v"] or 0)) and ga4_checks.little_before(engine, site["id"], ca, cb, a, b):
+                compared = ca is not None
+                if compared and ga4_checks.little_before(engine, site["id"], ca, cb, a, b):
                     compared, row["visits_note"] = False, "little_before"  # GA4 recorded almost nothing then (W6)
                 row["lead_changes"] = ga4_checks.crossing(ga4_checks.tracking_changes(engine, site["id"], kind), ca or a, b)
                 row["unusual"] = ga4_checks.unusual_change(engine, [site["id"]], a, b, ca if compared else None, cb if compared else None)
                 row["other_hosts"] = ga4_checks.other_hosts(engine, site["id"])
-                row.update(visits=int(found["now_v"] or 0), visits_through=last_day.isoformat(), _ga4={"from": a.isoformat(), "to": b.isoformat(), "compare_from": ca.isoformat() if ca else None, "compare_to": cb.isoformat() if cb else None})
+                row.update(visits=int(found["now_v"] or 0), visits_through=min(b, ga4["last_day"]).isoformat(), _ga4={"from": a.isoformat(), "to": b.isoformat(), "compare_from": ca.isoformat() if ca else None, "compare_to": cb.isoformat() if cb else None})
                 for found_day in conn.execute(text(f"SELECT day, SUM(sessions) v, SUM({col}) l FROM ga4_source_daily WHERE site_id = :s AND (day BETWEEN :a AND :b OR day BETWEEN :ca AND :cb) GROUP BY day"), values).mappings().all():
                     day = found_day["day"]
                     slot = ("now", (day - a).days) if a <= day <= b else ("was", (day - ca).days)
                     row["_daily"]["visits"][slot] = int(found_day["v"] or 0)
                     if ga4["leads_rows"]:
                         row["_daily"]["leads"][slot] = round(float(found_day["l"] or 0))
-                row["trend"] = [row["_daily"]["visits"][("now", n)] for n in range(length) if ("now", n) in row["_daily"]["visits"]]
+                row["trend"] = [row["_daily"]["visits"][("now", n)] for n in range((b - a).days + 1) if ("now", n) in row["_daily"]["visits"]]
                 row["leads_state"] = "ok" if ga4["leads_rows"] else "not_set_up"
                 if compared:
                     row.update(visits_was=int(found["was_v"] or 0), visits_change=_percent(int(found["now_v"] or 0), int(found["was_v"] or 0)))
@@ -1011,20 +1363,19 @@ def _total(strip: list[dict], field: str, absolute: bool = False) -> dict:
 
 
 def _points(strip: list[dict], field: str, length: int) -> list[dict]:
-    """One point per day of the period for the graph, and the same day of the period before. A day nobody has data for stays
-    empty, never zero. Each site counts from its own GA4 period, so a site that runs late isn't drawn as a fall at the end."""
-    known = [row for row in strip if row[field] is not None]
-    ends = [row["visits_through"] for row in known]
-    if not known or not any(ends):
+    """One point per day of the GA4 period for the graph, and the same day of the period before. A day nobody has data
+    for stays empty, never zero. Every site counts the same days (ga4_span), so the graph is Traffic's."""
+    known = [row for row in strip if row[field] is not None and row.get("_ga4")]
+    if not known:
         return []
-    end = date.fromisoformat(max(day for day in ends if day))
+    first, last = date.fromisoformat(known[0]["_ga4"]["from"]), date.fromisoformat(known[0]["_ga4"]["to"])
     compared = [row for row in known if row[f"{field}_was"] is not None]
 
     def total(rows, slot):
         found = [row["_daily"][field][slot] for row in rows if slot in row["_daily"][field]]
         return sum(found) if found else None
 
-    return [{"day": (end - timedelta(days=length - 1 - n)).isoformat(), "now": total(known, ("now", n)), "was": total(compared, ("was", n))} for n in range(length)]
+    return [{"day": (first + timedelta(days=n)).isoformat(), "now": total(known, ("now", n)), "was": total(compared, ("was", n))} for n in range((last - first).days + 1)]
 
 
 def _unusual_total(strip: list[dict]) -> dict | None:
@@ -1093,7 +1444,8 @@ def today(engine: Engine, site_id: int | None = None, args: dict | None = None) 
     picked = _search_args(args)
     clicks = _clicks(engine, site_id or "all", picked)
     gap = (date.fromisoformat(clicks["window"]["from"]) - date.fromisoformat(clicks["window"]["cfrom"])).days if clicks["window"].get("cfrom") else None
-    sources, strip = _source_health(engine, site_id), _site_strip(engine, site_id, picked, clicks["length"], gap)
+    span = ga4_span(engine, site_id, clicks["window"], clicks["value"] is not None, clicks["length"], picked["compare"], gap)
+    sources, strip = _source_health(engine, site_id), _site_strip(engine, site_id, picked, clicks["length"], gap, span)
     windows: list[dict] = []
     pages, keywords = _page_moves(engine, site_id, windows), _keyword_moves(engine, site_id)
     until = date.fromisoformat(clicks["window"]["to"]) if clicks["window"].get("to") else None
@@ -1109,6 +1461,13 @@ def today(engine: Engine, site_id: int | None = None, args: dict | None = None) 
     for row in strip:
         del row["_daily"]
         row.pop("_ga4", None)
+    from seo.metrics import long_view
+
+    results["page_one"] = page_one(engine, site_id)
+    with engine.connect() as conn:
+        shown = [row["id"] for row in _own_sites(conn, site_id)]
+    # Pinned on top of Today (and the Search dashboard): Google clicks far below their best 90 days (C4).
+    results["long_view"] = [{**view, "words": long_view.words(view)} for view in long_view.for_sites(engine, shown)]
     return {
         "results": results, "google_stopped": any(s["source"] in ("gsc", "ga4") and not s["ok"] and not s["waiting"] for s in sources), "todo": todo,
         "going_down": going_down, "going_up": _mix([m for m in pages if m["clicks"] > m["was"]], [m for m in keywords if m["places"] > 0]),

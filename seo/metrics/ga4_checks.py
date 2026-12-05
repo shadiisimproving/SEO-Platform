@@ -1,6 +1,6 @@
 """Checks on Google Analytics' own numbers, before a screen compares two periods (SEO review 2026-11-17, W1, W2, W6, W11).
 
-- tracking_changes: the days a site's key events (or leads) per visit jumped or stopped, such as GA4 counting about one key
+- tracking_changes: the days a site's key events (or leads) per visit jumped or stopped, in total or one event by name, such as GA4 counting about one key
   event per visit from 2 Mar to 18 Jun 2026, or none from 19 Jan to 1 Mar. A change across one of those days compares two
   different ways of counting, so screens leave it blank and say why.
 - little_before: the earlier period has data on fewer than half of its own days (a tag that only started recently). A change
@@ -78,13 +78,60 @@ def _split_day(days: dict, around: date, kind: str) -> date:
 
 
 def tracking_changes(engine: Engine, site_id: int, lead_kind: str) -> list[dict]:
-    """[{day, kind: stopped | started | rose | fell, before, after}] in day order. before/after: key events per visit."""
+    """[{day, kind: stopped | started | rose | fell, before, after}] in day order. before/after: key events per visit.
+
+    The site's total is checked, and each key event by name (ga4_key_event_daily) on its own: one event that stops while
+    another starts can leave the total looking like a fall in enquiries ("Landing_page" sent on most visits until it
+    stopped, "calendly_event_scheduled" started: 106 → 36 key events while enquiries went 24 → 27, expert test
+    2026-12-05, C1). A change of one event says its name ("event"); a total change within a week of it is left out, the
+    named one says it better. While lead events are picked, only the picked events are looked at."""
     days = _daily(engine, site_id, lead_rules.count_sql(lead_kind))
     if not days:
         return []
     # A burst of bot visits dilutes the rate for a few weeks: its days are left out here.
     burst = unusual_days(engine, [site_id], min(days), max(days))["days"]
+    found = _changes(days, burst)
+    named = event_changes(engine, site_id, lead_rules.ticked(engine, site_id) if lead_kind == lead_rules.LEADS else None, days, burst)
+    if named:
+        near = lambda c: any(abs((date.fromisoformat(c["day"]) - date.fromisoformat(n["day"])).days) <= 7 for n in named)  # noqa: E731
+        found = [c for c in found if not near(c)] + named
+    return sorted(found, key=lambda c: (c["day"], c.get("event") or ""))
+
+
+def event_changes(engine: Engine, site_id: int, names: list[str] | None = None, visits: dict | None = None, burst: dict | None = None) -> list[dict]:
+    """The same check as tracking_changes, on each key event by name: [{day, kind, before, after, event}]. `names`: only
+    these events (None: all). Only the days the by-name table holds are looked at: before its first day GA4 wasn't read
+    by name yet, and an event can't be said to have started then."""
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text("SELECT day, MAX(event_name) name, SUM(key_events) k FROM ga4_key_event_daily WHERE site_id = :s AND report = 'source' GROUP BY day, event_hash"),
+            {"s": site_id},
+        ).all()
+    if not rows:
+        return []
+    first, last = min(r[0] for r in rows), max(r[0] for r in rows)
+    visits = visits if visits is not None else _daily(engine, site_id, "key_events")
+    if burst is None:
+        burst = unusual_days(engine, [site_id], min(visits), max(visits))["days"] if visits else {}
+    per_event: dict[str, dict[date, float]] = {}
+    for day, name, k in rows:
+        if names is None or name in names:
+            per_event.setdefault(name, {})[day] = float(k or 0)
+    found = []
+    for name, counts in sorted(per_event.items()):
+        series = {d: (v[0], counts.get(d, 0.0)) for d, v in visits.items() if first <= d <= last}
+        for change in _changes(series, burst):
+            found.append({**change, "event": name})
+    return found
+
+
+def _changes(days: dict[date, tuple[int, float]], burst: dict) -> list[dict]:
+    """The week-by-week check behind tracking_changes, on {day: (visits, counted)}."""
+    if not days:
+        return []
     every_day, days = days, {d: v for d, v in days.items() if d.isoformat() not in burst}
+    if not days:
+        return []
     last, first = max(days), min(days)
     weeks = []
     end = last

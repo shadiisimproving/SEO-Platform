@@ -48,8 +48,16 @@ def _query(engine, site_id, day, query, clicks, shown, position):
 
 def _leads(engine, site_id, day, leads, sessions=100):
     with engine.begin() as conn:
-        conn.execute(text("INSERT INTO ga4_source_daily (site_id, day, row_hash, channel, source, medium, sessions, users, key_events) VALUES (:s, :d, :h, 'Organic', 'google', 'organic', :x, :x, :k)"),
+        conn.execute(text("INSERT INTO ga4_source_daily (site_id, day, row_hash, channel, source, medium, sessions, users, key_events, leads) VALUES (:s, :d, :h, 'Organic', 'google', 'organic', :x, :x, :k, :k)"),
                      {"s": site_id, "d": day, "h": common.digest("o"), "x": sessions, "k": leads})
+
+
+def _pick_leads(engine, site_id):
+    """Today speaks of leads only once lead events are picked (expert test 2026-12-05, C1)."""
+    from seo.metrics import leads as lead_rules
+
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO site_rules (site_id, kind, pattern) VALUES (:s, :k, 'generate_lead')"), {"s": site_id, "k": lead_rules.RULE})
 
 
 # ---- SUMMARY #17 / daily F6: a 463-click drop goes above a 58-click one ------------------------------------------
@@ -160,10 +168,15 @@ def _two_periods(engine, site, before_each, now_each):
 def test_f13_leads_28_to_14_raise_a_to_do_above_lost_clicks(engine, site):
     _two_periods(engine, site, before_each=lambda n: 1, now_each=lambda n: n % 2)  # 28 before, 14 now
     _alert(engine, site, "search_drop", "crit", "/big/: −80% Google clicks", {"finding_key": "b", "detail": "~463 clicks/month at stake"})
+    # No lead event picked: no "Losing leads" from key events, a row asking to pick them (expert test 2026-12-05, C1).
+    todo = today.today(engine, site)["todo"]
+    assert not [row for row in todo if row["kind"] == "leads_drop"]
+    ask = next(row for row in todo if row["kind"] == "pick_leads")
+    assert ask["words"]["detail"] == ["Key events fell {percent}% ({was} → {now}), but they count more than enquiries", {"percent": 50, "was": 28, "now": 14}]
+    _pick_leads(engine, site)
     todo = today.today(engine, site)["todo"]
     assert todo[0]["kind"] == "leads_drop" and todo[0]["reason"] == "losing_leads"
-    # No lead event picked: "Key events fell" (SEO review 2026-11-17, W1).
-    assert todo[0]["words"]["title"] == ["Key events fell {percent}%: {was} → {now}", {"percent": 50, "was": 28, "now": 14}]
+    assert todo[0]["words"]["title"] == ["Leads fell {percent}%: {was} → {now}", {"percent": 50, "was": 28, "now": 14}]
     # The period's ends go as ISO days: the screen writes them in the reader's language (a French screen read "1 Nov").
     assert todo[0]["words"]["detail"] == ["{from} – {to} vs the 28 days before", {"from": todo[0]["from"], "to": todo[0]["to"]}]
     assert todo[0]["to"] == END.isoformat() and todo[0]["from"] == (END - timedelta(days=27)).isoformat()
@@ -179,6 +192,7 @@ def test_f13_a_fall_chance_explains_raises_nothing(engine, site):
 
 
 def test_f13_a_leads_drop_marked_as_seen_stays_hidden(engine, site):
+    _pick_leads(engine, site)
     _two_periods(engine, site, before_each=lambda n: 1, now_each=lambda n: 0)
     key = next(r for r in today.today(engine, site)["todo"] if r["kind"] == "leads_drop")["seen_key"]
     today.mark_drop_seen(engine, key)

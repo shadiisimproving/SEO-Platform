@@ -183,7 +183,7 @@ def insights(engine, args) -> Report:
     data = service.listing(engine, args.get("site_id"), group, status)
     summary = data.get("summary") or {}
     report = Report("insights", "Search insights", site=registry.site_host(engine, args.get("site_id")))
-    report.tiles = [Tile("Open findings", summary.get("open"), "int"), Tile("Clicks at stake", summary.get("at_stake"), "int"), Tile("Fixed in 30 days", summary.get("fixed"), "int")]
+    report.tiles = [Tile("Open findings", summary.get("open"), "int"), Tile("Clicks at stake", summary.get("at_stake"), "int"), Tile("Done by you in 30 days", summary.get("done", summary.get("fixed")), "int"), Tile("Went away by themselves", summary.get("went_away"), "int")]
     if group != "first":
         report.filters.append(("Group", GROUP_WORDS.get(group, group)))
     if status != "open":

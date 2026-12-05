@@ -171,6 +171,7 @@
     offline: ["globe", "Site is offline", "crit"], may_go_offline: ["clock", "Site could go offline", "crit"], losing_leads: ["arrow-down", "Losing leads", "crit"], losing_clicks: ["arrow-down", "Losing clicks", "warn"],
     losing_link: ["link-2-off", "Lost a backlink", "warn"], data_lost: ["clock", "Data being lost", "warn"], data_stopped: ["ban", "Data stopped", "warn"],
     site_problem: ["heart-pulse", "Site problem", "warn"], chance: ["target", "Chance to win", "info"], info: ["info", "Good to know", "info"], check: ["info", "Worth a look", "info"],
+    setup: ["settings", "Needs setting up", "warn"], data_old: ["clock", "Data is old", "warn"],
   };
   const reasonTag = (item) => {
     const r = REASONS[item.reason];
@@ -199,7 +200,7 @@
     return `<div class="d today-cause today-rival">${UI().siteLogo ? UI().siteLogo(rival.host, 14) : ""}<span dir="auto">${esc(a)}${link}${esc(b)}</span></div>`;
   }
   const todoRow = (item) => `<li data-row="${esc(item.id)}"><span>${severityIcon(item.severity)}</span>
-      <div class="what"><div class="t" dir="auto">${item.titleHtml || esc(item.title)}${hostTag(item.host, item.title)}</div>${item.reason || item.detail ? `<div class="d">${reasonTag(item)}${item.detail ? `<span dir="auto">${esc(item.detail)}</span>` : ""}</div>` : ""}${item.cause ? `<div class="d today-cause" dir="auto">${esc(item.cause)}</div>` : ""}${item.week ? `<div class="d today-cause" dir="auto">${esc(item.week)}</div>` : ""}${rivalLine(item.rival, item.rivalWords)}</div>
+      <div class="what"><div class="t" dir="auto">${item.titleHtml || esc(item.title)}${hostTag(item.host, item.title)}</div>${item.reason || item.detail ? `<div class="d">${reasonTag(item)}${item.detail ? `<span dir="auto">${esc(item.detail)}</span>` : ""}${item.period ? `<span class="today-period">${esc(item.period)}</span>` : ""}</div>` : ""}${item.cause ? `<div class="d today-cause" dir="auto">${esc(item.cause)}</div>` : ""}${item.week ? `<div class="d today-cause" dir="auto">${esc(item.week)}</div>` : ""}${rivalLine(item.rival, item.rivalWords)}</div>
       <div class="acts">${item.seenAttr ? `<button class="btn btn-small btn-ghost ack" ${item.seenAttr} aria-label="${t("Mark seen")}: ${esc(item.title)}" data-tip="${t("Hide it until something changes. Undo in the message.")}">${icon("eye")}<span>${t("Mark seen")}</span></button>` : ""}
         ${UI().taskButton(item.find, taskLook())}${item.mainHtml}</div></li>`;
   function todoCard(todo) {
@@ -253,12 +254,14 @@
     const up = move.clicks > move.was;
     const size = move.new || move.change === null || move.change === undefined ? t("New") : `${up ? "+" : "−"}${num(Math.abs(move.change))}%`;
     const pageLine = `${PageLink.html(move.url || move.path, { text: move.path, host: move.host, cls: "today-link mono" })}${hostTag(move.host)}`;
-    return `<li><div class="what"><div class="t">${window.PageThumb ? window.PageThumb.row(move.url || move.path, { host: move.host, inner: pageLine, size: 36 }) : pageLine}</div><div class="d">${UI().logoOnly("Google", t("Google clicks"))} ${num(move.was)} → ${num(move.clicks)} ${t("clicks")}</div>${down ? rivalLine(move.rival, move.words?.rival) : ""}</div>
+    return `<li><div class="what"><div class="t">${window.PageThumb ? window.PageThumb.row(move.url || move.path, { host: move.host, inner: pageLine, size: 36 }) : pageLine}</div><div class="d">${UI().logoOnly("Google", t("Google clicks"))} ${num(move.was)} → ${num(move.clicks)} ${t("clicks")}${monthWords(move)}</div>${down ? rivalLine(move.rival, move.words?.rival) : ""}</div>
       <span class="chg ${up ? "good" : "crit"}">${icon(up ? "arrow-up" : "arrow-down")}${size}</span>${task}</li>`;
   }
   // With the switch on, "7 days" sits in each card head instead of the "Week on week" line above the pair (plan, change 4).
   // Where the positions come from is said once in the head, not as a boxed logo on every row (owner, 2026-11-16: "this logo looks bad").
   const moveSource = (moves) => (moves.some((m) => m.type === "keyword") ? `<span class="today-moves-src" title="${esc(t("Search Console average position"))}">${t("Search Console")}</span>` : "");
+  /* The 28-day change beside the week's, so a page up this week but down over the month says so (expert test M9). */
+  const monthWords = (move) => (move.month_change === null || move.month_change === undefined ? "" : ` · ${t("28 days")} ${move.month_change > 0 ? "+" : move.month_change < 0 ? "−" : ""}${num(Math.abs(move.month_change))}%`);
   /* The two weeks compared, said on the card: "14–20 Oct vs 7–13 Oct" (daily-monitoring F8). */
   const span = (a, b) => `${day(a)} – ${day(b)}`;
   const weeksWords = (w) => (w ? `${span(w.from, w.to)} ${t("vs")} ${span(w.before_from, w.before_to)}` : "");
@@ -336,6 +339,7 @@
     }
     return `<div class="today-answer"><p class="today-verdict">${verdict} <span class="today-second" dir="auto">${esc(second)}</span></p>${state}${before?.act ? `<p class="today-first-act">${before.act}</p>` : ""}</div>
       ${vm.setupHtml || ""}
+      ${longViewHtml(vm.longView)}
       ${numbers(r, vm.range)}
       <div class="cols"><div>${todoCard(vm.todo)}</div><div>${workCard(vm)}</div></div>
       ${ranks}
@@ -359,7 +363,15 @@
     return { source, info };
   }
 
-  window.TodayView = { page, tasksHtml, withSite, headParts };
+  /* The long view (seo/metrics/long_view.py): one pinned line per site whose Google clicks are far below their best 90
+     days, so a fall older than the period is still said (expert test C4). The button opens Search over 16 months. */
+  function longViewHtml(list, cls = "") {
+    if (!list?.length) return "";
+    const row = (v) => `<p class="today-long ${cls}">${icon("arrow-down")}<span dir="auto"><b>${esc(v.title)}</b>${allSites() && v.host ? ` · ${esc(v.host)}` : ""} · <span class="muted">${esc(v.detail)}</span></span>
+      <button type="button" class="btn btn-small" data-today-long="${esc(v.host || "")}" data-today-range="16m">${t("See 16 months")}</button></p>`;
+    return `<div class="today-longs">${list.slice(0, 3).map(row).join("")}</div>`;
+  }
+  window.TodayView = { page, tasksHtml, withSite, headParts, weeksWords, longViewHtml };
 
   /* Compare goes through the Competitors tab, so its list behind the pair belongs to the right site. */
   document.addEventListener("click", (e) => {
@@ -405,7 +417,8 @@
     "Graph: running total.": "Graphique : total cumulé.", "Connect Google": "Connecter Google", "sources OK": "sources OK", "7 days": "7 jours",
     "Urgent": "Urgent", "To do": "À traiter", "All clear": "Rien d'urgent", "Mark seen": "Marquer vu", "Hide it until something changes. Undo in the message.": "Masqué jusqu'au prochain changement. Annulable dans le message.",
     "Site is offline": "Site hors ligne", "Site could go offline": "Le site peut tomber", "Losing clicks": "Perd des clics", "Lost a backlink": "Backlink perdu", "Data being lost": "Données en train de se perdre",
-    "Data stopped": "Données arrêtées", "Site problem": "Problème sur le site", "Chance to win": "Occasion à saisir", "Good to know": "Bon à savoir", "Worth a look": "À regarder",
+    "See 16 months": "Voir 16 mois", "28 days": "28 jours",
+    "Data stopped": "Données arrêtées", "Needs setting up": "À configurer", "Data is old": "Données anciennes", "Site problem": "Problème sur le site", "Chance to win": "Occasion à saisir", "Good to know": "Bon à savoir", "Worth a look": "À regarder",
     "connect Google": "connecter Google", "no data sources connected.": "aucune source de données connectée.", "nothing connected now.": "rien de connecté pour l’instant.", "{n} in the period before": "{n} sur la période précédente",
     "Running total, day by day. Dashed: the period before.": "Total cumulé, jour après jour. En pointillé : la période précédente.",
     "/loyer-a-seville/: −32% Google clicks": "/loyer-a-seville/ : −32 % de clics Google", "Week on week: 85 → 58": "Semaine sur semaine : 85 → 58",

@@ -45,6 +45,9 @@ CHANGED_PCT = 10.0  # the smallest change ever called a loss or a gain, however 
 NOISE_SPREAD = 2.0  # a change has to pass this many standard deviations of the site's usual swing
 NOISE_SAMPLES = 8  # past steps measured for the usual swing, at most
 NOISE_MIN_SAMPLES = 3  # fewer, and only CHANGED_PCT applies
+NOISE_TRIES = 20  # steps back looked at to find NOISE_SAMPLES pairs of windows that no other update touched
+SWING_CAP = 20.0  # the usual swing is never said wider than this: a 61% fall is never "within your usual ups and downs"
+
 SEASON_SHARE = 0.5  # last year moved the same way by at least this share of this year's change: probably the season
 MOVER_MIN_CLICKS = 3  # a page or keyword moving by less than this isn't worth a row
 RECOVERY_AFTER_DAYS = 28  # a loss is followed up once this long has passed since the days after it
@@ -206,16 +209,27 @@ class Days:
                 "from": span[0].isoformat(), "to": span[1].isoformat()}
 
 
-def usual_swing(days: Days, span: dict) -> float | None:
+def usual_swing(days: Days, span: dict, others: list[tuple[date, date | None]] | None = None) -> float | None:
     """How much this site's clicks usually move between two windows of this length, as a standard deviation in %.
-    Measured on the weeks before the update, so the update itself can't widen it."""
+    Measured on the weeks before the update, so the update itself can't widen it, and only on windows no other Google
+    update touched: a step across a core update's collapse made the usual range ±59% and the collapse "usual" (expert
+    test 2026-12-05, C4). Capped at SWING_CAP."""
     step, changes = _step(span["days"]), []
-    for n in range(NOISE_SAMPLES):
-        later, earlier = days.window(_shift(span["before"], step * n)), days.window(_shift(span["before"], step * (n + 1)))
-        if later is None or earlier is None or not earlier["clicks"]:
+
+    def touched(window: tuple[date, date]) -> bool:
+        return any(began <= window[1] and (ended or began) >= window[0] - timedelta(days=1) for began, ended in (others or []))
+
+    for n in range(NOISE_TRIES):
+        later_span, earlier_span = _shift(span["before"], step * n), _shift(span["before"], step * (n + 1))
+        later, earlier = days.window(later_span), days.window(earlier_span)
+        if later is None or earlier is None:
             break
+        if touched(later_span) or touched(earlier_span) or not earlier["clicks"]:
+            continue
         changes.append((later["clicks"] - earlier["clicks"]) / earlier["clicks"] * 100)
-    return round(statistics.pstdev(changes), 1) if len(changes) >= NOISE_MIN_SAMPLES else None
+        if len(changes) >= NOISE_SAMPLES:
+            break
+    return min(SWING_CAP, round(statistics.pstdev(changes), 1)) if len(changes) >= NOISE_MIN_SAMPLES else None
 
 
 def threshold(swing: float | None) -> float:
@@ -237,6 +251,12 @@ def verdict(before: dict, after: dict, swing: float | None = None, last_year: fl
 
 
 # ---- the effect of one update on some sites ----------------------------------------------------------
+
+
+def _other_windows(engine: Engine, update_id: str) -> list[tuple[date, date | None]]:
+    """Every other Google update's days, from its start to its end (or still rolling out)."""
+    with engine.connect() as conn:
+        return [(r[0], r[1]) for r in conn.execute(text("SELECT began, ended FROM google_updates WHERE id <> :i"), {"i": update_id}).all()]
 
 
 def _last_final(scope: Scope) -> date:
@@ -266,12 +286,12 @@ def effect(scope: Scope, update: dict, last_final: date | None = None, first_day
         return {**answer, "verdict": "early"}
     if first_day is None or first_day > span["before"][0]:
         return {**answer, "verdict": "no_data"}
-    reach = _shift(span["before"], _step(span["days"]) * (NOISE_SAMPLES + 1))[0]
+    reach = _shift(span["before"], _step(span["days"]) * (NOISE_TRIES + 1))[0]
     days = Days(scope, min(reach, span["before"][0] - timedelta(days=364)), last_final, brand)
     before, after = days.window(span["before"]), days.window(span["after"])
     if before is None or after is None:
         return {**answer, "verdict": "no_data"}
-    swing = usual_swing(days, span)
+    swing = usual_swing(days, span, _other_windows(scope.engine, update["id"]))
     ly_before, ly_after = days.window(_shift(span["before"], 364)), days.window(_shift(span["after"], 364))
     last_year = _pct(ly_after["clicks"], ly_before["clicks"]) if ly_before and ly_after else None
     said = verdict(before, after, swing, last_year)

@@ -49,6 +49,13 @@
     rose: "Google Analytics started counting many more key events per visit on {day}{host}.",
     fell: "Google Analytics stopped counting a key event on most visits on {day}{host}.",
   };
+  // One key event by name (ga4_checks.event_changes): its name says which tag changed (expert test 2026-12-05, C1).
+  const EVENT_CHANGE = {
+    stopped: "The key event “{event}” stopped being sent on {day}{host}.",
+    started: "The key event “{event}” started being sent on {day}{host}.",
+    rose: "The key event “{event}” jumped to many more per visit on {day}{host}.",
+    fell: "The key event “{event}” fell to far fewer per visit on {day}{host}.",
+  };
 
   function notes(d, { leads = true, visits = true } = {}) {
     if (!d) return "";
@@ -63,7 +70,7 @@
     const changes = (d.lead_check?.changes || d.changes || []);
     if (leads && changes.length) {
       const many = new Set(changes.map((c) => c.host)).size > 1;
-      changes.slice(0, 3).forEach((c) => out.push(line("warn", `${esc(fill(t(CHANGE[c.kind] || CHANGE.rose), { day: day(c.day), host: many && c.host ? ` (${c.host})` : "" }))} ${esc(t("So no change is shown."))}`)));
+      changes.slice(0, 3).forEach((c) => out.push(line("warn", `${esc(fill(t(c.event ? EVENT_CHANGE[c.kind] || EVENT_CHANGE.rose : CHANGE[c.kind] || CHANGE.rose), { day: day(c.day), host: many && c.host ? ` (${c.host})` : "", event: c.event || "" }))} ${esc(t("So no change is shown."))}`)));
     }
     if (visits && (d.little_before || d.note === "little_before")) out.push(line("info", esc(t("Too little data before to compare visits."))));
     // Some sites have too little data before: the change covers the others only, and says which were left out (N1, N3).
@@ -113,6 +120,10 @@
     "Google Analytics started counting many more key events per visit on {day}{host}.": "Google Analytics s'est mis à compter bien plus d'événements clés par visite le {day}{host}.",
     "Google Analytics stopped counting a key event on most visits on {day}{host}.": "Google Analytics a cessé de compter un événement clé sur la plupart des visites le {day}{host}.",
     "So no change is shown.": "Aucune évolution n'est donc affichée.",
+    "The key event “{event}” stopped being sent on {day}{host}.": "L'événement clé « {event} » n'est plus envoyé depuis le {day}{host}.",
+    "The key event “{event}” started being sent on {day}{host}.": "L'événement clé « {event} » est envoyé depuis le {day}{host}.",
+    "The key event “{event}” jumped to many more per visit on {day}{host}.": "L'événement clé « {event} » est passé à bien plus par visite le {day}{host}.",
+    "The key event “{event}” fell to far fewer per visit on {day}{host}.": "L'événement clé « {event} » est tombé à bien moins par visite le {day}{host}.",
     "Too little data before to compare visits.": "Trop peu de données avant pour comparer les visites.",
     "Unusual days {a} – {b}: {n} visits, about {u} a day usually.": "Jours inhabituels du {a} au {b} : {n} visites, environ {u} par jour d'habitude.",
     "Visits change without those days: {c}.": "Évolution des visites sans ces jours : {c}.",

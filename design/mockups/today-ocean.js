@@ -77,8 +77,26 @@
   const countIn = (rows, field, lo, hi) => rows.filter((r) => r[field] !== null && r[field] !== undefined && r[field] > lo && r[field] <= hi).length;
   // A window with no Search Console reading for any keyword is a blank, never 0 (phone app check, 2026-12-04).
   const hasReading = (rows, field) => rows.some((r) => r[field] !== null && r[field] !== undefined);
+  /* Keywords on page 1, from the server (seo/metrics/today.py page_one, expert test M4): tracked keywords whose Search
+     Console position over the last 28 days averages page 1, counting only those with about 20 impressions, so a keyword
+     seen twice at position 3 isn't one. A "now" number: it doesn't move with the period. "was" only when the 28 days
+     before are stored. */
+  function pageOneNow(p) {
+    let body;
+    if (!p.of) body = `<span class="cb-v"><b>—</b></span><span class="cb-s">${t("No keywords tracked yet.")}</span>`;
+    else if (!p.to) body = `<span class="cb-v"><b>—</b></span><span class="cb-s">${t("No Search Console data yet")}</span>`;
+    else {
+      const knewThen = p.was !== null && p.was !== undefined;
+      const share = Math.round((p.value / p.of) * 100), was = knewThen ? Math.round((p.was / p.of) * 100) : 0;
+      body = `<span class="cb-v"><b>${num(p.value)}</b>${knewThen ? pill(p.value - p.was) : ""}</span><span class="cb-s">${t("Last 28 days")} · ${knewThen ? `${t("was")} <b>${num(p.was)}</b> · ` : ""}${t("of")} ${num(p.of)} ${t("tracked")}</span>
+        <span class="cb-share" aria-hidden="true"><i class="now" style="width:${share}%"></i>${knewThen ? `<i class="was" style="width:${was}%"></i>` : ""}</span>`;
+    }
+    const tip = t("Search Console average position over the last 28 days. Counts keywords with at least {n} impressions: {c} of {m}.").replace("{n}", num(p.min_impressions || 20)).replace("{c}", num(p.counted || 0)).replace("{m}", num(p.of || 0));
+    return `<a class="card cb-kpi" id="cb-p1" href="#keywords" title="${esc(tip)}"><span class="cb-l">${t("Keywords on page 1")}</span>${body}</a>`;
+  }
   // Keywords on page 1: Search Console average position at most 10.5, now against the day before the period.
   function pageOne(w) {
+    if (last?.vm?.results?.page_one) return pageOneNow(last.vm.results.page_one);
     const e = ask(positionsPath(w));
     const rows = e.data ? Object.values(e.data.rows || {}) : null;
     let body;
@@ -136,15 +154,15 @@
   }
 
   const SEV = { crit: ["octagon-alert", "Urgent"], warn: ["triangle-alert", "Warning"], info: ["info", "Good to know"] };
-  const REASON = { offline: "Site is offline", may_go_offline: "Site could go offline", losing_leads: "Losing leads", losing_clicks: "Losing clicks", losing_link: "Lost a backlink", data_lost: "Data being lost", data_stopped: "Data stopped", site_problem: "Site problem", chance: "Chance to win", info: "Good to know", check: "Worth a look" };
+  const REASON = { offline: "Site is offline", may_go_offline: "Site could go offline", losing_leads: "Losing leads", losing_clicks: "Losing clicks", losing_link: "Lost a backlink", data_lost: "Data being lost", data_stopped: "Data stopped", site_problem: "Site problem", setup: "Needs setting up", data_old: "Data is old", chance: "Chance to win", info: "Good to know", check: "Worth a look" };
   function todoRow(item, first) {
     const [ic, word] = SEV[item.severity] || SEV.info;
-    const why = [REASON[item.reason] && REASON[item.reason] !== word ? t(REASON[item.reason]) : "", item.detail || ""].filter(Boolean).join(" · ");
+    const why = [REASON[item.reason] && REASON[item.reason] !== word ? t(REASON[item.reason]) : "", item.detail || "", item.period || ""].filter(Boolean).join(" · ");
     const host = item.host && UI().state.site === "all" && !item.title.includes(item.host) ? ` · ${esc(item.host)}` : "";
     const main = first ? item.mainHtml.replace('class="btn btn-small"', 'class="btn btn-small cb-dark"') : item.mainHtml;
     return `<li class="cb-sev-${item.severity}" data-row="${esc(item.id)}"><span class="cb-sq" aria-hidden="true">${icon(ic)}</span>
       <span class="cb-t" dir="auto" title="${esc(item.title)}">${item.titleHtml || esc(item.title)}</span><span class="cb-go">${main}</span>
-      <span class="cb-w" dir="auto"><b>${t(word)}</b>${why ? ` · ${esc(why)}` : ""}${host}</span></li>`;
+      <span class="cb-w" dir="auto"><b>${t(word)}</b>${why ? ` · ${esc(why)}` : ""}${host}</span>${item.cause ? `<span class="cb-w cb-cause" dir="auto">${esc(item.cause)}</span>` : ""}</li>`;
   }
   function todoCard(todo) {
     const all = UI().state.attentionAll, shown = all ? todo : todo.slice(0, 5);
@@ -187,17 +205,19 @@
     }
     return `<section class="card cb-card" id="cb-pos"><div class="cb-ch"><h2>${t("Keyword positions")}</h2><a class="cb-more" href="#keywords">${t("Keywords")}${icon("chevron-right")}</a></div><div class="cb-body">${body}</div></section>`;
   }
-  function pagesCard(up, down) {
+  function pagesCard(up, down, weeks) {
     const row = (m) => {
       const size = m.new || m.change === null || m.change === undefined ? null : m.change;
       const page = window.PageLink ? window.PageLink.html(m.url || m.path, { text: m.path, host: m.host, cls: "cb-pg-t" }) : esc(m.path);
-      return `<li><span class="cb-pg">${page}</span><span class="cb-pp">${num(m.was)} → <b>${num(m.clicks)}</b></span>${size === null ? `<span class="cb-d cb-up">${t("New")}</span>` : pill(m.clicks > m.was ? Math.abs(size) : -Math.abs(size), "%")}</li>`;
+      // The 28-day change as a tip, so a page up this week but down over the month can be told (expert test M9).
+      const month = m.month_change === null || m.month_change === undefined ? "" : ` title="${esc(`${t("28 days")}: ${m.month_change > 0 ? "+" : ""}${m.month_change}%`)}"`;
+      return `<li${month}><span class="cb-pg">${page}</span><span class="cb-pp">${num(m.was)} → <b>${num(m.clicks)}</b></span>${size === null ? `<span class="cb-d cb-up">${t("New")}</span>` : pill(m.clicks > m.was ? Math.abs(size) : -Math.abs(size), "%")}</li>`;
     };
     const pages = (m) => (m || []).filter((x) => x.type !== "keyword");
     const u = pages(up), d = pages(down);
     const list = (moves) => `<ul class="cb-pages">${moves.slice(0, 4).map(row).join("")}</ul>`;
     const body = `${u.length ? list(u) : `<p class="cb-s">${t("Nothing rose much this week.")}</p>`}${d.length ? `<h3 class="cb-sub">${t("Going down")}</h3>${list(d)}` : `<p class="cb-s cb-note">${t("Nothing fell this week. Longer drops are in Do these first.")}</p>`}`;
-    return `<section class="card cb-card"><div class="cb-ch"><h2>${t("Pages going up")}</h2><span class="cb-meta">${t("this week")}</span><a class="cb-more" href="#pages">${t("Pages")}${icon("chevron-right")}</a></div><div class="cb-body">${body}</div></section>`;
+    return `<section class="card cb-card"><div class="cb-ch"><h2>${t("Pages going up")}</h2><span class="cb-meta">${weeks ? esc(window.TodayView.weeksWords(weeks)) : t("this week")}</span><a class="cb-more" href="#pages">${t("Pages")}${icon("chevron-right")}</a></div><div class="cb-body">${body}</div></section>`;
   }
 
   /* ---- row 4: competitors moved ---- */
@@ -217,9 +237,9 @@
     const kpis = `<div class="cb-grid cb-kpis">${kpi("leads", r.leads)}${kpi("visits", r.visits)}${kpi("clicks", r.clicks)}${w ? pageOne(w) : ""}</div>`;
     const hero = hasPoints(r[picked]) ? `<section class="card cb-hero" id="cb-hero">${heroLeft(r)}<div id="cb-hero-r">${w ? heroRight(w) : ""}</div></section>` : "";
     const row2 = `<div class="cb-grid cb-row2">${hero}${todoCard(vm.todo)}</div>`;
-    const row3 = w ? `<div class="cb-grid cb-row3">${channelsCard(w)}${positionsCard(w)}${pagesCard(parts.goingUp, parts.goingDown)}</div>` : "";
+    const row3 = w ? `<div class="cb-grid cb-row3">${channelsCard(w)}${positionsCard(w)}${pagesCard(parts.goingUp, parts.goingDown, vm.movesWindow)}</div>` : "";
     const row4 = `<div class="cb-grid cb-row4">${rivalsCard(vm.rivals, vm.otherEdits)}${parts.workHtml}</div>`;
-    return `${parts.firstAct || ""}${vm.setupHtml || ""}${kpis}${parts.notes || ""}${row2}${row3}${row4}${parts.ranks}${parts.sitesHtml}`;
+    return `${parts.firstAct || ""}${vm.setupHtml || ""}${window.TodayView.longViewHtml(vm.longView, "cb-long")}${kpis}${parts.notes || ""}${row2}${row3}${row4}${parts.ranks}${parts.sitesHtml}`;
   }
 
   // An answer landed: redraw only the cards that were waiting for it.
@@ -249,6 +269,8 @@
     "before": "avant", "Chart": "Graphique", "Where they came from": "D'où ils viennent", "Organic search": "Recherche naturelle", "Video": "Vidéo", "Social": "Réseaux sociaux",
     "Other sites": "Autres sites", "AI assistants": "Assistants IA", "Paid": "Payant", "Other": "Autre", "Visits by channel": "Visites par canal", "visits": "visites",
     "Keyword positions": "Positions des mots-clés", "Lower": "Plus bas", "Now": "Maintenant", "No keywords tracked yet.": "Aucun mot-clé suivi pour l'instant.",
+    "No Search Console data yet": "Pas encore de données Search Console", "Last 28 days": "28 derniers jours", "28 days": "28 jours",
+    "Search Console average position over the last 28 days. Counts keywords with at least {n} impressions: {c} of {m}.": "Position moyenne Search Console sur les 28 derniers jours. Compte les mots-clés avec au moins {n} impressions : {c} sur {m}.",
     "Pages going up": "Pages en hausse", "this week": "cette semaine", "Competitors moved": "Mouvements des concurrents", "last 7 days": "7 derniers jours", "edits": "modifications",
     "other edits": "autres modifications", "your page": "votre page", "added a page": "a ajouté une page", "removed": "a retiré", "changed": "a modifié",
     "changed content on": "a modifié le contenu de", "changed structured data on": "a modifié les données structurées de", "changed the title of": "a modifié le titre de",

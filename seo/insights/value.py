@@ -7,8 +7,9 @@
 
 Pages are matched by path (service._path), since GA4 reports paths and Search Console full addresses.
 
-A lead is a visit with a key event the owner ticked as a lead (seo/metrics/leads.py). Until the site ticks one, the rate is
-visits with any key event, and every finding says "key events" (lead_kind). The 90 days start after the last day GA4 changed
+A lead is a visit with a key event the owner ticked as a lead (seo/metrics/leads.py). Until the site ticks one, nothing here
+runs: every key event counted as a lead made "converts 7.03%" and "brings leads" out of a page-view tag (expert test
+2026-12-05, M8), so the Leads tab asks for lead events instead (needs: "lead_events"). The 90 days start after the last day GA4 changed
 how it counts them (seo/metrics/ga4_checks.py), so a stretch of one key event per visit never inflates leads at stake.
 """
 from __future__ import annotations
@@ -62,6 +63,11 @@ def leads(ctx: Ctx, findings: list[Finding]) -> Result:
         out.needs.update(lead_page="ga4", no_leads="ga4")
         return out
     by_path, site = found
+    if site["kind"] != lead_rules.LEADS:
+        # No lead events picked: no lead estimate at all, and the old ones go (ran), so none is left from key events.
+        out.ran.update({"lead_page", "no_leads", "lead_low"})
+        out.needs.update(lead_page="lead_events", no_leads="lead_events", lead_low="lead_events")
+        return out
     if not site["leads"]:
         out.needs.update(lead_page="key_events", no_leads="key_events")
         return out

@@ -75,3 +75,11 @@ a.stat-row:hover { background: var(--hover); }
 .today-moves-src { display: inline-flex; align-items: center; gap: 5px; }
 .today-moves-src .brand-logo { border: 0; box-shadow: none; background: none; padding: 0; margin: 0 4px 0 0; width: 14px; height: 14px; min-width: 14px; min-height: 14px; }
 .today-host { margin-inline-start: 4px; }
+
+/* A finding's period ("Last 28 days") after its detail, and the long view pinned above the numbers (expert test 2026-12-05). */
+.today-period { font-size: 12px; color: var(--muted); }
+.today-period::before { content: "·"; margin: 0 6px; }
+.today-longs { display: grid; gap: 8px; margin: 0 0 14px; }
+.today-long { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 14px; border: 1px solid var(--border); border-left: 3px solid var(--crit, #c62828); border-radius: 10px; background: var(--surface, #fff); font-size: 13px; }
+.today-long > span { flex: 1; min-width: 0; }
+.today-long svg.i { flex: none; width: 16px; height: 16px; color: var(--crit, #c62828); }

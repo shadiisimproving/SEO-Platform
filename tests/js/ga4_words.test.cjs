@@ -44,3 +44,11 @@ test("the same lines in French", () => {
   assert.match(said, /Exclus du taux, aucun lead ni événement clé enregistré : noforms\.example\./);
   assert.match(said, /Évolution des visites sur 1 des 2 sites : trop peu de données avant sur late\.example\./);
 });
+
+test("a key event that stopped is named, in English and French (expert test 2026-12-05, C1)", () => {
+  const change = { day: "2026-11-01", kind: "stopped", event: "page_seen" };
+  assert.match(plain(load().GA4W.notes({ lead_kind: "key_events", changes: [change] })), /The key event “page_seen” stopped being sent on .*\. So no change is shown\./);
+  assert.match(plain(load("fr").GA4W.notes({ lead_kind: "key_events", changes: [change] })), /L'événement clé « page_seen » n'est plus envoyé depuis le /);
+  // A change of the total keeps its old words.
+  assert.match(plain(load().GA4W.notes({ lead_kind: "key_events", changes: [{ day: "2026-11-01", kind: "stopped" }] })), /Google Analytics/);
+});

@@ -99,7 +99,7 @@ def listing(engine: Engine, site_id, group: str = "first", status: str = "open")
 
 # Findings that restate the site's own change (a country, brand searches, one day, data gaps): their clicks are already in
 # the findings about its queries and pages, so the total at stake leaves them out.
-SITE_WIDE = frozenset({"change", "segment", "brand_split", "odd_day", "data_gaps"})
+SITE_WIDE = frozenset({"change", "segment", "brand_split", "odd_day", "data_gaps", "long_drop"})
 
 
 def stake_total(rows) -> float:
@@ -143,6 +143,14 @@ def _stake_rows(engine: Engine, sites: list[int], where: str) -> list[dict]:
         return [dict(r) for r in conn.execute(statement, {"sites": sites}).mappings().all()]
 
 
+# Good news: its going away is no work done, so "Went away by themselves" leaves it out.
+GOOD_NEWS = frozenset({"page_up", "rank_rise", "unstable", "task_result", "note_result"})
+# A task made from the finding and marked done: a finding that then went away was fixed by someone, not by itself.
+_DONE_TASK = (
+    "EXISTS (SELECT 1 FROM tasks t WHERE t.deleted_at IS NULL AND t.status = 'done' AND JSON_UNQUOTE(JSON_EXTRACT(t.source, '$.type')) = 'search' "
+    "AND JSON_UNQUOTE(JSON_EXTRACT(t.source, '$.key')) = g.finding_key)"
+)
+
 # Findings about clicks already lost; the rest are clicks that could be won.
 LOSS_KINDS = frozenset({"page_down", "dropped_out", "query_down", "ctr_drop", "decay", "slide", "shown_broken", "lead_page", "rank_drop", "rival_passed", "page_switch"})
 
@@ -175,9 +183,16 @@ def counts(engine: Engine, sites: list[int]) -> dict:
 def summary(engine: Engine, sites: list[int]) -> dict:
     """The sentence on top (the change breakdown of each site), the three numbers, and when it last ran."""
     changes = _fetch(engine, "WHERE f.site_id IN :sites AND f.kind = 'change' AND f.status IN ('open', 'dismissed', 'done')", {"sites": sites})
+    # "Fixed in 30 days" counted findings that went away by themselves with the ones done: 281 gone, 0 done, 0 tasks read
+    # as work done (expert test 2026-12-05, M3). Done by you is the number; went away is said apart, and good news that
+    # ran out (a rank rise, an unstable search settling) isn't counted at all.
+    good_news = ", ".join(f"'{kind}'" for kind in sorted(GOOD_NEWS))
     statement = text(
         "SELECT COUNT(*) n, "
-        "(SELECT COUNT(*) FROM search_findings g WHERE g.site_id IN :sites AND g.kind <> 'change' AND g.status IN ('gone', 'done') AND COALESCE(g.gone_at, g.last_seen) > UTC_TIMESTAMP(3) - INTERVAL 30 DAY) fixed, "
+        f"(SELECT COUNT(*) FROM search_findings g WHERE g.site_id IN :sites AND g.kind <> 'change' AND COALESCE(g.gone_at, g.last_seen) > UTC_TIMESTAMP(3) - INTERVAL 30 DAY "
+        f"AND (g.status = 'done' OR (g.status = 'gone' AND {_DONE_TASK}))) done, "
+        f"(SELECT COUNT(*) FROM search_findings g WHERE g.site_id IN :sites AND g.kind NOT IN ('change', {good_news}) AND g.status = 'gone' AND g.gone_at > UTC_TIMESTAMP(3) - INTERVAL 30 DAY "
+        f"AND NOT {_DONE_TASK}) went_away, "
         "(SELECT MAX(ran_at) FROM search_finding_runs r WHERE r.site_id IN :sites AND r.error IS NULL) ran_at "
         "FROM search_findings WHERE site_id IN :sites AND status = 'open' AND kind <> 'change' AND severity <> 'info'"
     ).bindparams(bindparam("sites", expanding=True))
@@ -192,9 +207,13 @@ def summary(engine: Engine, sites: list[int]) -> dict:
             needs.update(found.get("needs") or {})
     serious = _stake_rows(engine, sites, "AND severity <> 'info'")
     to_recover, to_win = recover_and_win(serious)
+    from seo.metrics import long_view
+
     return {
+        # Google clicks far below their best 90 days (C4): pinned on the Search dashboard, as on Today.
+        "long_view": [{**view, "words": long_view.words(view)} for view in long_view.for_sites(engine, sites)],
         "technical_elsewhere": technical_elsewhere(engine, sites),
-        "changes": changes, "open": int(row["n"]), "at_stake": round(stake_total(serious)), "fixed": int(row["fixed"] or 0), "to_recover": to_recover, "to_win": to_win,
+        "changes": changes, "open": int(row["n"]), "at_stake": round(stake_total(serious)), "fixed": int(row["done"] or 0), "done": int(row["done"] or 0), "went_away": int(row["went_away"] or 0), "to_recover": to_recover, "to_win": to_win,
         "days": _days(engine, changes[0]) if len(changes) == 1 and changes[0]["evidence"].get("before_from") else [],
         "ran_at": row["ran_at"].isoformat() + "Z" if row["ran_at"] else None, "needs": needs, "sites": len(sites),
     }

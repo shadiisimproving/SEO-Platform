@@ -163,6 +163,11 @@
     { id: "position", name: "Average position", fmt: (v) => dec1(v), unit: "places", invert: true },
   ];
 
+  /* One of the long view's sentences: the English key put into the reader's language, then its values filled in. */
+  function longSay([key, values], { t, num }) {
+    const month = (iso) => new Intl.DateTimeFormat(UI().locale(), { month: "short", year: "numeric" }).format(new Date(`${iso}T00:00:00`));
+    return Object.entries(values || {}).reduce((out, [k, v]) => out.split(`{${k}}`).join(k.endsWith("_month") ? month(v) : typeof v === "number" ? num(v) : String(v)), t(key));
+  }
   function search(D) {
     const { t, esc, num } = D;
     const OV = window.OV, IN = window.INSIGHTS;
@@ -175,6 +180,12 @@
     if (ovBlocked) out.push(ovBlocked);
     const ovOk = ov && !D.wait(ov) && d?.totals && d.series;
     // Google not reached: these are saved numbers. Said once; Queries & pages has the why and the fix.
+    // Google clicks far below their best 90 days (seo/metrics/long_view.py): pinned first, as on Today (expert test C4).
+    if (canIn && window.TodayView?.longViewHtml) {
+      const site = UI().siteIdPicked();
+      const views = D.get(`insights?group=first&status=open${site ? `&site_id=${encodeURIComponent(site)}` : ""}`).data?.summary?.long_view || [];
+      if (views.length) out.push(window.TodayView.longViewHtml(views.map((v) => ({ host: v.host, title: longSay(v.words.title, D), detail: longSay(v.words.detail, D) })), "dash-long"));
+    }
     if (ovOk && d.origin !== "live" && d.live_error) out.push(`<p class="note warn lv-note dash-saved">${D.icon("triangle-alert")}<span>${esc(t("These are the last saved numbers."))}</span>${D.more({ route: "overview", label: "See why" })}</p>`);
 
     /* Row 1: the four Search Console numbers; each opens Queries & pages. */
@@ -226,7 +237,7 @@
         body = `<section class="tiles lv-cards in-cards dash-in-cards">
           ${card("dash-to-recover", "To recover", s.to_recover, "clicks a month, all tabs", "Clicks a month at stake on the open findings that lost clicks, in every tab. Drops that could be chance are left out.")}
           ${card("dash-to-win", "To win", s.to_win, "clicks a month, all tabs", "Clicks a month at stake on the open chances to win, in every tab, not counting a query or page already counted as a loss.")}
-          ${card("dash-fixed", "Fixed in 30 days", s.fixed, "findings, all tabs", "Findings done, or gone by themselves, in the last 30 days.")}
+          ${card("dash-fixed", "Done by you", s.done ?? s.fixed, window.INSIGHTS?.wentAwayWords ? window.INSIGHTS.wentAwayWords(s) : "findings, all tabs", "Findings you marked done, or that went away after a task you finished, in the last 30 days. Good news that ended isn't counted.")}
         </section>`;
       }
       out.push(`${head}${body}`);

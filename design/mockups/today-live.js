@@ -121,6 +121,8 @@
     if (k === "day" && /^\d{4}-\d{2}-\d{2}$/.test(shown)) shown = new Intl.DateTimeFormat(UI.locale(), { day: "numeric", month: "long" }).format(new Date(`${shown}T00:00:00`));
     // A period's two ends ("{from} – {to}"), sent as ISO days: the short date in the reader's language ("1 Nov", "1 nov.").
     if ((k === "from" || k === "to") && /^\d{4}-\d{2}-\d{2}$/.test(shown)) shown = new Intl.DateTimeFormat(UI.locale(), { day: "numeric", month: "short" }).format(new Date(`${shown}T00:00:00`));
+    // A month named by one of its days ("{best_from_month}" of the long view): "Jul 2025", "juil. 2025".
+    if (k.endsWith("_month") && /^\d{4}-\d{2}-\d{2}$/.test(shown)) shown = new Intl.DateTimeFormat(UI.locale(), { month: "short", year: "numeric" }).format(new Date(`${shown}T00:00:00`));
     return shown;
   }
   /* The same title as HTML, the searched words in it a link to that keyword (keyword-links.js). The sentence and every
@@ -138,9 +140,18 @@
     });
     return out.replace(/\u0000(\d+)\u0000/g, (_, i) => marks[Number(i)]);
   }
-  const MAIN_WORD = { leads_drop: "See leads", source_failing: "Fix", backlink_lost: "Review", backlink_changed: "Review", page_drop: "See page", search_finding: "See why", ai_overview: "See it" };
+  const MAIN_WORD = {
+    leads_drop: "See leads", source_failing: "Fix", backlink_lost: "Review", backlink_changed: "Review", page_drop: "See page", search_finding: "See why", ai_overview: "See it",
+    // Expert test 2026-12-05: setup, the long view and site problems that now compete in Do these first.
+    pick_leads: "Pick lead events", long_drop: "See 16 months", not_indexed: "See pages", broken_links: "See links", sitemap_missing: "See pages",
+    slow_pages: "See speed", dead_clicks: "See pages", stale_ranks: "Check positions",
+  };
   const mainButton = (a) => {
     if (a.kind === "page_drop" && a.open?.page) return `<button class="btn btn-small" data-today-page="${esc(a.open.page)}" data-today-host="${esc(a.host || "")}" data-today-range="${esc(a.open.range || "")}">${t("See page")}</button>`;
+    // The long drop opens Search over the 16 months Google keeps, where the fall shows.
+    if (a.kind === "long_drop") return `<button class="btn btn-small" data-today-long="${esc(a.host || "")}" data-today-range="${esc(a.open?.range || "16m")}">${t(MAIN_WORD.long_drop)}</button>`;
+    // Lead events are picked in Settings → Sites (settings-live.js opens that tab from data-settings-tab).
+    if (a.kind === "pick_leads") return window.ACCESS?.limited ? "" : `<a class="btn btn-small" href="#settings" data-settings-tab="sites">${t(MAIN_WORD.pick_leads)}</a>`;
     const link = a.host && a.link && !a.link.includes("?") ? `${a.link}?site=${encodeURIComponent(a.host)}` : a.link;
     return `<a class="btn btn-small" href="${esc(link || "#today")}">${t(MAIN_WORD[a.kind] || "Open")}</a>`;
   };
@@ -150,6 +161,7 @@
       id: a.id, severity: a.severity, kind: a.kind, reason: a.reason, title, titleHtml: sayHtml(a, "title"), detail, host: a.host,
       // One short line of likely cause on a drop, and what the same search did this week (seo/metrics/today.py).
       cause: a.words?.cause ? say(a, "cause") : "", week: a.words?.week ? say(a, "week") : "",
+      period: a.words?.period ? say(a, "period") : "", // the days a finding speaks of ("Last 28 days"), said on the row (M9)
       rival: a.rival || null, rivalWords: a.words?.rival || null, // the rival change behind a drop: its line is drawn with its link
       seenAttr: a.alert_ids ? `data-lv-seen="${esc(a.alert_ids.join(","))}"` : a.seen_key ? `data-lv-drop="${esc(a.seen_key)}"` : "",
       mainHtml: mainButton(a),
@@ -171,6 +183,8 @@
     return {
       results: d.results, googleStopped: d.google_stopped, todo: d.todo.map(todoItem), goingDown: d.going_down, goingUp: d.going_up, pagesDown: d.pages_down, pagesUp: d.pages_up, otherEdits: d.other_edits,
       movesWindow: d.moves_window || null, todoDrops: d.todo_drops || 0,
+      // Google clicks far below their best 90 days (seo/metrics/long_view.py), pinned above the list (expert test C4).
+      longView: (d.results?.long_view || []).map((v) => ({ host: v.host, title: say(v, "title"), detail: say(v, "detail") })),
       rivals: d.rival_changes.map((c) => ({ ...c, label: t(KINDS[c.kind] || c.kind), path: pathOf(c.url), my_path: pathOf(c.my_url), when: when(c.when) })),
       followUp: T.summary.follow_up, renewals: T.summary.renewals_30d,
       sources: { ok: d.sources.filter((s) => s.ok).length, waiting: d.sources.filter((s) => s.waiting).length, total: d.sources.length, hosts: withoutGoogle(d), connectAttr: `data-today-connect="${esc(withoutGoogle(d)[0] || "")}"`, note: stale.length ? `${t("Background work")}: ${t("Last ran")} ${ago(stale[0].minutes) || t("never")}` : "" },
@@ -282,6 +296,12 @@
           if (quick()) { window.SCREEN_DATA.forget(pathFor()); held = null; UI.render(); return; } // forgotten, so the draw asks again
           T.error = ""; T.failed = null; T.key = null; load(); UI.render(); return;
         }
+        const long = e.target.closest?.("[data-today-long]");
+        if (long) {
+          if (long.dataset.todayRange && UI.range?.set) UI.range.set({ preset: long.dataset.todayRange });
+          if (long.dataset.todayLong) UI.pickSite?.(long.dataset.todayLong);
+          UI.go("overview"); return;
+        }
         const el = e.target.closest?.("[data-today-page]");
         if (el) openPage(el.dataset.todayPage, el.dataset.todayHost, el.dataset.todayRange);
         const kw = e.target.closest?.("[data-today-keyword]");
@@ -334,6 +354,40 @@
     "“{keyword}”: Google's AI Overview now cites you": "« {keyword} » : l'aperçu IA de Google vous cite désormais", "“{keyword}”: a new AI Overview cites you": "« {keyword} » : un nouvel aperçu IA vous cite",
     "“{keyword}”: the AI Overview has gone": "« {keyword} » : l'aperçu IA a disparu", "Last two AI Overview checks": "Deux derniers relevés de l'aperçu IA",
     "Mobile": "Mobile", "Desktop": "Ordinateur", "Tablet": "Tablette",
+    // Expert test 2026-12-05 (seo/metrics/today.py, long_view.py): setup, Clarity grouped, long view, site problems, whole-sentence titles.
+    "Pick lead events": "Choisir les événements de lead", "See 16 months": "Voir 16 mois", "See pages": "Voir les pages", "See links": "Voir les liens", "See speed": "Voir la vitesse", "Check positions": "Vérifier les positions",
+    "Pick your lead events": "Choisissez vos événements de lead", "Pick your lead events on {n} sites": "Choisissez vos événements de lead sur {n} sites",
+    "Key events fell {percent}% ({was} → {now}), but they count more than enquiries": "Les événements clés ont baissé de {percent} % ({was} → {now}), mais ils comptent plus que les demandes",
+    "Today counts every key event, not only enquiries": "Aujourd'hui compte chaque événement clé, pas seulement les demandes",
+    "“{event}” stopped being sent on {day}": "« {event} » n'est plus envoyé depuis le {day}", "“{event}” started being sent on {day}": "« {event} » est envoyé depuis le {day}",
+    "“{event}” jumped on {day}": "« {event} » a bondi le {day}", "“{event}” fell away on {day}": "« {event} » a chuté le {day}",
+    "Clarity data lost in {n} h on {count} sites": "Données Clarity perdues dans {n} h sur {count} sites", "Clarity data is being lost on {count} sites": "Des données Clarity sont en train d'être perdues sur {count} sites",
+    "Clarity keeps only 3 days of data: {hosts}": "Clarity ne garde que 3 jours de données : {hosts}",
+    "Google clicks are {pct}% below {best_from_month} – {best_to_month}": "Les clics Google sont {pct} % sous {best_from_month} – {best_to_month}",
+    "Last 90 days: {now} clicks, {year} the same days a year before, {best} at best": "90 derniers jours : {now} clics, {year} les mêmes jours un an avant, {best} au mieux",
+    "Last 90 days: {now} clicks, {best} at best": "90 derniers jours : {now} clics, {best} au mieux",
+    "{n} of your pages aren't on Google": "{n} de vos pages ne sont pas sur Google", "{path} isn't on Google": "{path} n'est pas sur Google",
+    "Search Console's inspection says so: {paths}": "L'inspection de la Search Console le dit : {paths}",
+    "{n} broken links on your pages": "{n} liens cassés sur vos pages", "A broken link on your pages": "Un lien cassé sur vos pages", "On {paths}": "Sur {paths}",
+    "{n} important pages aren't in your sitemap": "{n} pages importantes ne sont pas dans votre sitemap", "{path} isn't in your sitemap": "{path} n'est pas dans votre sitemap",
+    "Google finds pages faster from the sitemap: {paths}": "Google trouve les pages plus vite par le sitemap : {paths}",
+    "Google positions were last checked {n} days ago": "Les positions Google ont été vérifiées il y a {n} jours", "Keywords shows positions from {day}. Check them again.": "Mots-clés affiche les positions du {day}. Vérifiez-les à nouveau.",
+    "Real visitors wait {s} s for your pages to show": "Les vrais visiteurs attendent {s} s que vos pages s'affichent", "Your pages answer a tap in {ms} ms, slow for real visitors": "Vos pages répondent à un appui en {ms} ms, lent pour les vrais visiteurs",
+    "{source}, {from} – {to}: under 2.5 s and 200 ms is good": "{source}, {from} – {to} : moins de 2,5 s et 200 ms, c'est bien",
+    "{n} dead clicks in {v} visits: visitors click on things that do nothing": "{n} clics morts en {v} visites : les visiteurs cliquent sur des éléments qui ne font rien",
+    "Clarity, last 28 days. Most on {paths}": "Clarity, 28 derniers jours. Surtout sur {paths}", "Clarity, last 28 days. Watch a few recordings to see where.": "Clarity, 28 derniers jours. Regardez quelques enregistrements pour voir où.",
+    "{path} gained {percent}% Google clicks": "{path} a gagné {percent} % de clics Google", "“{query}” gets fewer clicks at the same position": "« {query} » reçoit moins de clics à la même position",
+    "{path} shows for {n} question searches": "{path} s'affiche sur {n} recherches en question", "“{query}” is worth tracking": "« {query} » mérite d'être suivie",
+    "{path} gets clicks but no leads": "{path} reçoit des clics mais aucun lead", "{path} is reached at {n} addresses": "{path} est accessible à {n} adresses",
+    "Search Console data has gaps": "Les données de la Search Console ont des trous", "Result of “{title}”": "Résultat de « {title} »",
+    "“{query}” just dropped in your rank checks": "« {query} » vient de baisser dans vos relevés de position", "“{query}” just climbed in your rank checks": "« {query} » vient de monter dans vos relevés de position",
+    "A rival passed you on “{query}”": "Un concurrent vous a dépassé sur « {query} »", "Rivals lead on “{query}”, and people search it": "Les concurrents mènent sur « {query} », et on la recherche",
+    "“{query}” is almost on page 1, both sources agree": "« {query} » est presque en page 1, les deux sources sont d'accord", "“{query}” ranks but isn't clicked": "« {query} » est classée mais pas cliquée",
+    "Google shows another page for “{query}”": "Google affiche une autre page pour « {query} »", "Nobody searches “{query}” in Search Console": "Personne ne recherche « {query} » dans la Search Console",
+    "{path} gets fewer clicks at the same position": "{path} reçoit moins de clics à la même position", "{path} is clicked less than usual": "{path} est moins cliquée que d'habitude",
+    "{path} is seen but never clicked": "{path} est vue mais jamais cliquée", "{path} is almost on page 1": "{path} est presque en page 1", "{path} is close to the top 3": "{path} est proche du top 3",
+    "{path} lost places on Google": "{path} a perdu des places sur Google", "“{query}”: worth a look": "« {query} » : à regarder", "{path}: worth a look": "{path} : à regarder",
+    "Last 28 days": "28 derniers jours",
     "Background work": "Tâches de fond", "Last ran": "Dernier passage", "never": "jamais", "Marked as seen": "Marqué comme vu",
     "New page": "Nouvelle page", "Page removed": "Page retirée", "Moved to another address": "Déplacée vers une autre adresse", "Title changed": "Titre modifié", "Search title changed": "Titre dans les résultats modifié", "Meta description changed": "Méta description modifiée", "Main heading changed": "Titre principal modifié", "Headings changed": "Titres modifiés", "Content changed": "Contenu modifié", "Canonical changed": "Canonique modifiée", "Structured data changed": "Données structurées modifiées", "Links changed": "Liens modifiés", "Redirect changed": "Redirection modifiée", "Status changed": "Statut modifié", "Indexing changed": "Indexation modifiée",
   };

@@ -46,6 +46,8 @@
     rank_no_click: { name: "Ranked, not clicked", title: "{query}" },
     page_switch: { name: "Another page shown", title: "{query}" },
     no_demand: { name: "Tracked, no searches", title: "{query}" },
+    // The long view (seo/metrics/long_view.py, expert test C4): a fall older than any period, said against the best 90 days.
+    long_drop: { name: "Far below its best", title: "Google clicks are {pct}% below their best 90 days" },
   };
   // Rank and clicks: each chip one question. The last column changes with the chip, because each question needs its own fact.
   const MIX_KINDS = new Set(["rank_drop", "rank_rise", "rival_passed", "rival_gap", "striking", "rank_no_click", "page_switch", "no_demand"]);
@@ -123,7 +125,7 @@
     const kind = KIND[f.kind] || { title: "{path}" };
     return fill(kind.fresh && (e.percent === null || e.percent === undefined) ? kind.fresh : kind.title, {
       path: e.path || pathOf(f.page), percent: num(Math.abs(e.percent || 0)), query: f.query || "", day: dayLabel(e.day, true), clicks: num(e.clicks ?? 0), usual: num(Math.round(e.usual ?? 0)),
-      segment: segmentName(e), sign: e.down ? "−" : "+", word: e.label || e.word || "", title: e.title || "", n: num(e.count ?? 0), pos: dec1(e.position),
+      segment: segmentName(e), sign: e.down ? "−" : "+", word: e.label || e.word || "", title: e.title || "", n: num(e.count ?? 0), pos: dec1(e.position), pct: num(e.below_best ?? 0),
     });
   }
   /* One line under the title: the numbers that make it a finding. */
@@ -168,6 +170,7 @@
       case "rank_no_click": return `${fill("{r}% click rate at position {p}; usual {u}%", { r: UI.dec(e.click_rate ?? 0), p: dec1(e.position), u: UI.dec(e.expected_rate ?? 0) })} · ${t(AI_WORDS[e.ai] || AI_WORDS["not-captured"])}`;
       case "page_switch": return fill("{s}% of clicks go to {a}; last check shows {b}", { s: num(e.share), a: pathOf(e.clicked_page), b: pathOf(e.ranking_page) });
       case "no_demand": return t("No impressions in 28 days.");
+      case "long_drop": return [fill("Last 90 days: {n} clicks", { n: num(e.now) }), e.year !== null && e.year !== undefined ? fill("a year before: {n}", { n: num(e.year) }) : "", fill("best 90 days: {n}, {a} – {b}", { n: num(e.best), a: dayLabel(e.best_from), b: dayLabel(e.best_to) })].filter(Boolean).join(" · ");
       case "task_result": case "note_result":
         if (!e.ready) return fill("Done {d}. Result on {r}.", { d: dayLabel(e.done), r: dayLabel(e.ready_on) });
         return `${verdictWord(e.verdict)} · ${fill("{a} → {b} clicks in 28 days", { a: num(e.before.clicks), b: num(e.after.clicks) })}${e.before.position !== null && e.after.position !== null ? ` · ${t("pos.")} ${dec1(e.before.position)} → ${dec1(e.after.position)}` : ""}`;
@@ -212,7 +215,7 @@
     if (f.kind === "odd_day") return esc(dayLabel(e.day, true));
     if (f.kind === "segment") return esc(segmentName(e));
     if (f.kind === "brand_split") return esc(t("Non-brand searches"));
-    if (["topic", "data_gaps", "task_result", "note_result", "compete_pages"].includes(f.kind)) return esc(titleOf(f));
+    if (["topic", "data_gaps", "task_result", "note_result", "compete_pages", "long_drop"].includes(f.kind)) return esc(titleOf(f));
     if (f.query) return KeywordLink.html(f.query, { id: e.keyword_id, host: f.host });
     return f.page ? pageLink(f.page, { text: e.path || pathOf(f.page), host: f.host }) : esc(titleOf(f));
   }
@@ -246,7 +249,7 @@
      loss red, opportunity blue, gain or result teal, technical amber, plain information grey. insights.css draws them. */
   const FAMILY = {
     // Unstable ranking is a chance to win (Quick wins, "To win"), so blue like the other chances since 2026-11-17.
-    loss: ["page_down", "dropped_out", "decay", "query_down", "ctr_drop", "brand_split", "slide", "lead_page", "rank_drop", "rival_passed"],
+    loss: ["page_down", "dropped_out", "decay", "query_down", "ctr_drop", "brand_split", "slide", "lead_page", "rank_drop", "rival_passed", "long_drop"],
     gain: ["page_up", "rank_rise", "task_result", "note_result"],
     tech: ["duplicate", "shown_broken", "data_gaps", "compete", "compete_pages", "page_switch"],
     info: ["no_demand"],
@@ -332,6 +335,7 @@
 
   // ---- what to do: one fixed line per kind -----------------------------------------------------------
   const DO = {
+    long_drop: "Open Search over 16 months, find the month it fell and the pages that fell most, then check what changed then: a Google update, a redesign, lost links.",
     page_down: "Check the page works and hasn't changed, then see which searches lost places.",
     dropped_out: "Check it loads and isn't noindex, then request indexing in Search Console.",
     decay: "Update the page: new facts, this year's numbers, a fuller answer to its main search.",
@@ -474,7 +478,7 @@
     const cards = `<div class="tiles in-figs in-cards">
       ${card("to-recover", "To recover", s.to_recover, "clicks a month, all tabs", "Clicks a month at stake on the open findings that lost clicks, in every tab. Drops that could be chance are left out.")}
       ${card("to-win", "To win", s.to_win, "clicks a month, all tabs", "Clicks a month at stake on the open chances to win, in every tab, not counting a query or page already counted as a loss.")}
-      ${card("fixed", "Fixed in 30 days", s.fixed, "findings, all tabs", "Findings done, or gone by themselves, in the last 30 days.")}
+      ${card("fixed", "Done by you", s.done ?? s.fixed, wentAwayWords(s), "Findings you marked done, or that went away after a task you finished, in the last 30 days. Good news that ended isn't counted.")}
     </div>`;
     return wrap(`${topBlock(s)}${cards}${tabsCard(d)}`);
   }
@@ -498,11 +502,17 @@
     const figs = `<h2 class="sr">${t("Clicks at stake")}</h2><div class="in-figs">
       <div class="in-fig"><div class="lab">${t("To recover")}</div><div class="fig">${num(s.to_recover ?? 0)}</div><div class="sub">${t("clicks a month, all tabs")}</div></div>
       <div class="in-fig"><div class="lab">${t("To win")}</div><div class="fig">${num(s.to_win ?? 0)}</div><div class="sub">${t("clicks a month, all tabs")}</div></div>
-      <div class="in-fig"><div class="lab">${t("Fixed in 30 days")}</div><div class="fig">${num(s.fixed)}</div><div class="sub">${t("findings, all tabs")}</div></div>
+      <div class="in-fig"><div class="lab">${t("Done by you")}</div><div class="fig">${num(s.done ?? s.fixed)}</div><div class="sub">${esc(wentAwayWords(s))}</div></div>
     </div>`;
     const trust = `<p class="ov-trust small" role="status"><span>${icon("clock")}${esc(updated(s.ran_at))}</span><span class="ov-dot" aria-hidden="true">·</span><span>${t("Final days only, last 28 days vs the 28 before")}</span>${countriesLine()}</p>`;
     return wrap(`${trust}${top}${figs}${tabsCard(d)}`);
   }
+
+  /* Under "Done by you": the findings that went away with no task of yours, smaller (expert test M3). */
+  function wentAwayWords(s) {
+    return `${t("in 30 days")} · ${fill("Went away by themselves: {n}", { n: num(s.went_away ?? 0) })}`;
+  }
+  IN.wentAwayWords = wentAwayWords; // the Search Dashboard's card says the same
 
   function tabsCard(d) {
     const counts = d.counts || {};
@@ -526,6 +536,8 @@
       notes.push(esc(fill(words, { day: dayLabel(cDay || dDay) })));
     }
     if (IN.tab === "leads" && needs.lead_page === "key_events") notes.push(t("No GA4 key events yet: mark your form or call event as one."));
+    // Lead findings need the site's lead events picked: every key event is not an enquiry (expert test M8).
+    if (IN.tab === "leads" && needs.lead_page === "lead_events") notes.push(window.ACCESS?.limited ? esc(t("Lead findings wait until an admin picks which key events are leads in Settings → Sites.")) : `${esc(t("Lead findings wait until you pick which key events are leads."))} <a href="#settings" data-settings-tab="sites">${t("Pick them in Settings → Sites")}</a>`);
     // Technical lists only pages Google showed this week: what the health test and URL Inspection found on the others is
     // said here, with the way to it, so the tab never reads as "all clear" beside a 404 (expert review 2026-11-17).
     const away = d.summary.technical_elsewhere || {};
@@ -1071,6 +1083,7 @@
   /* How "clicks a month at stake" was worked out, in words, so it can be checked: the (i) beside the figure. */
   function stakeWords(f) {
     return {
+      long_drop: "Best 90 days minus the last 90, per month.",
       page_down: "Clicks lost vs the 28 days before, per month.",
       dropped_out: "Its clicks in the 4 weeks before it went, per month.",
       odd_day: "Clicks missing that day vs a usual day.",
@@ -1484,7 +1497,14 @@
     "All": "Tous", "Just moved": "Vient de bouger", "Rivals ahead": "Concurrents devant", "Almost there": "Presque là", "Ranked, not clicked": "Classé, pas cliqué", "Wrong page": "Mauvaise page", "Tracking": "Suivi", "Filter findings": "Filtrer les constats",
     "Hidden searches": "Recherches masquées", "Updated just now": "Mis à jour à l'instant", "Updated {n} min ago": "Mis à jour il y a {n} min", "Updated {n} h ago": "Mis à jour il y a {n} h", "Updated yesterday": "Mis à jour hier", "Updated {n} d ago": "Mis à jour il y a {n} j",
     "Mostly one page: {page}, {n} clicks.": "Surtout une page : {page}, {n} clics.", "Steady": "Stable", "Biggest gains": "Plus forts gains", "Biggest losses": "Plus fortes pertes", "Main cause": "Cause principale", "Most of it: {list}.": "L'essentiel : {list}.", "Which pages moved": "Quelles pages ont bougé", "Why": "Pourquoi", "Last 28 days": "28 derniers jours", "28 days before": "28 jours d'avant",
-    "To recover": "À récupérer", "To win": "À gagner", "clicks a month": "clics par mois", "Fixed in 30 days": "Réglés en 30 jours", "Impressions": "Impressions", "Clicks": "Clics", "biggest findings": "plus gros constats",
+    "To recover": "À récupérer", "To win": "À gagner", "clicks a month": "clics par mois", "Fixed in 30 days": "Réglés en 30 jours", "Done by you": "Faits par vous", "in 30 days": "en 30 jours", "Went away by themselves: {n}": "Partis d'eux-mêmes : {n}",
+    "Findings you marked done, or that went away after a task you finished, in the last 30 days. Good news that ended isn't counted.": "Constats que vous avez marqués faits, ou partis après une tâche terminée, ces 30 derniers jours. Les bonnes nouvelles terminées ne comptent pas.",
+    "Lead findings wait until an admin picks which key events are leads in Settings → Sites.": "Les constats sur les leads attendent qu'un admin choisisse quels événements clés sont des leads dans Paramètres → Sites.",
+    "Lead findings wait until you pick which key events are leads.": "Les constats sur les leads attendent que vous choisissiez quels événements clés sont des leads.", "Pick them in Settings → Sites": "Les choisir dans Paramètres → Sites",
+    "Far below its best": "Loin de son meilleur", "Google clicks are {pct}% below their best 90 days": "Les clics Google sont {pct} % sous leurs 90 meilleurs jours",
+    "Last 90 days: {n} clicks": "90 derniers jours : {n} clics", "a year before: {n}": "un an avant : {n}", "best 90 days: {n}, {a} – {b}": "90 meilleurs jours : {n}, {a} – {b}",
+    "Open Search over 16 months, find the month it fell and the pages that fell most, then check what changed then: a Google update, a redesign, lost links.": "Ouvrez Recherche sur 16 mois, trouvez le mois de la chute et les pages qui ont le plus baissé, puis voyez ce qui a changé alors : mise à jour Google, refonte, liens perdus.",
+    "Best 90 days minus the last 90, per month.": "90 meilleurs jours moins les 90 derniers, ramené au mois.", "Impressions": "Impressions", "Clicks": "Clics", "biggest findings": "plus gros constats",
     "Lost places": "Places perdues", "Moved up": "A monté", "Non-brand searches": "Recherches hors marque", "Only the home page ranks": "Seule la page d'accueil se classe", "Ranks via {page}, an off-topic page": "Se classe via {page}, une page hors sujet",
     "{n} searches at positions 11–30": "{n} recherches en positions 11–30", "{n} questions": "{n} questions", "{n} searches": "{n} recherches", "{n} addresses": "{n} adresses", "This week": "Cette semaine", "Rest of site: {c}": "Reste du site : {c}", "Over 8 weeks": "Sur 8 semaines",
     "Search Console average {a}, last check {b}": "Moyenne Search Console {a}, dernière vérification {b}", "{host} is now at position {p}, above you": "{host} est maintenant en position {p}, devant vous", "{host} at position {p}; you: {me}": "{host} en position {p} ; vous : {me}",

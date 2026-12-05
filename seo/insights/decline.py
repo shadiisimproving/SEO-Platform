@@ -212,3 +212,20 @@ def seasonal(ctx: Ctx, findings: list[Finding]) -> Result:
             f.settle()
     out.ran.add("seasonal")
     return out
+
+
+def long_drop(ctx: Ctx) -> Result:
+    """B4: Google clicks far below the site's best 90 days of the last 16 months (seo/metrics/long_view.py). A fall that
+    is months old shows in no 28-day comparison, yet it is often the biggest fact about the site (expert test 2026-12-05,
+    C4). Clicks at stake: the clicks a month the site had at its best, less those it has now, so it can rank first."""
+    from seo.metrics import long_view
+
+    out = Result()
+    view = long_view.check(ctx.engine, ctx.site_id, ctx.end)
+    if view is None:
+        out.needs["long_drop"] = "history"
+        return out
+    out.ran.add("long_drop")
+    if view["far_below"]:
+        out.findings.append(Finding("long_drop", "decline", "site", at_stake=view["stake"], evidence=view).settle())
+    return out

@@ -52,6 +52,7 @@ def detect(ctx: data.Ctx) -> Result:
     take(decline.decay(ctx))
     # A query that already lost 3 places (or is one of the alike searches of one that did) is said once, as that.
     take(decline.slide(ctx, {q for f in lost.findings for q in (f.query, *(a["query"] for a in f.evidence.get("alike", [])))}))
+    take(decline.long_drop(ctx))  # far below its best 90 days of 16 months: a fall too old for any 28-day comparison
     # C. Quick wins. Unstable ranking is one: a chance to win if it settled at its better days (it was under What changed).
     take(movement.unstable(ctx))
     take(wins.wins(ctx))

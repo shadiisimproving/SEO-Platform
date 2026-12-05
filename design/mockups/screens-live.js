@@ -522,6 +522,7 @@
           { key: "pages", label: "Pages", num: true }, { key: "sessions", label: "Visits", num: true }, { key: "leads", label: W("Leads", d), num: true },
           { key: "rate", label: W("Lead rate", d), num: true, html: rateCell },
         ], d.page_types, { csv: false })}</section>
+        <section class="card"><div class="card-head"><h2>${t("Key events by name")}</h2></div>${eventsTable(d, { csv: false })}</section>
         <section class="card"><div class="card-head"><h2>${t("Pages that bring leads")}</h2></div>${dataTable("converting", [
           { key: "path", label: "Page", get: pageName, html: (r) => (r.unknown ? unknownPage(r) : `${PageLink.html(r.path, { host: r.host, cls: "mono lv-url" })}${siteOfPage(r)}`) },
           { key: "sessions", label: "Visits", num: true }, { key: "leads", label: W("Leads", d), num: true }, { key: "rate", label: W("Lead rate", d), num: true, html: rateCell },
@@ -788,9 +789,11 @@
     const max = Math.max(...d.funnel.map((x) => x.sessions), 1);
     // One line per channel; the visits that didn't become a lead are the bar's tip.
     const funnel = d.funnel.map((r) => `<div class="lv-bar lv-fline"><span class="lab" dir="auto">${esc(t(r.channel))}</span><span class="track" data-tip="${esc(fillIn(t(W("{n} visits didn't become a lead", d)), { n: num(r.lost) }))}"><i style="width:${Math.max(r.sessions ? 2 : 0, (r.sessions / max) * 100)}%"></i></span><span class="val">${num(r.sessions)} ${t("visits")} → ${num(r.leads)} ${t(W("leads", d))} · ${pct(r.rate)}<span class="sr"> · ${num(r.lost)} ${t(W("without a lead", d))}</span></span></div>`).join("");
-    const tabs = [["pages", t(W("Pages that bring leads", d)), d.pages.length], ["types", t("Page types"), d.page_types.length]];
+    // Key events by name (expert test 2026-12-05, C1): a total of key events hides one event stopping while another starts.
+    const tabs = [["pages", t(W("Pages that bring leads", d)), d.pages.length], ["types", t("Page types"), d.page_types.length], ["events", t("Key events by name"), (d.events || []).length]];
     pickTab("conversions", tabs);
-    const table = TABS.conversions === "types"
+    const table = TABS.conversions === "events" ? eventsTable(d)
+      : TABS.conversions === "types"
       ? dataTable("types", [
         { key: "type", label: "Type", get: (r) => t(r.type), html: (r) => `<span dir="auto">${esc(t(r.type))}</span>` },
         { key: "pages", label: "Pages", num: true }, { key: "sessions", label: "Visits", num: true }, { key: "leads", label: W("Leads", d), num: true },
@@ -806,6 +809,22 @@
     return page(head, `${setUp}${cards}
       <section class="card"><div class="card-head"><h2>${t(W("From visit to lead, by channel", d))}</h2></div><div class="lv-bars lv-funnel-lines">${funnel}</div></section>
       ${tabsCard}`);
+  }
+
+  /* Every key event by name, with the same days before and whether it counts as a lead (seo/metrics/service.py
+     key_events_by_name). An event that went to 0 or came from 0 is said in words, so a swap of tags reads as one. */
+  function eventsTable(d, opts = {}) {
+    const many = !UI.siteIdPicked();
+    const before = (d.events || []).some((r) => r.key_events_before !== null && r.key_events_before !== undefined);
+    const moved = (r) => (!before ? "" : r.key_events && !r.key_events_before ? t("New in this period") : !r.key_events && r.key_events_before ? t("None in this period") : "");
+    const cols = [
+      { key: "name", label: "Key event", get: (r) => r.name, html: (r) => `<span class="mono" dir="auto">${esc(r.name)}</span>${r.lead ? ` ${UI.status("good", t("Lead"))}` : ""}${moved(r) ? `<div class="small muted">${esc(moved(r))}</div>` : ""}${many && r.host ? `<div class="small muted" dir="auto">${esc(r.host)}</div>` : ""}` },
+      { key: "key_events", label: "Key events", num: true },
+      ...(before ? [{ key: "key_events_before", label: "Period before", num: true }] : []),
+      { key: "sessions", label: "Visits with it", num: true },
+    ];
+    const pick = window.ACCESS?.limited ? "" : `<p class="small muted lv-pad">${esc(t("Pick which are leads in Settings → Sites."))} <a href="#settings" data-settings-tab="sites">${esc(t("Open Settings"))}</a></p>`;
+    return `${dataTable("events", cols, d.events || [], { empty: "No key events in this period", wrapAttrs: "data-tt-own-count", ...opts })}${d.lead_kind === "leads" ? "" : pick}`;
   }
 
   // ---- Content: page tabs; All pages first, then social networks, page speed, and Clarity once it has something
@@ -1229,6 +1248,7 @@
     "From visit to lead. Counts only, no personal data.": "De la visite au lead. Des chiffres, aucune donnée personnelle.",
     "No key events. Mark your forms as key events in GA4.": "Aucun événement clé. Marquez vos formulaires comme événements clés dans GA4.",
     "Not set up": "Non configuré", "visits": "visites", "leads": "leads", "without a lead": "sans lead", "From visit to lead, by channel": "De la visite au lead, par canal", "Rate": "Taux", "Without a lead": "Sans lead", "Open": "Ouvrir",
+    "Key events by name": "Événements clés par nom", "Key event": "Événement clé", "Visits with it": "Visites avec", "New in this period": "Nouveau sur cette période", "None in this period": "Aucun sur cette période", "Lead": "Lead", "Period before": "Période précédente",
     "Page types": "Types de pages", "Pages": "Pages", "Home page": "Page d'accueil", "Other pages": "Autres pages", "Pages that bring leads": "Pages qui apportent des leads", "No page brought a lead in this period.": "Aucune page n'a apporté de lead sur cette période.", "Google Analytics sent no page rows for this period.": "Google Analytics n'a envoyé aucune ligne par page pour cette période.", "Page": "Page",
     "Every page and its results": "Chaque page et ses résultats", "All pages": "Toutes les pages", "page": "page", "pages": "pages", "Google clicks": "Clics Google", "Position": "Position", "AI visits": "Visites IA",
     "Visits and leads stay blank until Google Analytics is connected.": "Les visites et les leads restent vides tant que Google Analytics n'est pas connecté.",

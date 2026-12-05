@@ -131,8 +131,22 @@ def _number(row: dict, *names):
     return None
 
 
+DEAD_CLICK_PAGES = "DeadClickPages"  # seo.metrics.today reads this block
+
+
+def dead_click_pages(payload) -> list[dict]:
+    """[{url, dead_clicks}] from Clarity's answer split by URL, the pages with most dead clicks first."""
+    rows = []
+    for row in _clarity_blocks(payload).get("DeadClickCount", []):
+        url = row.get("URL") or row.get("Url") or row.get("url")
+        count = _number(row, "subTotal", "sessionsCount")
+        if isinstance(url, str) and url and count:
+            rows.append({"url": url[:500], "dead_clicks": int(count)})
+    return sorted(rows, key=lambda r: -r["dead_clicks"])[:20]
+
+
 def collect_clarity(engine: Engine, site_id: int) -> bool:
-    """Two requests of the 10 a project allows per day, and one pass per UTC day: the caller checks that."""
+    """Three requests of the 10 a project allows per day, and one pass per UTC day: the caller checks that."""
     src = common.source_row(engine, site_id, "clarity")
     if not src["secret"]:
         raise SourceError("auth", "This site has no Clarity token.")
@@ -150,6 +164,15 @@ def collect_clarity(engine: Engine, site_id: int) -> bool:
     rage = _number(first("RageClickCount"), "subTotal", "sessionsCount")
     dead = _number(first("DeadClickCount"), "subTotal", "sessionsCount")
     referrers = [{"source": row.get("Source"), "sessions": _number(row, "totalSessionCount")} for row in _clarity_blocks(sources).get("Traffic", []) if row.get("Source")]
+    # Dead clicks by page: a third request of the ten a day. Kept in the day's read as one more block, so Today can name
+    # the pages a dead-click alert is about (expert test 2026-12-05). A refused or odd answer only leaves the pages out.
+    try:
+        by_url = http.request("GET", CLARITY, "Clarity", headers=headers, params={"numOfDays": "1", "dimension1": "URL"}).json()
+        pages = dead_click_pages(by_url)
+    except Exception:  # noqa: BLE001 - the totals above are the read; the pages are extra
+        pages = []
+    if pages and isinstance(totals, list):
+        totals = [*totals, {"metricName": DEAD_CLICK_PAGES, "information": pages}]
     day = common.today(engine)
     with engine.begin() as conn:
         conn.execute(

@@ -593,8 +593,32 @@ def conversions(scope: Scope) -> dict:
         # Google Analytics sent page rows for the period: without any, an empty list is "not read", never "no page had one".
         "pages_read": bool(pages),
         "hid_rows": _hidden(scope),
+        "events": key_events_by_name(scope),
         **_conversions_before(scope, daily),
     }
+
+
+def key_events_by_name(scope: Scope) -> list[dict]:
+    """Every key event by name in the period, per site: how many, the visits that had it, the same in the period before,
+    and whether it is picked as a lead. A total of key events hides one event stopping while another starts (106 → 36
+    "key events" while enquiries went 24 → 27, expert test 2026-12-05, C1); by name, it shows."""
+    if not scope.site_ids:
+        return []
+    hosts = _hosts(scope)
+    picked = {site_id: set(lead_rules.ticked(scope.engine, site_id)) for site_id in scope.lead_picked}
+    compare = (scope.compare_start, scope.compare_end) if scope.has_compare else (date(1900, 1, 1), date(1900, 1, 1))
+    rows = scope.fetch(
+        "SELECT site_id, event_hash, MAX(event_name) name, SUM(IF(day BETWEEN :a AND :b, key_events, 0)) k, SUM(IF(day BETWEEN :a AND :b, sessions, 0)) x, "
+        "SUM(IF(day BETWEEN :ca AND :cb, key_events, 0)) kb, SUM(IF(day BETWEEN :ca AND :cb, sessions, 0)) xb "
+        "FROM ga4_key_event_daily WHERE site_id IN :sites AND report = 'source' AND (day BETWEEN :a AND :b OR day BETWEEN :ca AND :cb) GROUP BY site_id, event_hash",
+        ca=compare[0], cb=compare[1],
+    )
+    out = [{
+        "host": hosts.get(r["site_id"], ""), "site_id": r["site_id"], "name": r["name"], "key_events": round(float(r["k"] or 0)), "sessions": int(r["x"] or 0),
+        "key_events_before": round(float(r["kb"] or 0)) if scope.has_compare else None, "sessions_before": int(r["xb"] or 0) if scope.has_compare else None,
+        "lead": r["name"] in picked.get(r["site_id"], set()),
+    } for r in rows]
+    return sorted((r for r in out if r["key_events"] or r["key_events_before"]), key=lambda r: (-r["key_events"], -(r["key_events_before"] or 0), r["name"]))
 
 
 def _conversions_before(scope: Scope, daily: dict) -> dict:

@@ -163,11 +163,20 @@ def test_technical_counts_only_pages_not_already_listed_and_each_once(engine, si
 
 def _leads(engine, site_id, day, leads):
     with engine.begin() as conn:
-        conn.execute(text("INSERT INTO ga4_source_daily (site_id, day, row_hash, channel, source, medium, sessions, users, key_events) VALUES (:s, :d, :h, 'Organic', 'google', 'organic', 100, 100, :k)"),
+        conn.execute(text("INSERT INTO ga4_source_daily (site_id, day, row_hash, channel, source, medium, sessions, users, key_events, leads) VALUES (:s, :d, :h, 'Organic', 'google', 'organic', 100, 100, :k, :k)"),
                      {"s": site_id, "d": day, "h": common.digest("o"), "k": leads})
 
 
+def _pick_leads(engine, site_id):
+    """Today speaks of leads only once lead events are picked (expert test 2026-12-05, C1)."""
+    from seo.metrics import leads as lead_rules
+
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO site_rules (site_id, kind, pattern) VALUES (:s, :k, 'generate_lead')"), {"s": site_id, "k": lead_rules.RULE})
+
+
 def test_a_leads_drop_marked_seen_stays_hidden_when_ga4_adds_a_day(engine, site):
+    _pick_leads(engine, site)
     for n in range(56):
         _leads(engine, site, END - timedelta(days=n), 0 if n < 28 else 1)  # 28 → 0
     key = next(r for r in today.today(engine, site)["todo"] if r["kind"] == "leads_drop")["seen_key"]
@@ -178,6 +187,7 @@ def test_a_leads_drop_marked_seen_stays_hidden_when_ga4_adds_a_day(engine, site)
 
 def test_a_warn_leads_drop_goes_above_a_crit_page_drop(engine, site):
     """28 leads → 15 (−46%, "warn") against a "crit" lost-clicks alert: leads lost come first."""
+    _pick_leads(engine, site)
     for n in range(56):
         _leads(engine, site, END - timedelta(days=n), (1 if n < 15 else 0) if n < 28 else 1)
     with engine.begin() as conn:

@@ -34,7 +34,7 @@ FR: dict[str, str] = {
     "Opportunities": "Opportunités", "Almost on page 1": "Presque en page 1", "Low click rate": "Taux de clic faible", "Two pages compete": "Deux pages en concurrence", "Pages compete": "Pages en concurrence", "Not indexed by Google": "Pas indexées par Google", "Lead page ranks low": "Page à leads mal classée", "Lost queries": "Requêtes perdues",
     "Usual rate": "Taux habituel", "Pages sharing it": "Pages qui la partagent", "Impressions before": "Impressions avant",
     # Insights
-    "Search insights": "Analyses de recherche", "Open findings": "Constats ouverts", "Clicks at stake": "Clics en jeu", "Fixed in 30 days": "Réglés en 30 jours", "Finding": "Constat", "Findings": "Constats",
+    "Search insights": "Analyses de recherche", "Open findings": "Constats ouverts", "Clicks at stake": "Clics en jeu", "Fixed in 30 days": "Réglés en 30 jours", "Done by you in 30 days": "Faits par vous en 30 jours", "Went away by themselves": "Partis d'eux-mêmes", "Finding": "Constat", "Findings": "Constats",
     "Subject": "Sujet", "Attached to": "Rattachée à", "Group": "Groupe", "First seen": "Vu pour la première fois", "Task": "Tâche", "No findings here.": "Aucun constat ici.", "Status": "Statut",
     "To do first": "À faire en premier", "What changed": "Ce qui a changé", "Slow decline": "Lent déclin", "Quick wins": "Gains rapides", "Leads": "Demandes", "Technical": "Technique", "Impact": "Impact",
     "Open": "Ouvert", "Dismissed": "Écarté", "Gone": "Disparu", "Done": "Terminé",

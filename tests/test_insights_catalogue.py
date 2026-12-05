@@ -254,12 +254,32 @@ def _ga4(engine, site_id, path, sessions, leads, days=60):
     with engine.begin() as conn:
         for back in range(days):
             conn.execute(
-                text("INSERT INTO ga4_page_daily (site_id, day, page_hash, path, sessions, users, key_events) VALUES (:s, :d, :h, :p, :x, :x, :k)"),
+                text("INSERT INTO ga4_page_daily (site_id, day, page_hash, path, sessions, users, key_events, leads) VALUES (:s, :d, :h, :p, :x, :x, :k, :k)"),
                 {"s": site_id, "d": END - timedelta(days=back), "h": digest(path)[:32], "p": path, "x": sessions, "k": leads},
             )
 
 
+def _pick_leads(engine, site_id, name="generate_lead"):
+    """Lead findings run only once the site picked its lead events (expert test 2026-12-05, M8)."""
+    from seo.metrics import leads as lead_rules
+
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO site_rules (site_id, kind, pattern) VALUES (:s, :k, :p)"), {"s": site_id, "k": lead_rules.RULE, "p": name})
+
+
+def test_lead_findings_wait_until_lead_events_are_picked(engine, site):
+    w = World(engine, site)
+    w.spread(*BEFORE, "quote form", HOME + "quote/", 10, 200, 3)
+    w.spread(*NOW, "quote form", HOME + "quote/", 4, 200, 3)
+    w.save()
+    _ga4(engine, site, "/quote/", 10, 1)
+    result = value.leads(data.load(engine, site), movement.pages(data.load(engine, site)).findings)
+    assert not result.findings and {"lead_page", "no_leads", "lead_low"} <= result.ran
+    assert result.needs == {"lead_page": "lead_events", "no_leads": "lead_events", "lead_low": "lead_events"}
+
+
 def test_leads_rank_a_lead_page_first_and_find_clicks_without_leads(engine, site):
+    _pick_leads(engine, site)
     w = World(engine, site)
     w.spread(*BEFORE, "quote form", HOME + "quote/", 10, 200, 3)
     w.spread(*NOW, "quote form", HOME + "quote/", 4, 200, 3)
@@ -274,7 +294,7 @@ def test_leads_rank_a_lead_page_first_and_find_clicks_without_leads(engine, site
     result = value.leads(ctx, drops)
     lead = _kinds(result, "lead_page")
     assert len(lead) == 1 and lead[0].page == HOME + "quote/" and lead[0].grp == "leads"
-    assert lead[0].evidence["lead_rate"] == {"rate": 10.0, "basis": "page", "kind": "key_events"}  # no lead event picked: key events
+    assert lead[0].evidence["lead_rate"] == {"rate": 10.0, "basis": "page", "kind": "leads"}
     assert drops[0].evidence["leads_at_stake"] == pytest.approx(drops[0].at_stake * 0.1, abs=0.01)
     assert lead[0].severity == "big"  # 168 clicks a month × 10% = 16.8 leads a month
     quiet = _kinds(result, "no_leads")
@@ -431,6 +451,7 @@ def test_grouping_waits_for_the_compete_detector_to_have_run():
 
 
 def test_a_page_that_brings_leads_but_ranks_past_page_2_is_said(engine, site):
+    _pick_leads(engine, site)
     w = World(engine, site)
     w.spread(*NOW, "book a visit", HOME + "book/", 0, 10, 35)  # 280 impressions at 35, no clicks
     w.spread(*NOW, "quote form", HOME + "quote/", 4, 100, 5)  # brings leads, already on page 1
