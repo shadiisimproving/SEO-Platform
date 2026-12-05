@@ -99,7 +99,10 @@
   /* Whether the address is a page of one of my sites, so a picture belongs beside it. False until the answer is in. */
   const mine = (url, { host = null } = {}) => Boolean(facts(url, host).mine);
 
-  window.PageThumb = { html, title, row, where, mine };
+  /* Every read page of my sites, { host: { path: [title, image] } }, or null until the answer is in (⌘K finds pages by it). */
+  const all = () => { load(); return known; };
+
+  window.PageThumb = { html, title, row, where, mine, all };
   // One answer for every screen that lists my pages: it joins their first-view lists (asked once, held for all of them).
   // Loaded before screen-data.js, so it registers once the page's scripts have all run.
   document.addEventListener("DOMContentLoaded", () => ["today", "conversions", "content", "overview", "insights", "keywords", "ai"]

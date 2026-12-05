@@ -81,6 +81,27 @@ def topic_words(conn, site_ids) -> set[str]:
     return words
 
 
+EVERYWHERE_SHARE = 0.4  # a word in more of my keywords than this (the city) says where, not what: no question is on topic by it alone
+
+
+def core_words(conn, site_ids) -> set[str]:
+    """topic_words without the words nearly all my keywords share (expert test 2026-12-05: "dubai" made "the best dish in
+    dubai" a question to win on a company-formation site). Kept whole when there are too few keywords to tell."""
+    words = topic_words(conn, site_ids)
+    ids = [int(i) for i in site_ids]
+    if not ids or not words:
+        return words
+    marks = ", ".join(str(i) for i in ids)
+    keywords = [k for (k,) in conn.execute(text(f"SELECT DISTINCT k.keyword FROM site_keywords sk JOIN keywords k ON k.id = sk.keyword_id WHERE sk.site_id IN ({marks})"))]
+    if len(keywords) < 10:
+        return words
+    counts: dict[str, int] = {}
+    for keyword in keywords:
+        for word in _words(keyword):
+            counts[word] = counts.get(word, 0) + 1
+    return {w for w in words if counts.get(w, 0) <= EVERYWHERE_SHARE * len(keywords)}
+
+
 def on_topic(domain: str, title: str | None, words: set[str]) -> bool | None:
     """True when the title or the domain name shares a word with my keywords (or starts the same, 'expats' and 'expatriation').
     None when the title isn't known and the name says nothing: not known is not off topic."""

@@ -18,6 +18,7 @@ from seo.core.errors import Refused
 from seo.metrics import period
 from seo.metrics import service as metrics
 from seo.metrics.service import Spelling, _path, is_jump_link, spelled_path
+from seo.pages import counts as page_counts
 from seo.serp import rankings
 
 _MAX_ROWS = 5000
@@ -144,6 +145,7 @@ def listing(scope: metrics.Scope) -> dict:
             else:
                 row["change"] = None
         counts = _counts(conn, sites)
+        sources = page_counts.page_sources(conn, sites, window.get("from"), window.get("to"))
     # Visits, key events and AI visits are Google Analytics' numbers, the Traffic sections' data: a login with Pages but
     # none of those sections gets them blank, so the list's More columns can't show them (simplify T2, 2026-12-04).
     who = access.current()
@@ -163,6 +165,8 @@ def listing(scope: metrics.Scope) -> dict:
             "pages": len(listed), "with_clicks": sum(1 for r in listed if r["clicks"]),
             "not_indexed": sum(1 for r in listed if r["indexed"] is False), "open_tasks": sum(1 for r in listed if r["tasks_open"]),
             "losing": sum(1 for r in listed if (r["change"] or 0) < 0),
+            # The other counts of "pages" the app shows, each with its own meaning (the Pages card's tip lists them).
+            "sources": sources,
         },
         "compared": bool(compared),  # False: no Search Console page data for the whole period before, so no Change
         "gsc": content["gsc"], "ga4": content["ga4"], "gsc_window": content["gsc_window"],

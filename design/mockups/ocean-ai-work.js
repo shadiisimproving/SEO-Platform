@@ -63,6 +63,8 @@
   /* The numbers behind the bars, folded under them (the line charts had Show table). */
   const weekTable = (points, markWord = "") => `<details class="ow-table"><summary>${t("Show table")}</summary><div class="table-wrap"><table class="data"><thead><tr><th scope="col">${t("Week")}</th><th scope="col" class="num">${t("This period")}</th><th scope="col" class="num">${t("Period before")}</th>${markWord ? `<th scope="col" class="num">${esc(markWord)}</th>` : ""}</tr></thead>
     <tbody>${points.map((p) => `<tr><td>${esc(day(p.day))} – ${esc(day(p.end || p.day))}</td><td class="num">${p.now === null || p.now === undefined ? "—" : num(p.now)}</td><td class="num">${p.was === null || p.was === undefined ? "—" : num(p.was)}</td>${markWord ? `<td class="num">${num(p.mark || 0)}</td>` : ""}</tr>`).join("")}</tbody></table></div></details>`;
+  // Few visits before: the two counts, not a percentage ("2 → 5", not "+150%"; ai-search-view.js fewChange).
+  const visitPill = (change, now, before) => { const few = window.AISearch?.fewChange?.(now, before); return few ? `<span class="cb-d cb-flat">${few}</span>` : pill(change, "%"); };
   const legend = (extra = "") => `<span class="cb-legend"><span><i></i>${t("This period")}</span><span><i class="was"></i>${t("Period before")}</span>${extra}</span>`;
 
   function aiKpis(d, P) {
@@ -71,7 +73,7 @@
     const from = d.period?.from || "";
     const nowWeeks = d.weekly.filter((w) => w.start >= from);
     const visits = kpiCard({ id: "ai-visits", label: "AI visits", value: off ? "—" : num(d.sessions),
-      change: off ? "" : pill(d.change, "%"),
+      change: off ? "" : visitPill(d.change, d.sessions, d.before),
       sub: off ? offWords : d.before !== null && d.before !== undefined ? `${t("was")} <b>${num(d.before)}</b>` : esc(t("No earlier period")),
       foot: !off && window.CBChart && nowWeeks.length > 1 ? `<span class="cb-mini-area">${window.CBChart.mini(nowWeeks.map((w) => w.sessions), pairWeeks(d.weekly, from).map((p) => p.was))}</span>` : "" });
     const word = window.GA4W.word("Leads", d), has = (v) => v !== null && v !== undefined;
@@ -113,12 +115,12 @@
     let body;
     if (pick === "ga4") {
       const total = d.sessions;
-      body = gDraw ? `<div class="cb-big"><b>${num(total)}</b>${pill(d.change, "%")}<span>${d.before !== null && d.before !== undefined ? `${t("vs")} ${num(d.before)}` : ""}</span>${legend(d.key_events_set_up && g.some((p) => p.mark) ? `<span><i class="ow-dot-key"></i>${esc(t(word === "Leads" ? "a week with a lead" : "a week with a key event"))}</span>` : "")}</div>
+      body = gDraw ? `<div class="cb-big"><b>${num(total)}</b>${visitPill(d.change, total, d.before)}<span>${d.before !== null && d.before !== undefined ? `${t("vs")} ${num(d.before)}` : ""}</span>${legend(d.key_events_set_up && g.some((p) => p.mark) ? `<span><i class="ow-dot-key"></i>${esc(t(word === "Leads" ? "a week with a lead" : "a week with a key event"))}</span>` : "")}</div>
         ${weekChart(g, { label: t("AI visits per week"), markWord: t(word) })}${weekTable(g, d.key_events_set_up ? t(word) : "")}`
         : `<div class="ow-half-state">${P.ga4Half(d)}</div>`;
     } else {
       const sum = c.reduce((n, p) => n + (p.now || 0), 0), was = c.reduce((n, p) => n + (p.was || 0), 0), anyWas = c.some((p) => p.was !== null && p.was !== undefined);
-      body = cDraw ? `<div class="cb-big"><b>${num(sum)}</b>${anyWas && was ? pill(((sum - was) / was) * 100, "%") : ""}<span>${anyWas ? `${t("vs")} ${num(was)}` : ""}</span>${legend()}</div>${weekChart(c, { label: `${t("Clarity live")} · ${t("AI visits per week")}` })}${weekTable(c)}`
+      body = cDraw ? `<div class="cb-big"><b>${num(sum)}</b>${anyWas && was ? visitPill(((sum - was) / was) * 100, sum, was) : ""}<span>${anyWas ? `${t("vs")} ${num(was)}` : ""}</span>${legend()}</div>${weekChart(c, { label: `${t("Clarity live")} · ${t("AI visits per week")}` })}${weekTable(c)}`
         : `<div class="ow-half-state">${P.clarityHalf(d)}</div>`;
     }
     const clarityLine = liveOn ? "" : `<p class="ai-clarity-line cb-s" data-ai-half="clarity">${esc(`${t("Clarity live")}: ${t(live.state === "not_used" ? "not used" : "not connected")}`)}${live.state === "not_connected" ? ` · <button class="link-btn" data-lv-connect="clarity">${t("Connect")}</button>` : ""}</p>`;

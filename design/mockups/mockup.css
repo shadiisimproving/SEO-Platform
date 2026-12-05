@@ -891,6 +891,13 @@ a.lc-url:hover { color: var(--accent-text); }
   .second { white-space: normal; }
   .cellval { text-align: right; }
   .url-cell, #bl-table .url-cell { max-width: none; white-space: normal; overflow-wrap: anywhere; }
+  /* A long value (a page address with its badges) moves under its label and keeps the card's width, instead of being
+     squeezed beside it one letter per line (expert test 2026-12-05). Addresses break after a slash where they can. */
+  .data td { flex-wrap: wrap; row-gap: 2px; }
+  .data td > * { min-width: 0; max-width: 100%; }
+  .data td.url-cell { justify-content: flex-start; text-align: left; column-gap: 6px; }
+  .data td.url-cell::before { flex-basis: 100%; }
+  .data td.url-cell a, .data td.url-cell .second { overflow-wrap: break-word; word-break: normal; }
   #kw-table .head-cell { min-width: 0; }
   #bl-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .clean-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1206,6 +1213,12 @@ html[data-simple="1"] .topbar.head .tools .bl-split .btn-main + .btn-main { marg
 html[data-simple="1"] .topbar.head .head-bar { order: 5; flex: 1 0 100%; min-width: 0; display: flex; flex-wrap: wrap-reverse; align-items: center; gap: 2px 24px; }
 html[data-simple="1"] .topbar.head .head-bar:not(:has(> *)) { display: none; }
 html[data-simple="1"] .topbar.head .head-bar > .area-tabs { flex: 1 1 auto; min-width: 0; margin: 0 0 0 -12px; padding: 0; gap: 0; border-bottom: 0; background: none; box-shadow: none; }
+/* A long tab row (AI search has eight) stays one line beside the dates and scrolls sideways, rather than wrapping under
+   them: the tabs keep the left of the bar on every screen (expert test 2026-12-05). Only when even 320 px will not fit
+   beside the dates does the bar wrap as above. */
+html[data-simple="1"] .topbar.head .head-bar > .area-tabs { flex: 1 1 0; min-width: min(320px, 100%); flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+html[data-simple="1"] .topbar.head .head-bar > .area-tabs::-webkit-scrollbar { display: none; }
+html[data-simple="1"] .topbar.head .head-bar > .area-tabs .page-tab { flex: 0 0 auto; white-space: nowrap; }
 html[data-simple="1"] .topbar.head .area-tabs .page-tab { position: relative; min-height: 40px; padding: 7px 12px 9px; margin-bottom: 0; border-bottom: 0; font-size: 13.5px; letter-spacing: -.005em; }
 /* The line under the open tab is as wide as its words, so it starts where the title starts. */
 html[data-simple="1"] .topbar.head .area-tabs .page-tab::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent-2); opacity: 0; transition: opacity var(--t-fast); }
@@ -1337,6 +1350,11 @@ html[data-simple="1"] .app.rail .side-search .kbd { display: none; }
   body:has(#nb-fab) .toasts { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (max-width: 640px) and (prefers-reduced-motion: reduce) { #nb-fab.nb-fab { transition: none; } }
+/* The Notes button over a word, a number or a chart (notes-anywhere.js tuck()): a slim tab on the window's edge instead,
+   which opens out to the full button under the mouse or the keyboard. */
+body.nb-tuck #nb-fab.nb-fab { right: 0; border-radius: 10px 0 0 10px; }
+body.nb-tuck #nb-fab.nb-fab:not(:hover):not(:focus-visible) { width: 10px; min-width: 10px; height: 44px; min-height: 44px; padding: 0; overflow: hidden; color: transparent; background: var(--accent-2, var(--accent)); box-shadow: var(--shadow-2); }
+body.nb-tuck #nb-fab.nb-fab:not(:hover):not(:focus-visible) > * { visibility: hidden; }
 /* With the full side menu, a toast sits in the menu's own column, above the account row, so it never covers the page's
    buttons (a card's "Show all" at the foot of the screen). Narrower menus keep it beside the menu. */
 @media (min-width: 1241px) {

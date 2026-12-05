@@ -134,6 +134,9 @@
     // The simpler head has a bar for them, beside the dates (mockup.js drawHead); any other head keeps them under it.
     const bar = head?.querySelector(".head-bar");
     if (bar) bar.prepend(row); else if (head) head.after(row); else page.prepend(row);
+    // A row that scrolls sideways (mockup.css) shows its open tab.
+    const open = row.querySelector("[aria-current]");
+    if (open && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, open.offsetLeft - row.offsetLeft - 24);
   }
 
   document.addEventListener("click", (e) => {
@@ -169,5 +172,15 @@
   });
   Object.entries({ "Use the old design": "Revenir à l'ancien design", "Use the new design": "Passer au nouveau design" }).forEach(([k, v]) => { if (!(k in window.FR)) window.FR[k] = v; });
 
-  window.NEWMENU = { on, designOn, AREAS, MOVED, areaOf, sideItems, decorate, open, isMoved: (id) => MOVED.has(id) };
+  /* Every tab this person may open, for ⌘K: { area, label, route, comp }. */
+  const tabList = (built) => AREAS.flatMap((a) => (a.tabs ? tabsFor(a, built).map(([label, route, comp]) => ({ area: a.label, label, route, comp: comp || null })) : []));
+  /* The name a screen goes by in the new menu: its tab's name ("Leads", "Queries & pages"), for the browser title and ⌘K
+     (expert test 2026-12-05: tab "Leads" but title "Conversions"). Null when the menu is off or the route is no plain tab. */
+  const tabName = (route) => {
+    if (!on()) return null;
+    for (const a of AREAS) for (const [label, r, c] of a.tabs || []) if (r === route && !c && label !== "Dashboard") return label;
+    return null;
+  };
+
+  window.NEWMENU = { on, designOn, AREAS, MOVED, areaOf, sideItems, decorate, open, tabList, tabName, isMoved: (id) => MOVED.has(id) };
 })();

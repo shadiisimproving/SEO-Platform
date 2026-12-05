@@ -85,7 +85,7 @@ const tab = async (page, id) => { await page.click(`[data-ai-tab="${id}"]`); awa
   await tab(page, "types");
   const heads = await page.$$eval(".ai-tabs-card th", (els) => els.map((e) => e.innerText.trim()).filter(Boolean));
   // Until lead events are picked in Settings the columns say "Key events" (Google Analytics review 2026-11-17, W1).
-  check(["Page type", "AI visits", "Share", "Assistants"].every((h) => heads.includes(h)) && (["Leads", "Lead rate"].every((h) => heads.includes(h)) || ["Key events", "Key event rate, at most"].every((h) => heads.includes(h))), `page types columns: ${heads.join(", ")}`);
+  check(["Page type", "AI visits", "Share", "Assistants"].every((h) => heads.includes(h)) && (["Leads", "Lead rate"].every((h) => heads.includes(h)) || ["Key events", "Visits with a key event"].every((h) => heads.includes(h))), `page types columns: ${heads.join(", ")}`);
   const types = await page.$$eval("[data-ai-type]", (els) => els.map((e) => e.dataset.aiType));
   check(types.includes("/blog/") && types.includes("Home page"), `types from the first folder: ${types.join(", ")}`);
   check((await page.locator(".ai-tabs-card .ai-by .site-logo").count()) > 0, "which assistants, with logos");

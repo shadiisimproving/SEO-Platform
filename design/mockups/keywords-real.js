@@ -86,7 +86,7 @@
     "Refresh them too": "Les actualiser aussi", "All checked just now. Tick Refresh them too to go ahead.": "Tous viennent d'être contrôlés. Cochez Les actualiser aussi pour continuer.", "Refresh anyway? 1 credit": "Actualiser quand même ? 1 crédit",
     "Any language": "Toutes les langues", "Choose a file": "Choisir un fichier", "No file chosen": "Aucun fichier choisi", "Filter": "Filtrer", "Show": "Afficher", "View": "Vue", "Rows": "Lignes", "Columns": "Colonnes", "Compact rows": "Lignes compactes",
     "By column": "Par colonne", "Close filters": "Fermer les filtres", "Impressions (28 days)": "Impressions (28 jours)", "Trend": "Tendance", "Page": "Page", "AI": "IA",
-    "Search Console average position": "Position moyenne Search Console", "Phone actions": "Actions",
+    "Search Console average position": "Position moyenne Search Console", "Why two numbers: our check is one search, from one country and one device, on one day. Search Console averages every search that showed you, over all countries, devices and pages, across several days.": "Pourquoi deux nombres : notre contrôle est une seule recherche, d'un pays et d'un appareil, un jour donné. Search Console fait la moyenne de toutes les recherches où vous êtes apparu, tous pays, appareils et pages confondus, sur plusieurs jours.", "Phone actions": "Actions",
     "4 to 10": "4 à 10", "11 to 20": "11 à 20", "21 to 50": "21 à 50", "Outside top 50": "Hors top 50", "entered": "entrée", "lost": "perdu",
     "With AI Overview": "Avec aperçu IA", "No check before the period": "Aucun contrôle avant la période", "No comparison chosen: changes are hidden.": "Aucune comparaison choisie : les évolutions sont masquées.",
     "Not in the first {n} results": "Absent des {n} premiers résultats", "Cited in Google's AI Overview": "Cité dans l'aperçu IA de Google", "No keyword here": "Aucun mot-clé ici",
@@ -218,6 +218,9 @@
 
   const ENGINES = [["google", "Google"], ["duckduckgo", "DuckDuckGo"], ["bing", "Bing"], ["yandex", "Yandex"]];
   const OWN_TOOL = { google: "Search Console", bing: "Bing Webmaster", yandex: "Yandex Webmaster" };
+  /* Why Search Console's average and our check differ (expert test 2026-12-05: 36.7 beside #7 looked like a bug). Said
+     wherever the two sit side by side: the Positions table's two headings and the keyword panel. */
+  const TWO_SOURCES = "Why two numbers: our check is one search, from one country and one device, on one day. Search Console averages every search that showed you, over all countries, devices and pages, across several days.";
   const CONN_ID = { "Bright Data": "brightdata", SerpApi: "serpapi", HasData: "hasdata", Searlo: "searlo", Semscraper: "semscraper-serp", "DuckDuckGo direct": "ddg", SearXNG: "searxng", "Browser on this Mac": "browser" };
   let UI, t, esc, icon, num, dec, status, logo, $, $$, state;
   const K = {
@@ -663,9 +666,9 @@
     const e = engineOf();
     const head = state.engine === "all"
       ? shownEngines().map(([id, label]) => `<th scope="col"><span class="th-engine">${logo(id, 16)}${label}</span></th>`).join("")
-      : `${OWN_TOOL[e] ? sortHeader("own", OWN_TOOL[e], "c", t(K.worldCol ? "in its country" : "avg position"), K.worldCol ? t("Search Console's average position in the keyword's own country.") : "", true) : ""}
+      : `${OWN_TOOL[e] ? sortHeader("own", OWN_TOOL[e], "c", t(K.worldCol ? "in its country" : "avg position"), [K.worldCol ? t("Search Console's average position in the keyword's own country.") : UI.def?.(UI.defKey?.("avg position")) || "", t(TWO_SOURCES)].filter(Boolean).join(" "), true) : ""}
          ${K.showWorld ? sortHeader("world", t("All countries"), "c", t("avg position"), t("Search Console's average position across every country.")) : ""}
-         ${sortHeader("pos", t("Our check"), "", "", UI.def?.(UI.defKey?.("Scraped results")) || "")}${sortHeader("chg", t("Change"), "c", t("vs last check"))}
+         ${sortHeader("pos", t("Our check"), "", "", [UI.def?.(UI.defKey?.("Scraped results")) || "", OWN_TOOL[e] ? t(TWO_SOURCES) : ""].filter(Boolean).join(" "))}${sortHeader("chg", t("Change"), "c", t("vs last check"))}
          ${colVol(e) ? sortHeader("vol", t("Impressions"), "c", e === "google" ? t("28 days") : t(OWN_TOOL[e]), e === "google" ? `${t("Search Console impressions, last 28 days. Exact volume isn't available for free.")}${K.noVol && !state.cols.vol ? ` ${t("No search volume yet, so impressions show here. Add a file or get Bing's in Volumes.")}` : ""}` : "") : ""}
          ${colSv() ? sortHeader("sv", t("Volume"), "c", t("a month"), t("Searches a month, with where the number comes from: Bing (Bing's own searches) or a file you added. Never Search Console's impressions, and never Google's volume unless the file is.")) : ""}
          ${state.cols.trend ? `<th scope="col">${t("Trend")}</th>` : ""}${state.cols.page ? `<th scope="col"><span data-tip="${esc(t("The page our check found. Search Console's most-shown page over 28 days is another one."))}">${t("Page")}</span></th>` : ""}${showCol("ai", e) ? `<th scope="col">${t("AI")}</th>` : ""}`;
@@ -2005,7 +2008,7 @@
     UI.setHTML($("#panel"), `${UI.panelHead(row.keyword, `${esc(name(e))} · ${esc(place)} · Desktop`)}
       <div class="panel-body">
         <div class="kv">
-          ${own ? `<div><div class="k">${brandLabel(own)}</div><div class="v">${view.own === null || view.own === undefined ? '<span class="muted">—</span>' : `${dec(Math.round(view.own * 10) / 10)} <span class="small muted" style="font-weight:400">${t("average")}</span>`}</div></div>` : ""}
+          ${own ? `<div><div class="k">${brandLabel(own)}</div><div class="v">${view.own === null || view.own === undefined ? '<span class="muted">—</span>' : `${dec(Math.round(view.own * 10) / 10)} <span class="small muted" style="font-weight:400">${t("average")}</span>${UI.tip(TWO_SOURCES)}`}</div></div>` : ""}
           <div><div class="k">${t("Ranking now")}</div><div class="mono small kw-page-url" style="margin-top:6px" dir="auto">${view.main?.url ? pageAddress(view.main.url) : "—"}</div></div>
           ${e === "google" && row.gsc_page ? `<div><div class="k">${t("Most shown in Search Console")}</div><div class="mono small kw-page-url" style="margin-top:6px" dir="auto">${pageAddress(row.gsc_page)}</div></div>` : ""}
           <div><div class="k">${t("Volume")}</div><div class="v">${volPanel(row)}</div></div>

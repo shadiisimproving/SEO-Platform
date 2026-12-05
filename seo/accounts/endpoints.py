@@ -85,7 +85,7 @@ EXPORT_SECTIONS = {
     "channels": "channels", "conversions": "conversions", "content": "content", "content-tracker": "content", "ai": "ai", "ads": "ads", "today": "today",
     "competitors": "competitors", "competitor": "competitors", "page-pairs": "competitors", "keyword-check": "competitors",
     "link-gaps": "competitors", "ai-watch": "competitors", "competitor-notes": "competitors",
-    "overview": "overview", "insights": "insights", "keywords": "keywords",
+    "overview": "overview", "overview-summary": "overview", "insights": "insights", "keywords": "keywords",
     "backlinks": "backlinks", "links": "health", "health": "health", "uptime": "health",
     "tasks": "tasks", "notes": "notes", "resources": "resources", "pages": "pages", "site-page": "pages",
     # "connections" is Settings: admins only, so it is left out on purpose.

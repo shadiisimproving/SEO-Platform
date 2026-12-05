@@ -19,10 +19,10 @@ const plain = (html) => html.replace(/<[^>]+>/g, "");
 
 test("a key event rate is labelled as an upper bound, never as a lead rate", () => {
   const w = load();
-  assert.strictEqual(w.GA4W.word("Lead rate", { lead_kind: "key_events" }), "Key event rate, at most");
+  assert.strictEqual(w.GA4W.word("Lead rate", { lead_kind: "key_events" }), "Visits with a key event");
   assert.strictEqual(w.GA4W.word("Lead rate", { lead_kind: "mixed" }), "Lead rate, at most");
   assert.strictEqual(w.GA4W.word("Lead rate", { lead_kind: "leads" }), "Lead rate");
-  assert.strictEqual(load("fr").UI.t("Key event rate, at most"), "Taux évts clés (max)");
+  assert.strictEqual(load("fr").UI.t("Visits with a key event"), "Visites avec un évt clé");
 });
 
 test("the sites left out of the rate and of the change are named", () => {

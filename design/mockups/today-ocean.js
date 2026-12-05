@@ -203,7 +203,7 @@
         <div class="cb-legend cb-legend-under"><span><i></i>${t("Now")}</span><span><i class="was"></i>${esc(day(shift(w.from, -1)))}</span></div>`
         : `<p class="cb-s">${t("No keywords tracked yet.")}</p>`;
     }
-    return `<section class="card cb-card" id="cb-pos"><div class="cb-ch"><h2>${t("Keyword positions")}</h2><a class="cb-more" href="#keywords">${t("Keywords")}${icon("chevron-right")}</a></div><div class="cb-body">${body}</div></section>`;
+    return `<section class="card cb-card" id="cb-pos"><div class="cb-ch"><h2>${t("Keyword positions")} <span class="okp-l-sub">· Search Console</span></h2><a class="cb-more" href="#keywords">${t("Keywords")}${icon("chevron-right")}</a></div><div class="cb-body">${body}</div></section>`;
   }
   function pagesCard(up, down, weeks) {
     const row = (m) => {

@@ -11,7 +11,7 @@
 (() => {
   "use strict";
   const KEY_EVENT_WORDS = {
-    Leads: "Key events", leads: "key events", "Lead rate": "Key event rate, at most", "Pages that bring leads": "Pages with key events",
+    Leads: "Key events", leads: "key events", "Lead rate": "Visits with a key event", "Pages that bring leads": "Pages with key events",
     "From visit to lead, by channel": "From visit to key event, by channel", "{n} visits didn't become a lead": "{n} visits had no key event",
     "No page brought a lead in this period.": "No page had a key event in this period.", "without a lead": "without a key event",
     "No leads in this period": "No key events in this period",
@@ -105,7 +105,7 @@
   window.GA4W = { word, short, notes, hostsNote, keyEvents, mixed };
   window.FR = window.FR || {};
   Object.assign(window.FR, {
-    "Key events": "Événements clés", "key events": "événements clés", "Key event rate": "Taux d'événements clés", "Key event rate, at most": "Taux évts clés (max)", "Lead rate, at most": "Taux de lead, au plus", "Pages with key events": "Pages avec des événements clés",
+    "Key events": "Événements clés", "key events": "événements clés", "Key event rate": "Taux d'événements clés", "Visits with a key event": "Visites avec un évt clé", "Lead rate, at most": "Taux de lead, au plus", "Pages with key events": "Pages avec des événements clés",
     "From visit to key event, by channel": "De la visite à l'événement clé, par canal", "{n} visits had no key event": "{n} visites sans événement clé",
     "No page had a key event in this period.": "Aucune page n'a eu d'événement clé sur cette période.", "without a key event": "sans événement clé",
     "No leads in this period": "Aucun lead sur cette période", "No key events in this period": "Aucun événement clé sur cette période",

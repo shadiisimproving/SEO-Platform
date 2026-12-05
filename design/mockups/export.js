@@ -12,7 +12,8 @@
     "First rows only: the list is too long for one export.": "Premières lignes seulement : la liste est trop longue pour un export.",
     "Pick one site to export its links.": "Choisissez un site pour exporter ses liens.", "Pick one site to export its competitors.": "Choisissez un site pour exporter ses concurrents.",
     "ascending order": "ordre croissant", "descending order": "ordre décroissant",
-    "Needs the running app": "Nécessite l'application en marche", "Please sign in.": "Veuillez vous connecter.",
+    "Needs the running app": "Nécessite l'application en marche", "PDF summary": "Résumé PDF", "2–3 pages: numbers, why, biggest moves": "2 à 3 pages : chiffres, pourquoi, plus gros mouvements",
+    "Full PDF report": "Rapport PDF complet", "Every row, many pages": "Toutes les lignes, sur de nombreuses pages", "Please sign in.": "Veuillez vous connecter.",
   };
   const ui = () => window.UI;
   const t = (s) => (ui()?.state.lang === "fr" && FR[s] !== undefined ? FR[s] : ui()?.t(s) ?? s);
@@ -81,7 +82,8 @@
       ["min_clicks", "min_impressions", "pos_from", "pos_to"].forEach((k) => { params[k] = String(f[k] ?? "").trim(); });
     }
     if (OV.sort?.id) Object.assign(params, { sort: OV.sort.id, dir: OV.sort.dir });
-    return { view: "overview", params, table: OV.tab };
+    // summary: a 2–3 page PDF is the first choice; the full report with every row stays one choice below (expert test 2026-12-05).
+    return { view: "overview", params, table: OV.tab, summary: "overview-summary" };
   }
   function keywords() {
     const U = ui(), engine = U.state.engine === "all" ? "google" : U.state.engine;
@@ -213,7 +215,9 @@
     document.getElementById("popover")?.remove(); // one small menu at a time
     const menu = document.createElement("div");
     menu.id = "export-menu"; menu.className = "popover export-menu"; menu.setAttribute("role", "menu"); menu.setAttribute("aria-label", t("Export this screen"));
-    menu.innerHTML = FORMATS.filter(([fmt]) => can.has(fmt)).map(([fmt, ic, label, hint]) => `<button type="button" role="menuitem" data-export-fmt="${fmt}">${icon(ic)}<span class="export-words"><b>${esc(t(label))}</b><small>${esc(t(hint))}</small></span></button>`).join("");
+    const formats = FORMATS.filter(([fmt]) => can.has(fmt)).map((f) => (target.summary && f[0] === "pdf" ? ["pdf", f[1], "Full PDF report", "Every row, many pages"] : f));
+    if (target.summary && can.has("pdf")) formats.unshift(["summary", "file-text", "PDF summary", "2–3 pages: numbers, why, biggest moves"]);
+    menu.innerHTML = formats.map(([fmt, ic, label, hint]) => `<button type="button" role="menuitem" data-export-fmt="${fmt}">${icon(ic)}<span class="export-words"><b>${esc(t(label))}</b><small>${esc(t(hint))}</small></span></button>`).join("");
     document.body.append(menu);
     anchor = button;
     button.setAttribute("aria-expanded", "true");
@@ -225,7 +229,9 @@
   }
 
   async function download(fmt) {
-    const target = current();
+    let target = current();
+    // The summary PDF is its own export of the same screen, with the same site and days.
+    if (fmt === "summary" && target?.summary) { target = { view: target.summary, params: target.params }; fmt = "pdf"; }
     if (!target || busy) return;
     const U = ui();
     // Chosen access without every site: an export is of one of their sites (the server refuses "all sites" for them).

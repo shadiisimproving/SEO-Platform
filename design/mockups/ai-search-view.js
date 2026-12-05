@@ -177,7 +177,7 @@
     if (simple() && UI.card) return cards(d);
     const ga4 = stateOf(d, "ga4"), wait = notReady(ga4), off = ["not_connected", "not_used", "no_sites"].includes(ga4.state) || wait;
     const weeks = d.weekly.map((w) => w.sessions).filter((v) => v !== null);
-    const visits = UI.tile(t("AI visits"), off ? "—" : UI.cnt(d.sessions), off ? `<span class="ab">${t(wait ? "Waiting for data" : "Google Analytics not connected")}</span>` : LVx().change(d.sessions, d.before), { ic: "sparkles", line: !off && weeks.length > 1 ? weeks : null });
+    const visits = UI.tile(t("AI visits"), off ? "—" : UI.cnt(d.sessions), off ? `<span class="ab">${t(wait ? "Waiting for data" : "Google Analytics not connected")}</span>` : (fewChange(d.sessions, d.before) ? `<span class="ab ai-few">${fewChange(d.sessions, d.before)}</span>` : LVx().change(d.sessions, d.before)), { ic: "sparkles", line: !off && weeks.length > 1 ? weeks : null });
     const leadsFig = off ? "—" : d.key_events_set_up ? num(d.leads) : `<span class="today-fig-word">${t("Not set up")}</span>`;
     const leadsNote = off ? "" : !d.key_events_set_up ? `<span class="ab">${t("Mark forms as GA4 key events")}</span>` : !d.leads && !d.before_leads ? `<span class="ab">${esc(t(window.GA4W.word("No leads in this period", d)))}</span>` : d.before_leads !== null && d.before_leads !== undefined ? `<span class="ab">${num(d.before_leads)} → ${num(d.leads)}</span>` : "";
     const leads = UI.tile(t(window.GA4W.word("Leads", d)), leadsFig, leadsNote, { ic: "filter" });
@@ -278,7 +278,14 @@
 
   // ---- next actions ------------------------------------------------------------------------------
   const pageLink = (path, host, url) => PageLink.html(url || path, { text: path, host: host || UI.siteHostPicked() || "", cls: "mono" });
+  /* An action about a page Google hasn't indexed says that first: nothing on it can win until it is on Google. */
   function actionText(a) {
+    const w = actionWords(a);
+    if (!a.not_indexed) return w;
+    const first = t("Not on Google yet: get this page indexed first.");
+    return { ...w, detail: `${first} ${w.detail}`, detailHtml: `<b class="warn">${esc(first)}</b> ${w.detailHtml || esc(w.detail)}`, ic: "triangle-alert", tone: "warn" };
+  }
+  function actionWords(a) {
     if (a.kind === "cta") return { title: tf("{p}: {n} AI visits, no lead", { p: a.path, n: num(a.visits) }), html: tf("{p}: {n} AI visits, no lead", { p: pageLink(a.path, a.host), n: num(a.visits) }), detail: t("Add a call to action high on the page."), ic: "triangle-alert", tone: "warn" };
     if (a.kind === "faq") {
       const q = UI.state.lang === "fr" ? `« ${a.query} »` : `“${a.query}”`;
@@ -305,7 +312,7 @@
     const list = d.next_actions.slice(0, 3);
     const rows = list.map((a) => {
       const w = actionText(a);
-      return `<li><span>${icon(w.ic, w.tone)}</span><div class="what"><div class="t">${w.html}</div></div>
+      return `<li><span>${icon(w.ic, w.tone)}</span><div class="what"><div class="t">${w.html}</div>${a.not_indexed ? `<div class="d"><b class="warn">${esc(t("Not on Google yet: get this page indexed first."))}</b></div>` : ""}</div>
         <div class="acts"><span class="row-act">${UI.taskButton(taskFind(a, w), { label: "Task" })}</span>${a.kind === "compare" ? `<button class="btn btn-small" data-ai-watch="${esc(String(a.site_id))}">${t("Compare")}</button>` : ""}</div></li>`;
     }).join("");
     const count = d.next_action_count > list.length ? `<span class="end small muted">${tf("{n} of {m}", { n: num(list.length), m: num(d.next_action_count) })}</span>` : "";
@@ -417,9 +424,17 @@
       <ul class="ai-donut-keys">${legend}</ul></figure>`;
   }
   /* A change beside a number: "+20%" or "+5 pts", green up and red down, "new" when there was none before. */
-  const changePill = (change, { pts = false, isNew = false } = {}) => {
+  /* Few visits before (expert test 2026-12-05: "+150%" on 2 → 5 visits): a percentage only from FEW_BEFORE visits before;
+     under it the two counts say it ("2 → 5"), and a rate's change in points is left out. */
+  const FEW_BEFORE = 20;
+  const fewChange = (now, before) => (before !== null && before !== undefined && before > 0 && before < FEW_BEFORE && now !== null && now !== undefined ? `${num ? num(before) : before} → ${num ? num(now) : now}` : null);
+  A.fewChange = fewChange;
+  A.FEW_BEFORE = FEW_BEFORE;
+  const changePill = (change, { pts = false, isNew = false, now = null, before = null } = {}) => {
     if (isNew) return ` <span class="d-pill sec ai-new">${UI.state.lang === "fr" ? "nouveau" : "new"}</span>`; // the shared "new" is feminine in French
     if (change === null || change === undefined) return "";
+    const few = fewChange(now, before);
+    if (few) return pts ? "" : ` <span class="d-pill sec ai-few" data-tip="${esc(tf("Too few visits before ({n}) for a percentage.", { n: num(before) }))}">${few}</span>`;
     const r = Math.round(change);
     const words = `${r > 0 ? "+" : r < 0 ? "−" : "±"}${UI.dec(Math.abs(r))}${pts ? ` ${t("pts")}` : unit()}`;
     return ` <span class="d-pill ${r > 0 ? "good" : r < 0 ? "crit" : "sec"}">${words}</span>`;
@@ -431,10 +446,10 @@
     if (!d.sources.length) return notSet(`${t("No AI visits in this period: a real zero.")}${UI.tip("Google Analytics has data, and none of it came from the assistants on the AI list.")}`);
     const rateCell = (r) => (r.rate !== null ? pct(r.rate) : `<span class="muted" data-tip="${esc(tf("needs {need} AI visits, {n} so far", { need: num(d.limits.lead_rate_min_visits), n: num(r.sessions) }))}">—</span>`);
     const keep = (html) => `<span class="ai-num">${html}</span>`; // the figure and its change stay together on a phone's card rows
-    const visitsCell = (r) => keep(`${num(r.sessions)}${changePill(r.change, { isNew: r.before === 0 && r.sessions > 0 })}`);
+    const visitsCell = (r) => keep(`${num(r.sessions)}${changePill(r.change, { isNew: r.before === 0 && r.sessions > 0, now: r.sessions, before: r.before })}`);
     const engagedCell = (r) => (r.engaged === null || r.engaged === undefined
       ? `<span class="muted" data-tip="${esc(t("Not read yet. Refresh data reads it for past days too."))}">—</span>`
-      : keep(`${r.engaged_partial ? `<span data-tip="${esc(t("Some days aren't read yet: this is over the visits read so far."))}">${pct(r.engaged)}*</span>` : pct(r.engaged)}${changePill(r.engaged_change, { pts: true })}`));
+      : keep(`${r.engaged_partial ? `<span data-tip="${esc(t("Some days aren't read yet: this is over the visits read so far."))}">${pct(r.engaged)}*</span>` : pct(r.engaged)}${changePill(r.engaged_change, { pts: true, now: r.sessions, before: r.before })}`));
     const columns = [
       { key: "source", label: "Assistant", html: (r) => `${rowMark("assistant", r.source)}${mark(r.source)}` },
       { key: "sessions", label: "Visits", num: true, html: visitsCell },
@@ -528,17 +543,22 @@
     const withQ = c.sites.filter((s) => s.queries);
     if (!withQ.length) return notSet(t("No questions in this download. Include them in Clarity's export, then upload again."), uploadAi());
     const below = d.limits.faq_share_below;
-    const rows = withQ.flatMap((s) => s.queries.map((q) => ({ ...q, host: s.host }))).sort((a, b) => (a.share ?? 100) - (b.share ?? 100) || (b.citations || 0) - (a.citations || 0));
+    const every = withQ.flatMap((s) => s.queries.map((q) => ({ ...q, host: s.host }))).sort((a, b) => (a.share ?? 100) - (b.share ?? 100) || (b.citations || 0) - (a.citations || 0));
+    // Off-topic questions (no word of your topic, no page of yours shown for them) fold behind one button, and never get a
+    // Task (expert test 2026-12-05). Obvious junk never reaches the screen (seo/metrics/ai_search.py junk_question).
+    const off = every.filter((r) => r.on_topic === false);
+    const rows = A.qOff ? every : every.filter((r) => r.on_topic !== false);
     const best = (r) => (r.page ? `${PageLink.html(r.page.url, { text: r.page.path, host: r.host, cls: "mono lv-url" })}${r.page.match === "close" ? `<div class="lv-cat">${tf("via “{q}”", { q: KeywordLink.html(r.page.query, { host: r.host }) })}</div>` : ""}` : `<span class="muted">${t("No page yet")}</span>`);
-    const action = (r) => (r.share !== null && r.share < below ? (() => { const a = { kind: "faq", host: r.host, query: r.query, share: r.share, citations: r.citations, page: r.page, key: `ai|faq|${r.host}|${r.query.toLowerCase()}` }; return rowAct(UI.taskButton(taskFind(a, actionText(a)), { label: "Task" })); })() : "");
+    const action = (r) => (r.on_topic !== false && r.share !== null && r.share < below ? (() => { const a = { kind: "faq", host: r.host, query: r.query, share: r.share, citations: r.citations, page: r.page, key: `ai|faq|${r.host}|${r.query.toLowerCase()}` }; return rowAct(UI.taskButton(taskFind(a, actionText(a)), { label: "Task" })); })() : "");
     const columns = [
       { key: "query", label: "Question", html: (r) => KeywordLink.html(r.query, { host: r.host }) },
       { key: "share", label: "Share", num: true, html: (r) => `<span class="${r.share !== null && r.share < below ? "warn" : ""}">${share(r.share)}</span>` },
       { key: "best", label: "Best page", get: (r) => r.page?.path || null, html: best },
       ...(rows.some((r) => r.share !== null && r.share < below) ? [{ key: "action", label: "Action", get: () => null, html: action }] : []), // only when a row has one
     ];
-    const low = rows.filter((r) => r.share !== null && r.share < below).length;
-    return lead(`${esc(tf("{n} of {m} questions give you under {s} of Copilot's answers.", { n: num(low), m: num(rows.length), s: share(below) }))}${UI.tip("Best page: the page Google already shows for that search.")}`) + LVx().dataTable("ai-questions", columns, rows, { pageSize: 10 });
+    const low = rows.filter((r) => r.on_topic !== false && r.share !== null && r.share < below).length;
+    const toggle = off.length ? ` <button type="button" class="link-btn" data-ai-q-off aria-expanded="${Boolean(A.qOff)}">${esc(A.qOff ? t("Hide off-topic questions") : tf(off.length === 1 ? "Show 1 off-topic question" : "Show {n} off-topic questions", { n: num(off.length) }))}</button>` : "";
+    return lead(`${esc(tf("{n} of {m} questions give you under {s} of Copilot's answers.", { n: num(low), m: num(rows.length), s: share(below) }))}${UI.tip("Best page: the page Google already shows for that search.")}${toggle}`) + LVx().dataTable("ai-questions", columns, rows, { pageSize: 10 });
   }
   /* The simpler screens: the underline tabs, Google's AI report as a fifth once uploaded, and in the head the (i) (the AI list's
      caveat and the tab's small print), Edit the AI list and the table's Filter (data-tt-slot, table-tools.js). */
@@ -794,6 +814,7 @@
       if ((el = hit("[data-ai-sources]"))) { sourcesPanel(el); return; }
       if (SD() && hit("[data-lv-retry]")) { SD().forget("metrics/ai"); UI.render(); return; } // the shared cache keeps a failure until Try again
       if ((el = hit("[data-ai-list]"))) { listPanel(el); return; }
+      if ((el = hit("[data-ai-q-off]"))) { A.qOff = !A.qOff; UI.render({ keepScroll: true }); UI.$("[data-ai-q-off]")?.focus({ preventScroll: true }); return; }
       if ((el = hit("[data-ai-watch]"))) { const site = Number(el.dataset.aiWatch) || undefined; window.COMP.open("ai", {}, site); return; }
       if (hit("[data-ai-aio-focus]")) {
         A.menu = false;
@@ -874,6 +895,9 @@
   };
 
   const fr = {
+    "Too few visits before ({n}) for a percentage.": "Trop peu de visites avant ({n}) pour un pourcentage.",
+    "Not on Google yet: get this page indexed first.": "Pas encore sur Google : faites d'abord indexer cette page.",
+    "Hide off-topic questions": "Masquer les questions hors sujet", "Show 1 off-topic question": "Voir 1 question hors sujet", "Show {n} off-topic questions": "Voir {n} questions hors sujet",
     "Compare with your other channels": "Comparer avec vos autres canaux",
     "Not compared": "Pas comparé",
     "The earlier download overlaps this one, so the counts can't be compared.": "Le téléchargement précédent chevauche celui-ci : les nombres ne se comparent pas.",
