@@ -259,6 +259,27 @@ html[data-simple="1"] .kw-bar-end .tt-count, .table-tools #kw-aio-all .tt-count 
 /* A suspect check (store.suspect_why): kept in the panel, greyed, with its reason under the status. */
 .pos-also { display: inline-flex; align-items: center; gap: 4px; }
 .pos-also .pos-sep { color: var(--muted); margin: 0 1px; }
+/* Tools disagree, nothing settled it: a word, not a confident number; both numbers in the tooltip (SEO-expert test C2). */
+.pos.pos-disagree { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; white-space: nowrap; color: var(--warn-text, var(--text)); background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.pos.pos-disagree svg { width: 13px; height: 13px; }
 .pos.pos-suspect { color: var(--text-2); background: transparent; box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; }
 .kw-row-suspect td { color: var(--text-2); }
 .kw-row-suspect .kw-why { display: block; max-width: 34ch; white-space: normal; font-size: 12px; line-height: 1.35; margin-top: 2px; }
+
+/* Fix-all 2026-12-05 (SEO-expert test). The Positions table never hides its last columns: at 1440 px it was 1,255 px in a
+   1,156 px box with the AI column cut off. It scrolls sideways inside its box; a long one is no taller than the window and
+   keeps its titles pinned to the box's top (as look-ocean-tables.css does for Link gaps). */
+.ov-list > .table-wrap:has(> #kw-table) { overflow-x: auto; }
+@media (min-width: 641px) {
+  html .ov-list > .table-wrap:has(> #kw-table > tbody > tr:nth-child(16)) { max-height: calc(100dvh - var(--topbar-h, 62px) - 40px); overflow: auto; }
+  html .ov-list > .table-wrap:has(> #kw-table > tbody > tr:nth-child(16)) > #kw-table:not(#tb) > thead > tr > th { position: sticky; top: 0; z-index: 2; background: var(--panel-solid, var(--panel, #fff)); }
+}
+#kw-table .kw-ai, #kw-table td[data-label="AI"] { white-space: nowrap; }
+/* The keyword is a button on the simpler screens too (Tab reaches it, Enter opens the panel), drawn as plain text. */
+#kw-table button.kw.kw-plain { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
+#kw-table button.kw.kw-plain:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+/* Tools disagree / same search notes in the keyword panel. */
+.kw-disagree-note, .kw-same-search { margin: 10px 0 0; }
+.kw-same-search .link-btn { font-weight: 600; }
+/* The Change column with nothing to compare on most rows: one line above the table says why (changeHint). */
+.kw-change-hint { margin: 0 0 8px; }

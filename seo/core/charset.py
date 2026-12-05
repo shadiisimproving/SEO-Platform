@@ -15,6 +15,7 @@ written in reports/seo-expert-2026-11-17/fixes/competitor-noise.md.
 """
 from __future__ import annotations
 
+import re
 import time
 
 from sqlalchemy import Connection, text
@@ -149,3 +150,24 @@ def lost(value) -> bool:
     s = str(value or "")
     marks = s.count("?")
     return "??" in s and marks > len(s) - marks - sum(1 for ch in s if ch.isspace())
+
+
+_LOST_RUN = re.compile(r"(?:\?{2,}[\s\-–—|:,.،·]*){2,}|\?{3,}")
+
+
+def damaged(value) -> bool:
+    """Whether a stored text has a part latin1 turned into "?" (a run of three, or two runs of two): "Home - ??? ???",
+    "Federal Tax Authority - ?????? ???????". Wider than lost(): a mixed title counts. "What?? Really" doesn't."""
+    return bool(value) and bool(_LOST_RUN.search(str(value)))
+
+
+def readable(value):
+    """A stored text as the screen may show it: None when it is all "?" (lost), else with each lost part cut to "…"
+    (expert test 2026-12-05: a Russian domain title showed as question marks). New reads keep every script."""
+    if not value or not damaged(value):
+        return value
+    if lost(value):
+        return None
+    cut = _LOST_RUN.sub("… ", str(value)).strip()
+    cut = re.sub(r"(?:…\s*)+", "… ", cut).strip(" -–—|:,·")
+    return cut.strip() or None

@@ -215,3 +215,30 @@ def test_read_is_each_persons_own(engine, site):
     assert service.listing(engine, None, bob)["items"][0]["read"] is True
     service.mark(engine, item["id"], False, ann)
     assert service.listing(engine, None, ann)["unread"] == 1 and service.listing(engine, None, bob)["unread"] == 0
+
+
+def test_a_new_search_far_down_needs_many_impressions(engine, site):
+    """Expert test 2026-12-05: position 30-50 with about 10 impressions is not news. Top 20, or STRONG_IMPRESSIONS+."""
+    history(engine, site)
+    add(engine, site, END, "deep and quiet", shown=12, position=38.0)
+    add(engine, site, END, "deep but busy", shown=new_queries.STRONG_IMPRESSIONS, position=41.0)
+    add(engine, site, END, "near the top", shown=10, position=18.5)
+    assert new_queries.check(engine, site)["added"] == 2
+    [item] = shown(engine)["items"]
+    assert {q["query"] for q in item["detail"]["queries"]} == {"deep but busy", "near the top"}
+    assert item["detail"]["top_position"] == new_queries.TOP_POSITION and item["detail"]["strong_impressions"] == new_queries.STRONG_IMPRESSIONS
+
+
+def test_notifications_saved_before_the_floor_drop_the_searches_it_would_skip(engine, site):
+    import json
+
+    old = {"host": "shop-one.test", "day": END.isoformat(), "count": 3, "min_impressions": 10, "queries": [
+        {"query": "deep one", "impressions": 11, "clicks": 0, "position": 44.0},
+        {"query": "good one", "impressions": 12, "clicks": 1, "position": 6.0},
+    ]}
+    only_deep = {"host": "shop-one.test", "day": END.isoformat(), "count": 1, "min_impressions": 10, "queries": [{"query": "deep two", "impressions": 10, "clicks": 0, "position": 35.0}]}
+    with engine.begin() as conn:
+        for key, detail in (("a", old), ("b", only_deep)):
+            conn.execute(text("INSERT INTO notifications (site_id, kind, subject_key, title, detail) VALUES (:s, 'new_queries', :k, 't', :d)"), {"s": site, "k": key, "d": json.dumps(detail)})
+    [item] = shown(engine)["items"]
+    assert [q["query"] for q in item["detail"]["queries"]] == ["good one"] and item["detail"]["count"] == 1

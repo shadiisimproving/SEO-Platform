@@ -21,11 +21,14 @@
   const toolMark = (tool) => (window.BRANDS?.FILES?.[tool] ? UI.logoOnly(tool) : `<span>${esc(tool)}</span> `);
 
   // ---- tiles ------------------------------------------------------------------------------------
+  /* "36 checked of 156": how many of ALL tracked keywords were looked at, never "of 36 checked" alone, which read as the
+     site's AI Overview rate (SEO-expert test 2026-12-05, #6). Shared with the new design's card (ocean-market.js). */
+  const checkedOf = (s) => fill(t("{c} checked of {n} keywords"), { c: UI.num(s.captured), n: UI.num(s.tracked) });
   function tiles(s) {
     const top = s.rivals[0];
     return `<section class="tiles ca-tiles">
-      ${UI.tile(t("With AI Overview"), UI.cnt(s.with_overview), `<span class="ab">${t("of")} ${UI.num(s.captured)} ${inPlace("checked|aio")}${s.tools && s.tools.length ? ` ${t("with")} ${esc(s.tools.join(", "))}` : ""}</span>`, { ic: "sparkles" })}
-      ${UI.tile(t("You're cited"), UI.cnt(s.cited_me), `<span class="ab">${t("of")} ${UI.num(s.with_overview)} ${t(s.with_overview === 1 ? "overview" : "aperçu IA")}</span>`, { ic: "circle-check" })}
+      ${UI.tile(t("With AI Overview"), UI.cnt(s.with_overview), `<span class="ab">${checkedOf(s)}${s.tools && s.tools.length ? ` ${t("with")} ${esc(s.tools.join(", "))}` : ""}</span>`, { ic: "sparkles" })}
+      ${UI.tile(t("You're cited"), UI.cnt(s.cited_me), `<span class="ab">${t("of")} ${UI.num(s.with_overview)} ${t(s.with_overview === 1 ? "overview" : "overviews")}</span>`, { ic: "circle-check" })}
       ${UI.tile(t("Not checked"), UI.cnt(s.not_captured), `<span class="ab">${t("of")} ${UI.num(s.tracked)} ${t(s.tracked === 1 ? "keyword" : "keywords")}</span>`, { ic: "shield-question" })}
       ${UI.tile(t("Competitor cited most"), top ? `<span class="ca-host" dir="auto">${esc(top.host)}</span>` : `<span class="muted">—</span>`, top ? `<span class="ab">${UI.num(top.keywords)} ${t(top.keywords === 1 ? "keyword" : "keywords")}</span>` : `<span class="ab">${t("None cited yet")}</span>`, { ic: "crosshair" })}
     </section>`;
@@ -196,9 +199,12 @@
     UI.setHTML(box, chartSvg(S.data.trend, Math.max(260, Math.floor(box.clientWidth))));
   }
 
+  /* The Over time chart waits for checks on TREND_DAYS different days: two days of a 100% line said nothing (SEO-expert test
+     2026-12-05, #6). Until then, one line says how many days there are so far. */
+  const TREND_DAYS = 7;
   function trendBlock(trend) {
-    if (trend.length < 2) {
-      return `<p class="small muted ca-pad">${t("A trend needs checks on 2 different days.")}</p>`;
+    if (trend.length < TREND_DAYS) {
+      return `<p class="small muted ca-pad ca-trend-wait">${esc(fill(t("The chart shows once there are checks on {n} different days ({m} so far)."), { n: TREND_DAYS, m: UI.num(trend.length) }))}</p>`;
     }
     return `<div class="ca-chart-wrap">
         <div class="legend"><span><i style="border-color:var(--series-1)"></i>${t("With AI Overview")}</span><span><i class="dash" style="border-color:var(--series-1)"></i>${t("You're cited")}</span></div>
@@ -243,7 +249,7 @@
     const changes = d.changes.filter((c) => String(c.competitor_id) === id);
     const oneTool = sharedTool(changes);
     return `<section class="tiles ca-tiles">
-        ${UI.tile(t("They're cited"), known ? UI.cnt(theirs.length) : unknown, `<span class="ab">${t("of")} ${UI.num(s.with_overview)} ${t(s.with_overview === 1 ? "overview" : "aperçu IA")}</span>`, { ic: "crosshair" })}
+        ${UI.tile(t("They're cited"), known ? UI.cnt(theirs.length) : unknown, `<span class="ab">${t("of")} ${UI.num(s.with_overview)} ${t(s.with_overview === 1 ? "overview" : "overviews")}</span>`, { ic: "crosshair" })}
         ${UI.tile(t("You're cited too"), known && theirs.length ? UI.cnt(both) : unknown, `<span class="ab">${theirs.length ? `${t("of")} ${UI.num(theirs.length)}` : t("None to compare")}</span>`, { ic: "circle-check" })}
         ${UI.tile(t("Not captured"), UI.cnt(s.not_captured), `<span class="ab">${t("of")} ${UI.num(s.tracked)} ${t(s.tracked === 1 ? "keyword" : "keywords")}</span>`, { ic: "shield-question" })}
       </section>
@@ -305,7 +311,7 @@
     after: () => drawChart(),
   };
   COMP.addTab(tab);
-  window.CompAI = { trendBlock, chartSvg }; // the Keywords Dashboard tab draws the same Over time chart (2026-12-04)
+  window.CompAI = { trendBlock, chartSvg, checkedOf, TREND_DAYS }; // the Keywords Dashboard tab draws the same Over time chart (2026-12-04)
 
   Object.assign(window.FR, {
     "AI Overview watch": "Suivi des aperçus IA",
@@ -363,6 +369,8 @@
     "No keyword checked yet": "Aucun mot-clé relevé pour l'instant",
     "Add your keywords, then check them.": "Ajoutez vos mots-clés, puis lancez un relevé.",
     "Over time": "Dans le temps",
+    "{c} checked of {n} keywords": "{c} vérifiés sur {n} mots-clés",
+    "The chart shows once there are checks on {n} different days ({m} so far).": "Le graphique s'affiche dès qu'il y a des relevés sur {n} jours différents ({m} pour l'instant).",
     "Share of keywords checked each day.": "Part des mots-clés relevés chaque jour.",
     "What changed": "Ce qui a changé",
     "Same tool only": "Même outil uniquement",

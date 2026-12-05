@@ -8,6 +8,7 @@ from sqlalchemy import Engine, bindparam, text
 
 from seo.accounts import access
 from seo.core.errors import NotFound, Refused
+from seo.notifications import new_queries
 from seo.notifications.new_queries import SHOWN_KINDS as QUERY_KINDS
 
 SHOWN_KINDS = (*QUERY_KINDS, "google_update", "page_dropped", "sitemap_problem")  # Google updates (seo/metrics/google_updates.py); page_dropped: seo/backlinks/indexed.py, when Google drops an indexed page; sitemap_problem: seo/health/service.py ring_sitemap
@@ -63,8 +64,27 @@ def listing(engine: Engine, site_id=None, user_id: int | None = None) -> dict:
         detail = r["detail"]
         if isinstance(detail, str):
             detail = json.loads(detail or "{}")
+        detail = _worth(r["kind"], detail or {})
+        if detail is None:
+            continue
         items.append({"id": r["id"], "site_id": r["site_id"], "host": r["host"], "kind": r["kind"], "title": r["title"], "detail": detail or {}, "created_at": _iso(r["created_at"]), "read": bool(r["is_read"])})
     return {"items": items, "unread": int(unread or 0)}
+
+
+def _worth(kind: str, detail: dict) -> dict | None:
+    """Notifications saved before the bell's floor (new_queries.worth_telling) keep only the searches it would announce
+    now; one left with none is not shown. Other kinds pass as they are."""
+    if kind == new_queries.KIND:
+        return detail if new_queries.worth_telling(detail.get("position"), detail.get("impressions")) else None
+    if kind != new_queries.GROUP_KIND or "top_position" in detail:
+        return detail
+    listed = detail.get("queries") or []
+    kept = [q for q in listed if new_queries.worth_telling(q.get("position"), q.get("impressions"))]
+    if not kept:
+        return None
+    # Searches past the listed ones had fewer impressions than any listed one: none of them can pass on impressions alone,
+    # and their positions are unknown, so they no longer count.
+    return {**detail, "queries": kept, "count": len(kept), "top_position": new_queries.TOP_POSITION, "strong_impressions": new_queries.STRONG_IMPRESSIONS}
 
 
 def mark(engine: Engine, notification_id: int, read: bool = True, user_id: int | None = None) -> None:

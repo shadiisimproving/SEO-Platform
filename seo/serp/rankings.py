@@ -74,6 +74,7 @@ class Seen:
     rows: list = field(default_factory=list)  # (position, url, host) of pages on any of my sites
     cited: list = field(default_factory=list)  # hosts of my sites this check's AI Overview cites
     why: str | None = None  # a suspect check's reason (serp_checks.error)
+    note: str | None = None  # a usable check's note: the cross-tool rule found it on another results page (store.judge_target)
 
     def own(self, host: str):
         return next((row for row in self.rows if store.on_host(row[2], host)), None)
@@ -106,7 +107,7 @@ def _load_checks(conn, keyword_ids: list[int], hosts: list[str]) -> dict[tuple[i
                 f"WHERE t.device = '{DEVICE}' AND t.keyword_id IN ({marks}) AND c.status IN ('ok', 'suspect') ORDER BY c.id"
             )
         ).mappings():
-            seen = Seen(row["id"], row["keyword_id"], row["engine"], row["tool"], row["real_location"], row["depth"], row["status"], row["ai_state"], row["checked_at"], why=row["error"] if row["status"] == "suspect" else None)
+            seen = Seen(row["id"], row["keyword_id"], row["engine"], row["tool"], row["real_location"], row["depth"], row["status"], row["ai_state"], row["checked_at"], why=row["error"] if row["status"] == "suspect" else None, note=row["error"] if row["status"] == "ok" else None)
             by_target[(seen.keyword_id, seen.engine)].append(seen)
             by_id[seen.check_id] = seen
     ascii_hosts = [store.to_ascii_host(host) for host in hosts]
@@ -136,6 +137,8 @@ def _view(seen: Seen, host: str, now: datetime, home: bool, verdict: str | None 
         "check_id": seen.check_id, "tool": seen.tool, "p": best[0] if best else None, "url": best[1] if best else None, "depth": seen.depth, "location": seen.location,
         "checked_at": _iso(seen.at), "age_days": round((now - seen.at).total_seconds() / 86400, 2), "status": seen.status, "home": home, "verdict": verdict or seen.status,
         "why": store.suspect_why(seen.why),
+        # Another tool's results page shares too few sites with this one's: said in the panel, never a reason to hide it.
+        "differs": store.differs_why(seen.note),
     }
 
 
@@ -175,7 +178,7 @@ def engine_view(checks: list[Seen], host: str, country: str, language: str, orde
     disagree = None
     if main is not None and not flagged_only:
         reads = {seen.check_id: _read(seen, host) for seen in home}
-        witnesses = [reads[seen.check_id] for seen in home if store.can_witness(seen.why)]
+        witnesses = [reads[seen.check_id] for seen in home if store.can_witness(seen.why) and store.can_witness(seen.note)]
         locked = bool(main_tool) and main.tool == main_tool and passed_over is None
         shown, disagree = store.settle(reads[main.check_id], [reads[seen.check_id] for seen in latest_by_tool.values()], witnesses, gap, locked)
         if shown.id != main.check_id:
@@ -218,13 +221,43 @@ def engine_view(checks: list[Seen], host: str, country: str, language: str, orde
         main_view["passed_over"] = {"tool": passed_over.tool, "age_days": round((now - passed_over.at).total_seconds() / 86400, 2)}
     if main_view:
         main_view["old"] = main_view["age_days"] > store.MAIN_MAX_AGE_DAYS  # the row's amber age badge
+    trust = None if flagged_only else trust_of(main, latest_by_tool, host, now, gap, main_tool, disagree, own)
     return {
+        "trust": trust,
         "main": main_view,
         "change": change, "change_note": change_note, "move": move, "was": was, "url_changed": url_changed, "trend": trend, "history": history, "others": others, "suspects": suspects, "disagree": disagree,
         "away": [_view(seen, host, now, False) for seen in latest_away.values()],
         "never": not checks,
         "own": own.get("position") if own else None, "impressions": own.get("impressions") if own else None, "clicks": own.get("clicks") if own else None,
     }
+
+
+GSC_ROUGH = 5  # places: Search Console's average "roughly agrees" with a check this close to it
+
+
+def trust_of(main: Seen | None, latest_by_tool: dict, host: str, now: datetime, gap: int, main_tool: str, disagree: dict | None, own: dict | None) -> str | None:
+    """Why the shown position can be counted in Top 3 / Top 10 (SEO-expert test C2, 2026-12-05), or None when it can't:
+    - "main": the owner's main tool checked it, and the check is fresh (store.MAIN_MAX_AGE_DAYS);
+    - "agree": another tool's check of the same days (store.CROSS_HOURS) puts the site within `gap` places, or a third
+      tool settled a dispute for the one shown;
+    - "search_console": Search Console's average position is within GSC_ROUGH places of it.
+    Never while tools disagree with nothing to settle it (the cell then says "Tools disagree")."""
+    if main is None or main.status != "ok" or (disagree and disagree.get("also")):
+        return None
+    p = main.position(host)
+    if main_tool and main.tool == main_tool and (now - main.at).total_seconds() <= store.MAIN_MAX_AGE_DAYS * 86400:
+        return "main"
+    if disagree and disagree.get("backed_by"):
+        return "agree"
+    for other in latest_by_tool.values():
+        if other.tool == main.tool or not store.can_witness(other.note) or abs((other.at - main.at).total_seconds()) > store.CROSS_HOURS * 3600:
+            continue
+        q = other.position(host)
+        if p is not None and q is not None and abs(p - q) <= gap:
+            return "agree"
+    if p is not None and own and own.get("position") is not None and abs(float(own["position"]) - p) <= GSC_ROUGH:
+        return "search_console"
+    return None
 
 
 def _ai(checks: list[Seen], host: str, country: str, language: str, now: datetime) -> dict:
@@ -514,19 +547,30 @@ def top10_step(view: dict) -> int:
 
 def tiles(rows: list[dict], engine_name: str) -> dict:
     """Top 10 here always means scraped results. It's never added to Search Console's, and its change only counts like-for-like pairs.
-    A keyword that left the depth checked counts as Down ("lost"), one that came in as Up ("new")."""
+    A keyword that left the depth checked counts as Down ("lost"), one that came in as Up ("new").
+    Top 3 and Top 10 count a keyword only when its position can be trusted (trust_of: the main tool's fresh check, two
+    tools agreeing, or Search Console roughly agreeing); top10_any counts every shown position, and newest_age_days is the
+    age of the newest check, for the cards to say how old the numbers are."""
     tracked = len(rows)
-    ranked = top10 = up = down = compared = lost = new = none = cited = 0
+    ranked = top10 = top3 = top10_any = up = down = compared = lost = new = none = cited = 0
+    trust_count = {"main": 0, "agree": 0, "search_console": 0}
+    ages = []
     top10_change = 0
     for row in rows:
         view = row["engines"][engine_name]
         main = view["main"]
         usable = main and main["status"] == "ok"
         position = main["p"] if usable else None
+        if main:
+            ages.append(main["age_days"])
         if position is not None:
             ranked += 1
             if position <= 10:
-                top10 += 1
+                top10_any += 1
+                if view.get("trust"):
+                    top10 += 1
+                    top3 += position <= 3
+                    trust_count[view["trust"]] += 1
         elif usable:  # checked, and not found. A keyword nobody has checked yet isn't "not ranked": nothing is known.
             none += 1
         move = view.get("move")
@@ -549,7 +593,8 @@ def tiles(rows: list[dict], engine_name: str) -> dict:
             gsc["new"] += kind == "new"
     return {
         "search_console": gsc if engine_name == "google" else None,
-        "tracked": tracked, "ranked": ranked, "not_ranked": none, "top10": top10, "top10_source": "scraped", "up": up, "down": down, "lost": lost, "new": new,
+        "tracked": tracked, "ranked": ranked, "not_ranked": none, "top10": top10, "top3": top3, "top10_any": top10_any, "top10_trust": trust_count,
+        "newest_age_days": min(ages) if ages else None, "top10_source": "scraped", "up": up, "down": down, "lost": lost, "new": new,
         "top10_change": top10_change if compared else None, "compared": compared, "cited": cited,
     }
 
@@ -743,13 +788,41 @@ def detail(engine: Engine, site_id: int, keyword_id: int, engine_name: str) -> d
     listed = connections.tool_list(engine)
     return {
         "row": {**row, "engines": {engine_name: view}}, "engine": engine_name, "lines": list(lines.values()), "competitors": competitors,
+        "same_search": same_search(engine, site_id, keyword_id, row["keyword"], engine_name),
         "checks": [
-            {"id": check["id"], "tool": check["tool"], "location": check["real_location"], "depth": check["depth"], "status": check["status"], "error": check["error"], "why": store.suspect_why(check["error"]) if check["status"] == "suspect" else None, "p": own_rows.get(check["id"]), "url": own_urls.get(check["id"]), "checked_at": _iso(check["checked_at"])}
+            {"id": check["id"], "tool": check["tool"], "location": check["real_location"], "depth": check["depth"], "status": check["status"], "error": check["error"], "why": store.suspect_why(check["error"]) if check["status"] == "suspect" else None, "differs": store.differs_why(check["error"]) if check["status"] == "ok" else None, "p": own_rows.get(check["id"]), "url": own_urls.get(check["id"]), "checked_at": _iso(check["checked_at"])}
             for check in every
         ],
         "tools": [tool for tool in listed["tools"] if engine_name in tool["engines"] or tool["name"] in connections.DEFAULT_ORDER.get(engine_name, [])],
         "order": connections.order_for(engine, engine_name), "disagree_gap": built["gap"],
     }
+
+
+def same_search(engine: Engine, site_id: int, keyword_id: int, keyword: str, engine_name: str) -> list[dict]:
+    """The site's other tracked keywords that are the same search spelt with other accents or case ("cafe a seville" and
+    "café à Séville", store.keyword_key), each with its shown position on this engine, so the panel can say they are one
+    search and show both numbers side by side (SEO-expert test C2: #1 for one spelling, #34 for the other)."""
+    key = store.keyword_key(keyword)
+    with engine.connect() as conn:
+        twins = [
+            row for row in conn.execute(
+                text("SELECT k.id, k.keyword FROM site_keywords sk JOIN keywords k ON k.id = sk.keyword_id WHERE sk.site_id = :s AND k.id <> :k"),
+                {"s": site_id, "k": keyword_id},
+            ).mappings()
+            if store.keyword_key(row["keyword"]) == key
+        ]
+    out = []
+    for twin in twins:
+        built = _rows(engine, site_id, twin["id"])["rows"]
+        main = (built[0]["engines"][engine_name]["main"] or {}) if built else {}
+        out.append({
+            "id": f"{site_id}:{twin['id']}", "keyword": twin["keyword"], "p": main.get("p"), "depth": main.get("depth"),
+            "tool": main.get("tool"), "status": main.get("status"), "age_days": main.get("age_days"),
+        })
+    return out
+
+
+QUERIES_CAP = 20000  # per site: every query (the table pages them, table-pages.js); was 500, which hid 1,272 of 1,772
 
 
 def queries(engine: Engine, site_id: int | None, engine_name: str) -> dict:
@@ -767,21 +840,21 @@ def queries(engine: Engine, site_id: int | None, engine_name: str) -> dict:
                 found = conn.execute(
                     text(
                         "SELECT query, SUM(clicks) AS clicks, SUM(impressions) AS impressions, SUM(position * impressions) / NULLIF(SUM(impressions), 0) AS position "
-                        "FROM gsc_query WHERE site_id = :s AND day BETWEEN :first AND :last GROUP BY query_hash, query ORDER BY clicks DESC, impressions DESC LIMIT 500"
+                        "FROM gsc_query WHERE site_id = :s AND day BETWEEN :first AND :last GROUP BY query_hash, query ORDER BY clicks DESC, impressions DESC LIMIT :cap"
                     ),
-                    {"s": site["id"], "first": first, "last": last},
+                    {"s": site["id"], "first": first, "last": last, "cap": QUERIES_CAP},
                 ).mappings().all()
             elif engine_name == "bing":
-                found = conn.execute(text("SELECT query, clicks, impressions, position FROM bing_query WHERE site_id = :s ORDER BY clicks DESC, impressions DESC LIMIT 500"), {"s": site["id"]}).mappings().all()
+                found = conn.execute(text("SELECT query, clicks, impressions, position FROM bing_query WHERE site_id = :s ORDER BY clicks DESC, impressions DESC LIMIT :cap"), {"s": site["id"], "cap": QUERIES_CAP}).mappings().all()
             elif engine_name == "yandex":
-                found = conn.execute(text("SELECT query, clicks, shows AS impressions, position FROM yandex_query WHERE site_id = :s ORDER BY clicks DESC, shows DESC LIMIT 500"), {"s": site["id"]}).mappings().all()
+                found = conn.execute(text("SELECT query, clicks, shows AS impressions, position FROM yandex_query WHERE site_id = :s ORDER BY clicks DESC, shows DESC LIMIT :cap"), {"s": site["id"], "cap": QUERIES_CAP}).mappings().all()
             else:
                 found = []
             rows += [
                 {"site": site["host"], "query": row["query"], "clicks": int(row["clicks"] or 0), "impressions": int(row["impressions"] or 0), "position": float(row["position"]) if row["position"] is not None else None}
                 for row in found
             ]
-    return {"rows": rows[:1000], "engine": engine_name}
+    return {"rows": rows, "engine": engine_name}
 
 
 def forget(engine: Engine, site_id: int, keyword_id: int) -> None:

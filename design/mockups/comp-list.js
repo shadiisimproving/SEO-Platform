@@ -802,11 +802,15 @@
     // The search narrows every group, so each count says what that choice holds.
     const q = TP.state(PAGES.keywords).q, found = (k) => TP.matches(PAGES.keywords, k.keyword);
     const everyKeyword = p.keywords.length + (p.past_keywords || []).length;
-    const listed = p.keywords.filter(found);
+    // One row per keyword by default, the one the header counts (profile.py "counted"), so the tab and the header agree.
+    // The other search engines' checks of the same keywords stay one click away ("Other engines' checks").
+    const others = p.keywords.filter((k) => k.counted === false).length;
+    const listed = p.keywords.filter(found).filter((k) => view.kwAll || k.counted !== false);
     const groups = { shared: listed.filter((k) => k.status === "shared"), theirs_only: listed.filter((k) => k.status === "theirs_only"), mine_only: listed.filter((k) => k.status === "mine_only"), past: (p.past_keywords || []).filter(found) };
     const seg = `<div class="seg cl-seg" role="group" aria-label="${attr("Which keywords")}">${[["shared", "Shared"], ["theirs_only", "Only them", "them"], ["mine_only", "Only you", "you"], ["past", "Past"]].map(([id, word, who]) => `<button data-cl-kw="${id}" aria-pressed="${view.kw === id}">${who ? COMP.who(who, null, t(word)) : t(word)}${unknown ? "" : ` <span class="tabular muted">${UI.num(groups[id].length)}</span>`}</button>`).join("")}</div>`;
     if (unknown && !p.keywords.length && !(p.past_keywords || []).length) return `<p class="cl-none small sec" data-cl-kw-unknown>${esc(unknown)}</p>`; // nothing to choose between yet, so no Shared / Only them buttons
-    const search = everyKeyword >= FIND_FROM || q ? `<div class="cp-tools cl-tools">${TP.search(PAGES.keywords, t("Search keywords"))}</div>` : "";
+    const allBtn = others ? `<button type="button" class="link-btn cl-kw-engines" data-cl-kw-engines aria-pressed="${Boolean(view.kwAll)}">${esc(view.kwAll ? t("One row per keyword") : fill("Other engines' checks too ({n})", { n: UI.num(others) }))}</button>` : "";
+    const search = everyKeyword >= FIND_FROM || q || allBtn ? `<div class="cp-tools cl-tools">${everyKeyword >= FIND_FROM || q ? TP.search(PAGES.keywords, t("Search keywords")) : ""}${allBtn}</div>` : "";
     const rows = groups[view.kw] || [];
     const page = TP.view(PAGES.keywords, sortRows(rows, view.sort.key, view.sort.dir)), sorted = page.rows;
     const head = (key, label, cls = "", logo = "") => {
@@ -1655,6 +1659,7 @@
         paintTimeline(() => (UI.$("[data-cl-first-new]") || UI.$("[data-cl-tl-more]"))?.focus());
         return;
       }
+      if (hit("[data-cl-kw-engines]")) { view.kwAll = !view.kwAll; TP.reset(PAGES.keywords); paintKeywords(() => UI.$("[data-cl-kw-engines]")?.focus({ preventScroll: true })); return; }
       if ((el = hit("[data-cl-kw]"))) {
         const id = el.dataset.clKw;
         view.kw = id;
@@ -2202,6 +2207,7 @@
     "Shared": "Partagés",
     "Only them": "Eux seuls",
     "Only you": "Vous seul",
+    "One row per keyword": "Une ligne par mot-clé", "Other engines' checks too ({n})": "Aussi les contrôles des autres moteurs ({n})",
     "Past": "Passés",
     "Last position": "Dernière position",
     "Last seen": "Vu pour la dernière fois",

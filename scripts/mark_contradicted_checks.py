@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Stored rank checks that every other tool contradicts: marked suspect, with why (SEO review 2026-11-17, rankings 3.1-3.2).
+"""Stored rank checks that every other tool contradicts: noted, with why (SEO review 2026-11-17, rankings 3.1-3.2; since the
+fix-all of 2026-12-05 the check stays usable, status "ok": it is never made suspect merely for disagreeing).
 
   .venv/bin/python scripts/mark_contradicted_checks.py            # a dry run: says what it would mark, and changes nothing
   .venv/bin/python scripts/mark_contradicted_checks.py --apply    # does it. Back up first: .venv/bin/python scripts/backup_db.py
@@ -7,8 +8,8 @@
 New checks are judged as they are saved (store.save_check → store.cross_check). This applies the same rule
 (store.odd_one_out) to the checks saved before it: a check that shares fewer than 4 of its top-10 sites with every other
 tool's check of the same keyword, from the same place, within 48 hours, while those checks are backed by another one. Its
-rows are kept (a check is never overwritten). A suspect check never gives the shown position, is greyed on the keyword
-panel with the reason, and raises no Insights finding. Then each own site's page pairs are rebuilt and Insights queued.
+rows are kept (a check is never overwritten). A noted check never vouches for another, and the keyword panel says why;
+when it puts the site elsewhere than the shown check, the row says "Tools disagree". Then each own site's page pairs are rebuilt and Insights queued.
 A second run marks nothing new.
 """
 from __future__ import annotations
@@ -59,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     found = run(make_engine(test=args.test_db), args.apply)
     verb = "Marked" if args.apply else "Would mark"
-    print(f"{verb} {len(found['marked'])} checks suspect: " + (", ".join(f"{n} {name}" for name, n in sorted(found["tools"].items())) or "none") + ".")
+    print(f"{verb} {len(found['marked'])} checks as on another results page: " + (", ".join(f"{n} {name}" for name, n in sorted(found["tools"].items())) or "none") + ".")
     if args.apply and found["marked"]:
         print(f"Pairs rebuilt and Insights queued for sites: {', '.join(map(str, found['sites']))}.")
     return 0

@@ -157,11 +157,15 @@
     return `${esc(`${fill("{checked} of {total} keywords checked, with {tools}", { checked: UI.num(c.checked), total: UI.num(c.keywords), tools: c.tools.join(", ") })}, ${when}.`)} ${COMP.info("Positions are only compared inside one check.")}`;
   }
 
+  /* Whether a row counts in "Changes" (collective.moves total): their page changes, and ranking moves only from a fresh
+     Google check (expert test 2026-12-05, M5). Other ranking moves stay in the Rankings tab, with their own count. */
+  const inChanges = (e) => !(e.kind.startsWith("rank_") || e.kind.startsWith("ai_")) || e.counted !== false;
+  COMP.inChanges = inChanges;
   /* Changes per day over the window, for the tile's small graph. Only when every change is in hand, so the line is the truth. */
   function movesLine(d) {
-    if (!d || !d.moves.length || d.total > d.moves.length) return null;
+    if (!d || !d.moves.length || (d.all ?? d.total) > d.moves.length) return null;
     const days = d.days || 30, today = Date.now(), counts = new Array(days).fill(0);
-    d.moves.forEach((m) => { const ago = Math.floor((today - new Date(m.at).getTime()) / 86400000); if (ago >= 0 && ago < days) counts[days - 1 - ago] += 1; });
+    d.moves.filter(inChanges).forEach((m) => { const ago = Math.floor((today - new Date(m.at).getTime()) / 86400000); if (ago >= 0 && ago < days) counts[days - 1 - ago] += 1; });
     return counts;
   }
 
@@ -567,7 +571,7 @@
   function keywordRow(k, once = false) {
     const many = S.site === COMP.ALL && k.my_best?.host;
     return `<tr${simple() ? ` data-cs-kw="${esc(k.keyword_id)}" class="cs-kw-row"` : ""}>
-      <td class="head-cell"><span class="kw mono">${KeywordLink.html(k.keyword, { id: k.keyword_id, host: k.my_best?.host || k.my_sites?.[0] })}</span>${once ? "" : `<span class="second cs-where">${whereHtml(k)} ${COMP.ageCell(k.checked_at)}</span>`}</td>
+      <td class="head-cell"><span class="kw mono">${KeywordLink.html(k.keyword, { id: k.keyword_id, host: k.my_best?.host || k.my_sites?.[0] })}</span>${k.demand ? `<span class="second cs-demand">${esc(demandText(k))}</span>` : ""}${once ? "" : `<span class="second cs-where">${whereHtml(k)} ${COMP.ageCell(k.checked_at)}</span>`}</td>
       <td class="c cs-my-place" data-label="${attr("Your position")}"><div>${COMP.pos(k.my_best?.position, k.depth)}${many ? `<span class="second mono" dir="auto">${esc(k.my_best.host)}</span>` : ""}<span class="cs-move">${moveCell(k)}</span></div></td>
       <td data-label="${attr("Ahead of you")}"><div>${aheadCell(k)}</div></td>
       <td class="r nowrap" data-label="">${simple() ? `<span class="row-act">${UI.taskButton(keywordFind(k), { label: "Task" })}</span>` : UI.taskButton(keywordFind(k), { label: "Task" })}</td>
@@ -600,11 +604,11 @@
         ${rivals.map((a) => `<option value="${esc(a.host)}" ${a.host === S.kwRival ? "selected" : ""}>${esc(a.display || a.host)} (${UI.num(countFor(a.host))})</option>`).join("")}
       </select></label>` : "";
     const tools = simple() ? `<div class="cp-tools cs-tools cs-panel-tools">${search}${choose}<span class="cs-tools-end" data-tt-slot></span></div>` : search || choose ? `<div class="cp-tools cs-tools">${search}${choose}</div>` : "";
-    const head = `${sectionHead(title, t("Most competitors ahead first."), "A keyword counts once across your sites. Where and when it was checked shows under it, or once under the table.")}${tools}`;
+    const head = `${sectionHead(title, t(ORDER_WORDS[d.order] || ORDER_WORDS.ahead), "A keyword counts once across your sites. Where and when it was checked shows under it, or once under the table.")}${tools}`;
     if (!shown.length) return `${head}${TP.state(PAGES.keywords).q ? noneFound(t("No keyword matches."), PAGES.keywords) : COMP.empty(t("Nothing matches these filters"), t("Pick another competitor."))}`;
     const once = sameCheck(rows);
     const checkedOnce = once ? `<p class="small sec cs-kw-foot">${fillHtml("All checked with {tool}, {when}.", { tool: whereHtml(rows[0]), when: esc(COMP.ago(rows[0].checked_at)) })}</p>` : "";
-    const capped = d.total > d.keywords.length ? fill("{sent} of {total}, most competitors ahead first", { sent: UI.num(d.keywords.length), total: UI.num(d.total) }) : null;
+    const capped = d.total > d.keywords.length ? fill(d.order && d.order !== "ahead" ? "{sent} of {total}, most searched first" : "{sent} of {total}, most competitors ahead first", { sent: UI.num(d.keywords.length), total: UI.num(d.total) }) : null;
     const kwHead = (key, label, cls = "") => sortButtonHead("data-cs-kw-sort", key, label, S.kwSort, cls);
     return `${head}
       <div class="cs-pages"><div class="table-wrap"><table class="data" id="cs-keywords-table">
@@ -615,18 +619,35 @@
   /* Your position: the best first. Ahead of you: the most competitors first. Not in the results always goes last. */
   const KW_SORTS = { keyword: (k) => k.keyword, position: (k) => k.my_best?.position ?? null, ahead: (k) => k.rivals_ahead.length };
   const KW_FIRST = { keyword: "up", position: "up", ahead: "down" };
+  /* The server's order (collective.keywords, expert test 2026-12-05 M10): search volume when known, else Search Console
+     impressions, named as such; most competitors ahead only when neither is known. */
+  const ORDER_WORDS = {
+    volume: "Most searched first (search volume).",
+    impressions: "Most seen first (your Search Console impressions, 28 days: no search volume loaded).",
+    mixed: "Most searched first: search volume where known, else your Search Console impressions.",
+    ahead: "Most competitors ahead first.",
+  };
+  /* How much a keyword is searched, with its source: "1,200 searches a month" or "340 impressions (Search Console, 28 days)". */
+  const demandText = (k) => {
+    const m = k.demand;
+    if (!m) return "";
+    return m.source === "volume" ? fill("{n} searches a month", { n: UI.num(m.value) }) : fill("{n} impressions (Search Console, {d} days)", { n: UI.num(m.value), d: UI.num(m.days || 28) });
+  };
+  COMP.demandText = demandText;
 
   // ---- 3. Who is moving right now? ------------------------------------------------------------------
   function movesNote(d) {
     const names = (hosts) => hosts.slice(0, 3).join(", ") + (hosts.length > 3 ? ` ${fill("and {n} more", { n: UI.num(hosts.length - 3) })}` : "");
+    const apart = window.OceanMarket?.rankApart?.(d) || ""; // ranking moves left out of the Changes count, said once
+    const apartLine = apart ? `<p class="small sec cs-rank-apart">${esc(apart)}</p>` : "";
     if (simple()) {
       const notes = [
         d.blocked.length ? fill("Page changes can't be tracked for {hosts}: they don't allow automated visitors, so no change here doesn't mean nothing changed.", { hosts: names(d.blocked) }) : "",
         d.not_started.length ? `${fill("Not watched yet: {hosts}.", { hosts: names(d.not_started) })} ${t("The first read only sets a starting point.")}` : "",
       ].filter(Boolean);
-      return notes.length ? `<p class="small sec cs-moves-note">${d.blocked.length ? UI.status("warn", fill("{n} not watched", { n: UI.num(d.blocked.length + d.not_started.length) })) : esc(fill("{n} not watched", { n: UI.num(d.blocked.length + d.not_started.length) }))}${UI.info(notes)}</p>` : "";
+      return (notes.length ? `<p class="small sec cs-moves-note">${d.blocked.length ? UI.status("warn", fill("{n} not watched", { n: UI.num(d.blocked.length + d.not_started.length) })) : esc(fill("{n} not watched", { n: UI.num(d.blocked.length + d.not_started.length) }))}${UI.info(notes)}</p>` : "") + apartLine;
     }
-    return [
+    return apartLine + [
       d.blocked.length ? `<p class="help">${UI.icon("triangle-alert")} ${esc(fill("Can't see page changes for {hosts}: they block bots.", { hosts: names(d.blocked) }))}${UI.tip("Page changes can't be tracked for {hosts}: they don't allow automated visitors, so no change here doesn't mean nothing changed.", { hosts: names(d.blocked) })}</p>` : "",
       d.not_started.length ? `<p class="help">${esc(fill("Not watched yet: {hosts}.", { hosts: names(d.not_started) }))}${UI.tip("The first read only sets a starting point.")}</p>` : "",
     ].join("");
@@ -638,7 +659,7 @@
   const moveText = (e) => [e.keyword, e.url, e.title, e.page?.title, e.page?.description, ...(e.page?.h1 || []), e.rival.host, e.rival.display, e.before, e.after].filter(Boolean).join(" ");
   function movesTools(d, inKind) {
     const filters = COMP.TIMELINE_FILTERS || [["all", "All", null]];
-    const ofKind = (f, list) => (f[2] ? list.filter((e) => f[2].includes(e.kind)) : list);
+    const ofKind = (f, list) => (f[2] ? list.filter((e) => f[2].includes(e.kind)) : list.filter(inChanges));
     const forRival = (list) => (S.mvRival ? list.filter((e) => String(e.rival.id) === S.mvRival) : list);
     const searched = d.moves.filter((e) => TP.matches(PAGES.moves, moveText(e)));
     const chips = `<div class="chips" role="group" aria-label="${attr("Filter the changes")}">${filters.filter((f) => f[0] === "all" || f[0] === S.mvKind || ofKind(f, forRival(searched)).length).map((f) => `<button type="button" class="chip" data-cs-mv-kind="${f[0]}" aria-pressed="${S.mvKind === f[0]}">${esc(t(f[1]).split("|")[0])}<b>${UI.num(ofKind(f, forRival(searched)).length)}</b></button>`).join("")}</div>`;
@@ -856,7 +877,8 @@
     if (!d) return `<div class="cs-mv-head"><h2 tabindex="-1">${esc(t(title))}</h2></div>${COMP.loading()}`;
     const filters = COMP.TIMELINE_FILTERS || [["all", "All", null]];
     const kindOf = (id) => filters.find((f) => f[0] === id);
-    const ofKind = (id, list) => { const f = kindOf(id); return f?.[2] ? list.filter((e) => f[2].includes(e.kind)) : list; };
+    // "All" is what Changes counts: ranking moves from a stale or non-Google check only show under Rankings.
+    const ofKind = (id, list) => { const f = kindOf(id); return f?.[2] ? list.filter((e) => f[2].includes(e.kind)) : list.filter(inChanges); };
     const rivals = new Map(d.moves.map((e) => [String(e.rival.id), e.rival]));
     const pickedRival = S.mvRival ? allRivals().find((r) => String(r.id) === S.mvRival) || rivals.get(S.mvRival) : null;
     if (S.mvRival && !pickedRival) S.mvRival = "";
@@ -865,7 +887,8 @@
     if (S.mvKind !== "all" && !kindOf(S.mvKind)) S.mvKind = "all";
     const shown = ofKind(S.mvKind, searched);
     const kinds = BENCH_KINDS.filter(([id]) => kindOf(id) && (id === "all" || id === S.mvKind || ofKind(id, searched).length));
-    const kindSeg = kinds.length < 2 ? "" : `<div class="seg cs-seg cs-kinds" role="group" aria-label="${attr("Filter the changes")}">${kinds.map(([id, label]) => `<button type="button" data-cs-mv-kind="${id}" aria-pressed="${S.mvKind === id}">${esc(t(label).split("|")[0])}<span class="cs-seg-n tabular">${UI.num(ofKind(id, searched).length)}</span></button>`).join("")}</div>`;
+    const engines = window.OceanMarket?.rankEngines?.(d) || ""; // Rankings names its search engine: "Rankings · DuckDuckGo"
+    const kindSeg = kinds.length < 2 ? "" : `<div class="seg cs-seg cs-kinds" role="group" aria-label="${attr("Filter the changes")}">${kinds.map(([id, label]) => `<button type="button" data-cs-mv-kind="${id}" aria-pressed="${S.mvKind === id}">${esc(t(label).split("|")[0])}${id === "rank" && engines ? ` · ${esc(engines)}` : ""}<span class="cs-seg-n tabular">${UI.num(ofKind(id, searched).length)}</span></button>`).join("")}</div>`;
     const days = d.days || S.mvDays;
     const daySeg = `<div class="seg cs-seg cs-days" role="group" aria-label="${attr("Period")}">${BENCH_DAYS.map(([n, label]) => `<button type="button" data-cs-mv-days-btn="${n}" aria-pressed="${S.mvDays === n}">${esc(t(label))}</button>`).join("")}</div>`;
     const whoChip = pickedRival ? `<button type="button" class="cs-mv-who" data-cs-pick="${esc(pickedRival.id)}" data-cs-pick-host="${esc(pickedRival.host)}" aria-label="${attr(fill("Showing only {rival}: show all competitors", { rival: pickedRival.display || pickedRival.host }))}">${UI.siteLogo(pickedRival.host, 16)}<span dir="auto">${esc(pickedRival.display || pickedRival.host)}</span>${UI.icon("x")}</button>` : "";
@@ -883,7 +906,7 @@
     const maxClicks = Math.max(0, ...stories.map((s) => s.mine?.clicks || 0));
     const sec = RD.sections(PAGES.moves, storySections(stories, maxClicks), 4, () => paintSection("moves"));
     const page = sec.page;
-    const capped = d.total > d.moves.length && !S.mvRival ? fill("{sent} of {total}, newest first", { sent: UI.num(d.moves.length), total: UI.num(d.total) }) : null;
+    const capped = (d.all ?? d.total) > d.moves.length && !S.mvRival ? fill("{sent} of {total}, newest first", { sent: UI.num(d.moves.length), total: UI.num(d.all ?? d.total) }) : null;
     const common = COMP.moveCommon?.(page.rows.flatMap((s) => s.all)) || null;
     const maxes = Object.fromEntries(MV_COLS.map(([id, , get]) => [id, Math.max(0, ...stories.map(get))]));
     const rowsHtml = page.rows.map((story) => storyRow(story, common, maxes));
@@ -909,10 +932,10 @@
     const subTip = "Open Details on a row for everything known about that page or check.";
     if (!d.moves.length) return `${sectionHead(title, sub)}${movesTools(d, (x) => x)}${movesNote(d)}${COMP.empty(t(days === 365 ? "Nothing in the past year" : "Nothing in this period"), t("Changes and moves show here as found."))}`;
     const kind = (COMP.TIMELINE_FILTERS || []).find((f) => f[0] === S.mvKind);
-    const inKind = (list) => (kind?.[2] ? list.filter((e) => kind[2].includes(e.kind)) : list);
+    const inKind = (list) => (kind?.[2] ? list.filter((e) => kind[2].includes(e.kind)) : list.filter(inChanges));
     const shown = inKind(d.moves.filter((e) => TP.matches(PAGES.moves, moveText(e)))).filter((e) => !S.mvRival || String(e.rival.id) === S.mvRival);
     const page = TP.view(PAGES.moves, shown);
-    const capped = d.total > d.moves.length ? fill("{sent} of {total}, newest first", { sent: UI.num(d.moves.length), total: UI.num(d.total) }) : null;
+    const capped = (d.all ?? d.total) > d.moves.length ? fill("{sent} of {total}, newest first", { sent: UI.num(d.moves.length), total: UI.num(d.all ?? d.total) }) : null;
     const common = COMP.moveCommon?.(page.rows) || null; // what every move on this page shares, said once over the list (comp-list.js)
     const list = shown.length
       ? `${COMP.moveCommonLine?.(common) || ""}<div class="table-wrap"><table class="data cl-tl-table cs-moves-table" id="cs-moves-list">
@@ -1395,6 +1418,11 @@
     "Add competitors": "Ajouter des concurrents",
     "Positions appear after your keywords' first check. Viewing never spends one.": "Les positions apparaissent après la première vérification de vos mots-clés. Consulter ne consomme rien.",
     "Most competitors ahead first.": "D'abord les mots-clés avec le plus de concurrents devant vous.",
+    "Most searched first (search volume).": "Les plus recherchés d'abord (volume de recherche).",
+    "Most seen first (your Search Console impressions, 28 days: no search volume loaded).": "Les plus vus d'abord (vos impressions Search Console, 28 jours : aucun volume de recherche chargé).",
+    "Most searched first: search volume where known, else your Search Console impressions.": "Les plus recherchés d'abord : volume de recherche s'il est connu, sinon vos impressions Search Console.",
+    "{n} searches a month": "{n} recherches par mois", "{n} impressions (Search Console, {d} days)": "{n} impressions (Search Console, {d} jours)",
+    "{sent} of {total}, most searched first": "{sent} sur {total}, les plus recherchés d'abord",
     "A keyword counts once, however many of your sites track it. The second line under each keyword says where and when it was checked.": "Un mot-clé compte une fois, quel que soit le nombre de vos sites qui le suivent. La deuxième ligne sous chaque mot-clé dit où et quand il a été vérifié.",
     "See all": "Tout voir",
     "Most competitors first.": "D'abord ceux liés au plus de concurrents.",

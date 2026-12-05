@@ -153,12 +153,19 @@
   function keywords(c) {
     if (!on()) return "";
     kwLast = c;
-    const n = c.all.length, ranked = c.all.filter((r) => c.good(r)).length, top10 = c.all.filter((r) => c.good(r) && c.good(r) <= 10).length, cited = c.all.filter((r) => r.ai?.state === "cited").length;
+    const n = c.all.length, ranked = c.all.filter((r) => c.good(r)).length, cited = c.all.filter((r) => r.ai?.state === "cited").length;
+    // Top 10 counts only positions the app is sure of (rankings.trust_of): the main tool's fresh check, two tools agreeing,
+    // or Search Console roughly agreeing. The rest are said beside it, never hidden (SEO-expert test C2, 2026-12-05).
+    const sure = c.sure || c.good, top10 = c.all.filter((r) => sure(r) && sure(r) <= 10).length;
+    const unsure = c.all.filter((r) => c.good(r) && c.good(r) <= 10).length - top10;
+    const rule = c.sure ? `<span class="okp-rule" data-tip="${esc(t("Counted only when sure: the main tool's check is under 14 days old, two tools agree, or Search Console's average is within 5 places."))}">${t("only when sure")}${unsure > 0 ? ` · ${esc(t("{n} not sure").replace("{n}", num(unsure)))}` : ""}</span>` : "";
+    // How old the numbers are, on the cards themselves, not only in the table (Fable expert test C2).
+    const fresh = c.checkedAgo ? `<span class="okp-age${c.checkedOld ? " okp-age-old" : ""}">${esc(c.checkedAgo)}</span>` : "";
     const google = c.engine === "google" || c.engine === "all";
     const kpis = `<section class="cb-grid cb-kpis okp-kpis" id="kw-tiles">
       ${kpi({ id: "kw-tracked", label: t("Tracked"), value: num(n), sub: UI().siteHostPicked?.() ? `${t("keywords on")} ${esc(UI().siteHostPicked())}` : `${t("keywords on")} ${num(new Set(c.all.map((r) => r.site)).size)} ${t("sites")}` })}
-      ${kpi({ id: "kw-ranked", label: t("Ranked"), value: num(ranked), sub: `${t("of")} ${num(n)} · ${c.brand(c.engineName)}`, extra: share(pctOf(ranked, n)) })}
-      ${kpi({ id: "kw-top10", label: `${t("Top 10")} <span class="okp-l-sub">· ${t(c.engine === "all" ? "Google only" : "our checks")}</span>`, value: num(top10), change: c.moved.compared && c.moved.change ? pill(c.moved.change) : "", sub: c.moved.compared ? `${num(c.moved.compared)} ${t("compared")}` : `${t("of")} ${num(n)}`, extra: share(pctOf(top10, n)) })}
+      ${kpi({ id: "kw-ranked", label: t("Ranked"), value: num(ranked), sub: `${t("of")} ${num(n)} · ${c.brand(c.engineName)}${fresh ? ` · ${fresh}` : ""}`, extra: share(pctOf(ranked, n)) })}
+      ${kpi({ id: "kw-top10", label: `${t("Top 10")} <span class="okp-l-sub">· ${t(c.engine === "all" ? "Google only" : "our checks")}</span>`, value: num(top10), change: c.moved.compared && c.moved.change ? pill(c.moved.change) : "", sub: [c.moved.compared ? `${num(c.moved.compared)} ${t("compared")}` : `${t("of")} ${num(n)}`, rule].filter(Boolean).join(" · "), extra: share(pctOf(top10, n)) })}
       ${google ? kpi({ id: "kw-cited", label: `${t("Cited by AI")}${c.engine === "all" ? ` <span class="okp-l-sub">· ${t("Google only")}</span>` : ""}`, value: num(cited), sub: `${t("of")} ${num(n)}`, extra: share(pctOf(cited, n)) }) : ""}
     </section>`;
     const r = readings(c);
@@ -386,6 +393,8 @@
   Object.assign(window.OceanKP, { keywordsDash, contentTop }); // the Keywords and Pages Dashboard tabs (2026-12-04)
 
   const words = {
+    "only when sure": "seulement si sûr", "{n} not sure": "{n} pas sûrs",
+    "Counted only when sure: the main tool's check is under 14 days old, two tools agree, or Search Console's average is within 5 places.": "Compté seulement si sûr : le contrôle de l'outil principal a moins de 14 jours, deux outils sont d'accord, ou la moyenne Search Console est à 5 places près.",
     "Keyword positions": "Positions des mots-clés", "Biggest moves": "Plus gros mouvements", "Going down": "En baisse", "Lower": "Plus bas", "Lower or not found": "Plus bas ou absent",
     "Week to {day}": "Semaine au {day}", "Last check": "Dernier contrôle", "Check before": "Contrôle précédent", "Our checks": "Nos contrôles", "was": "avant",
     "No Search Console data yet.": "Pas encore de données Search Console.", "No positions yet. Press Refresh to check them.": "Pas encore de positions. Appuyez sur Actualiser pour les contrôler.",

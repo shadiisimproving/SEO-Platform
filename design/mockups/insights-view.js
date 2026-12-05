@@ -343,7 +343,7 @@
     compete: "Pick one page for this search, improve it, and link the other to it, or merge them.",
     compete_pages: "Keep one page for these searches: improve it, link the other to it with the search as link text, or merge them with a redirect.",
     query_down: "Compare with the pages that passed yours, and add what they cover.",
-    ctr_drop: "Look at its results page for an AI Overview or new boxes, then give the title and description a reason to click.",
+    ctr_drop: "See the AI column in Keywords for an AI Overview, then give the title and description a reason to click.",
     segment: "Open that country or device in Overview to see which pages fell.",
     unstable: "Make one page the clear answer: search in its title and H1, links from related pages.",
     brand_split: "Check non-brand searches in Overview: brand traffic hides a loss.",
@@ -372,7 +372,7 @@
     overview: "The AI Overview takes these clicks. Answer plainly on the page so it cites you.",
     cited: "The AI Overview cites you but takes most clicks. Give the title a reason to click.",
     none: "No AI Overview, so the title is the likely problem. Rewrite it and the description.",
-    "not-captured": "Cause unknown: this check can't read AI Overviews. Look by hand, or check with SerpApi.",
+    "not-captured": "Cause unknown: this check can't read AI Overviews. Check it for one with the app.",
   };
   /* What the page itself says, when the reader has read it: only ever said when it's true. */
   function onPageLine(f) {
@@ -390,12 +390,24 @@
     demand: "Fewer people search this. Check the same weeks last year, then cover the searches that still grow.",
     not_indexed: "Google took it out of its index. Fix what Search Console says, then request indexing.",
   };
+  /* Fewer clicks at the same place: what the app's own AI Overview check found (aio.mark_checks), never "look by hand"
+     (Fable expert test 2026-12-05). A tracked keyword no check has read yet gets the app's check as a button. */
+  const LOOK_DO = {
+    present: "An AI Overview showed on {day}: it takes clicks. Answer plainly on the page so it cites you, and give the title a reason to click.",
+    absent: "No AI Overview on {day}. Rewrite the title and description so they win the click back.",
+    unchecked: "Check this search for an AI Overview with the app, then give the title and description a reason to click.",
+    untracked: "Track this search so the app can check it for an AI Overview, then give the title and description a reason to click.",
+  };
+  const lookLine = (f) => { const a = f.evidence?.aio; return a && LOOK_DO[a.state] ? fill(LOOK_DO[a.state], { day: a.checked ? UI.fmtDateOnly(`${a.checked}T00:00:00Z`) : "" }) : ""; };
   const doLine = (f) => (f.kind === "rank_no_click" ? t(NO_CLICK_DO[f.evidence?.ai] || NO_CLICK_DO["not-captured"])
-    : f.kind === "page_down" && CAUSE_DO[f.evidence?.why] ? t(CAUSE_DO[f.evidence.why]) : DO[f.kind] ? t(DO[f.kind]) : "");
+    : f.kind === "page_down" && CAUSE_DO[f.evidence?.why] ? t(CAUSE_DO[f.evidence.why]) : lookLine(f) || (DO[f.kind] ? t(DO[f.kind]) : ""));
+  const aioCheckId = (f) => (f.evidence?.aio?.state === "unchecked" ? f.evidence.aio.keyword_id : f.kind === "rank_no_click" && f.evidence?.ai === "not-captured" ? f.evidence.keyword_id : null);
+  const aioCheck = (f) => (aioCheckId(f)
+    ? `<button type="button" class="btn btn-small in-aio-check" data-in-aio-check="${esc(String(aioCheckId(f)))}">${icon("sparkles")}${t("Check for an AI Overview")}</button>` : "");
   function doBlock(f, titled = true) { // titled false: the row panel's section already says "What to do"
-    const line = doLine(f), page = onPageLine(f);
+    const line = doLine(f), page = onPageLine(f), check = aioCheck(f);
     if (!line && !page) return "";
-    return `<div class="in-do">${titled ? `<h3 class="ov-h3">${t("What to do")}</h3>` : ""}${page ? `<p class="small in-do-page">${icon("file-text")}${esc(page)}</p>` : ""}${line ? `<p class="small">${esc(line)}</p>` : ""}</div>`;
+    return `<div class="in-do">${titled ? `<h3 class="ov-h3">${t("What to do")}</h3>` : ""}${page ? `<p class="small in-do-page">${icon("file-text")}${esc(page)}</p>` : ""}${line ? `<p class="small">${esc(line)}</p>` : ""}${check}</div>`;
   }
   // A position in the site's target countries comes with the world's beside it.
   const countryName = (code3) => { const two = COUNTRIES[code3] || (code3 || "").slice(0, 2).toUpperCase(); try { return new Intl.DisplayNames([UI.locale()], { type: "region" }).of(two) || two; } catch { return two; } };
@@ -1271,6 +1283,11 @@
         UI.$(`#panel [data-in-rv-more="${el.dataset.inRvMore}"]`)?.focus({ preventScroll: true });
         return;
       }
+      if ((el = hit("[data-in-aio-check]"))) { // the usual Refresh dialog, AI Overview tools first: it shows the cost before anything runs
+        if (!window.KW_REAL?.checkAio) { UI.toast(t("Open Keywords to check it."), { kind: "info" }); return; }
+        window.KW_REAL.checkAio([Number(el.dataset.inAioCheck)]);
+        return;
+      }
       if ((el = hit("[data-in-track]"))) {
         if (!window.KW) { UI.toast(t("Add it in Keywords."), { kind: "info" }); return; }
         window.KW.track([el.dataset.inTrack], IN.current?.host || UI.siteHostPicked(), el, {});
@@ -1516,6 +1533,13 @@
     "Click rate {a}% → {b}% at position {p}": "Taux de clic {a} % → {b} % en position {p}",
     "Half its days between position {a} and {b}, usually {p}": "La moitié de ses jours entre la position {a} et {b}, d'habitude {p}", "Seen, rarely clicked": "Vue, rarement cliquée",
     "Look at its results page for an AI Overview or new boxes, then give the title and description a reason to click.": "Regardez sa page de résultats : un aperçu IA ou de nouveaux encadrés ? Puis donnez au titre et à la description une raison de cliquer.",
+    "An AI Overview showed on {day}: it takes clicks. Answer plainly on the page so it cites you, and give the title a reason to click.": "Un aperçu IA s'affichait le {day} : il prend des clics. Répondez clairement sur la page pour qu'il vous cite, et donnez au titre une raison de cliquer.",
+    "No AI Overview on {day}. Rewrite the title and description so they win the click back.": "Pas d'aperçu IA le {day}. Réécrivez le titre et la description pour regagner le clic.",
+    "Check this search for an AI Overview with the app, then give the title and description a reason to click.": "Vérifiez avec l'app si cette recherche a un aperçu IA, puis donnez au titre et à la description une raison de cliquer.",
+    "Track this search so the app can check it for an AI Overview, then give the title and description a reason to click.": "Suivez cette recherche pour que l'app vérifie s'il y a un aperçu IA, puis donnez au titre et à la description une raison de cliquer.",
+    "Check for an AI Overview": "Vérifier l'aperçu IA",
+    "Cause unknown: this check can't read AI Overviews. Check it for one with the app.": "Cause inconnue : cette vérification ne lit pas les aperçus IA. Vérifiez-le avec l'app.",
+    "See the AI column in Keywords for an AI Overview, then give the title and description a reason to click.": "Regardez la colonne IA dans Mots-clés pour un aperçu IA, puis donnez au titre et à la description une raison de cliquer.", "Open Keywords to check it.": "Ouvrez Mots-clés pour le vérifier.",
     "Compare with the pages now above yours on its main searches, and add what they cover.": "Comparez avec les pages maintenant devant la vôtre sur ses recherches principales, et ajoutez ce qu'elles traitent.",
     "Same place, fewer clicks: look for an AI Overview on its searches, then rewrite the title and description.": "Même place, moins de clics : cherchez un aperçu IA sur ses recherches, puis réécrivez le titre et la description.",
     "Fewer people search this. Check the same weeks last year, then cover the searches that still grow.": "Moins de gens cherchent cela. Regardez les mêmes semaines l'an dernier, puis traitez les recherches qui montent encore.",

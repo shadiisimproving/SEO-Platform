@@ -250,7 +250,9 @@
   /* One sentence for the AI Overview watch, naming the tool that looked: only a tool that sees AI Overviews counts (SerpApi). */
   const aioSaid = (o) => (o.tools && o.tools.length
     ? tf("AI Overviews on {o} of {c} keywords checked with {tool}; you're cited in {m}.", { o: num(o.with_overview), c: num(o.captured), m: num(o.cited_me), tool: o.tools.join(", ") })
-    : tf("AI Overviews on {o} of {c} keywords checked; you're cited in {m}.", { o: num(o.with_overview), c: num(o.captured), m: num(o.cited_me) }));
+    : tf("AI Overviews on {o} of {c} keywords checked; you're cited in {m}.", { o: num(o.with_overview), c: num(o.captured), m: num(o.cited_me) }))
+    // How many of all tracked keywords were checked: "36 of 36" alone read as the site's AI Overview rate (expert test #6).
+    + (o.tracked > o.captured ? ` ${tf("Only {c} of {n} tracked keywords checked.", { c: num(o.captured), n: num(o.tracked) })}` : "");
 
   /* The simpler screens: Clarity live beside Google Analytics once it's connected, one line with Connect until then. The
      second opinion is the card head's (i). */
@@ -895,6 +897,7 @@
     "Copilot cited you {n}, but others win most of its answers ({s} share).": "Copilot vous a cité {n}, mais d'autres remportent la plupart de ses réponses ({s} de part).",
     "Copilot cited you {n}, with a {s} share of its answers.": "Copilot vous a cité {n}, avec {s} de ses réponses.", "Copilot cited your sites {n}.": "Copilot a cité vos sites {n}.",
     "AI Overviews on {o} of {c} keywords checked; you're cited in {m}.": "Aperçus IA sur {o} des {c} mots-clés relevés ; vous êtes cité dans {m}.",
+    "Only {c} of {n} tracked keywords checked.": "Seuls {c} des {n} mots-clés suivis ont été vérifiés.",
     "AI Overviews on {o} of {c} keywords checked with {tool}; you're cited in {m}.": "Aperçus IA sur {o} des {c} mots-clés relevés avec {tool} ; vous êtes cité dans {m}.",
     "AI visits": "Visites IA", "Google Analytics not connected": "Google Analytics non connecté", "Leads": "Leads", "Not set up": "Non configuré", "Mark forms as GA4 key events": "Marquez vos formulaires comme événements clés GA4",
     "needs {need} AI visits, {n} so far": "il faut {need} visites IA, {n} pour l'instant", "organic search": "recherche organique", "{l} of {v}": "{l} sur {v}", "Lead rate": "Taux de lead",

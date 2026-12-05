@@ -40,6 +40,8 @@
     "Today": "Aujourd'hui", "Yesterday": "Hier", "Show less": "Afficher moins", "{n} more": "{n} de plus",
     "New on Google": "Nouveau sur Google", "Pos.": "Pos.", "Impr.": "Impr.", "{n} new": "{n} nouvelles",
     "{n}+ impressions only": "Seulement {n}+ impressions",
+    "Top {top} or {n}+ impressions only": "Seulement top {top} ou {n}+ impressions",
+    "Open site": "Site ouvert",
   };
   Object.assign(WORDS, {
     "The sitemap can't be read any more": "Le sitemap ne peut plus être lu",
@@ -254,13 +256,20 @@
     const cols = searches ? `<div class="bell-cols" aria-hidden="true"><span>${esc(t("New on Google"))}</span><span>${esc(t("Pos."))}</span><span>${esc(t("Impr."))}</span><span></span></div>` : "";
     const hosts = [];
     B.items.forEach((i) => { let h = hosts.find((x) => x.host === i.host); if (!h) hosts.push((h = { host: i.host, items: [] })); h.items.push(i); });
+    // The site open in the side menu comes first, marked, so another site's news never reads as this one's (expert test 2026-12-05).
+    const openHost = UI.siteHostPicked?.() || null;
+    hosts.sort((a, b) => (b.host === openHost) - (a.host === openHost));
     const sites = hosts.map((h) => {
       const n = h.items.reduce((sum, i) => sum + countOf(i), 0);
-      return `<section class="bell-site"><p class="bell-site-head">${UI.siteLogo ? UI.siteLogo(h.host, 14) : ""}<span class="bell-host">${esc(h.host)}</span>${n ? `<span class="bell-site-n">${esc(fill("{n} new", { n: num(n) }))}</span>` : ""}</p>
+      const here = openHost && h.host === openHost ? `<span class="tag bell-here">${esc(t("Open site"))}</span>` : "";
+      return `<section class="bell-site${here ? " bell-site-open" : ""}"><p class="bell-site-head">${UI.siteLogo ? UI.siteLogo(h.host, 14) : ""}<span class="bell-host">${esc(h.host)}</span>${here}${n ? `<span class="bell-site-n">${esc(fill("{n} new", { n: num(n) }))}</span>` : ""}</p>
         <ul class="bell-list">${h.items.map(rowHtml).join("")}</ul></section>`;
     }).join("");
     const floors = [...new Set(B.items.filter((i) => i.kind === "new_queries").map(floorOf))];
-    const foot = floors.length === 1 ? `<p class="bell-floor bell-foot">${esc(fill("{n}+ impressions only", { n: num(floors[0]) }))}</p>` : "";
+    const top = B.items.find((i) => i.kind === "new_queries" && i.detail?.top_position)?.detail;
+    // The rule the server applies (seo/notifications/new_queries.py worth_telling): top 20, or many impressions.
+    const foot = top ? `<p class="bell-floor bell-foot">${esc(fill("Top {top} or {n}+ impressions only", { top: num(top.top_position), n: num(top.strong_impressions) }))}</p>`
+      : floors.length === 1 ? `<p class="bell-floor bell-foot">${esc(fill("{n}+ impressions only", { n: num(floors[0]) }))}</p>` : "";
     return `${head}${cols}${sites}${foot}`;
   }
 

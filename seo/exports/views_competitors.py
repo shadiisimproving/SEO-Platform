@@ -55,7 +55,7 @@ def competitors(engine, args) -> Report:
     report.tables.append(Table("moves", "What they did", [
         C("at", "When", "datetime"), C("rival", "Competitor", "text", width=3, get=lambda r: (r.get("rival") or {}).get("display")), C("kind", "What", "text", width=2.4, get=lambda r: MOVE_KINDS.get(r.get("kind"), _humanise(r.get("kind"))), translate=True),
         C("keyword", "Keyword", "text", width=3.4), C("url", "Page", "url"),
-    ], moves.get("moves") or [], total=moves.get("total"), empty="Nothing new from competitors."))
+    ], moves.get("moves") or [], total=moves.get("all", moves.get("total")), empty="Nothing new from competitors."))
     return report
 
 

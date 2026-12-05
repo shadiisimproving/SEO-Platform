@@ -640,6 +640,7 @@ def test_tools_disagree_only_within_48_hours_and_past_the_editable_gap(world):
 
 def test_top_10_tile_is_scraped_only_and_never_adds_search_console(world):
     [one, two] = track(world, "one", "two")
+    connections.save_setting(world.engine, "main_tool", "SerpApi")  # a fresh main-tool check: sure, so it counts (fix-all 2026-12-05)
     save(world, one, position=3)
     with world.engine.begin() as conn:
         conn.execute(text("INSERT INTO gsc_query (site_id, day, query_hash, query, clicks, impressions, position) VALUES (:s, UTC_DATE() - INTERVAL 5 DAY, 'x', 'two', 5, 100, 2.5)"), {"s": world.site})
@@ -655,6 +656,7 @@ def test_top_10_change_only_counts_like_for_like(world):
     save(world, one, position=8)
     save(world, two, tool="SerpApi", position=2)
     save(world, two, tool="SerpApi", position=11)
+    connections.save_setting(world.engine, "main_tool", "SerpApi")  # one: SerpApi #8, sure; two: #11, outside anyway
     tile = rankings.listing(world.engine, world.site)["tiles"]["google"]
     assert tile["top10"] == 1 and tile["top10_change"] == 0 and tile["up"] == 1 and tile["down"] == 1
 

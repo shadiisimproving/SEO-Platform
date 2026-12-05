@@ -205,7 +205,15 @@
     "It will be skipped.": "Il sera ignoré.", "Includes other spellings of it, such as without accents.": "Inclut d'autres orthographes, par exemple sans accents.",
     "You already track “{kw}”.": "Vous suivez déjà « {kw} ».", "Track this spelling too": "Suivre aussi cette orthographe",
     "No tool can search Yandex, so it was skipped.": "Aucun outil ne peut chercher sur Yandex : il a été ignoré.", "No tool can search Bing, so it was skipped.": "Aucun outil ne peut chercher sur Bing : il a été ignoré.",
-    "No tool can search DuckDuckGo, so it was skipped.": "Aucun outil ne peut chercher sur DuckDuckGo : il a été ignoré.", "No tool can search Google, so it was skipped.": "Aucun outil ne peut chercher sur Google : il a été ignoré.",
+    "No tool can search DuckDuckGo, so it was skipped.": "Aucun outil ne peut chercher sur DuckDuckGo : il a été ignoré.",
+    // Fix-all 2026-12-05 (SEO-expert test): sure positions only in Top 3 / Top 10, check age on the cards, Tools disagree in the cell.
+    "Newest check just now": "Dernier contrôle à l'instant", "Newest check {age} ago": "Dernier contrôle il y a {age}", "only when sure": "seulement si sûr",
+    "Counted only when sure: the main tool's check is under 14 days old, two tools agree, or Search Console's average is within 5 places.": "Compté seulement si sûr : le contrôle de l'outil principal a moins de 14 jours, deux outils sont d'accord, ou la moyenne Search Console est à 5 places près.",
+    "Tools disagree: {a} · {b}. Nothing settles it yet, so it isn't counted in Top 3 or Top 10.": "Les outils ne sont pas d'accord : {a} · {b}. Rien ne tranche encore, donc il n'est pas compté dans le Top 3 ni le Top 10.",
+    "Same search as {list}: only accents or capitals differ.": "Même recherche que {list} : seuls les accents ou les majuscules changent.",
+    "Change is empty on {n} of {m} keywords: no earlier check by the same tool to compare with. It fills in from the next check with {tool}, the main tool.": "La variation est vide pour {n} mots-clés sur {m} : aucun contrôle précédent avec le même outil pour comparer. Elle se remplit dès le prochain contrôle avec {tool}, l'outil principal.",
+    "Change is empty on {n} of {m} keywords: no earlier check by the same tool to compare with. Pick a main tool in Settings so every check compares with the last one.": "La variation est vide pour {n} mots-clés sur {m} : aucun contrôle précédent avec le même outil pour comparer. Choisissez un outil principal dans les réglages pour que chaque contrôle se compare au précédent.",
+    "Nothing to compare": "Rien à comparer", "Searching inside {chip}": "Recherche dans {chip}", "Search all keywords": "Chercher dans tous les mots-clés", "No tool can search Google, so it was skipped.": "Aucun outil ne peut chercher sur Google : il a été ignoré.",
   };
   Object.keys(fr).forEach((word) => { if (window.FR[word] === undefined) window.FR[word] = fr[word]; });
 
@@ -242,6 +250,14 @@
     return (inNow && !inThen ? 1 : 0) - (inThen && !inNow ? 1 : 0);
   };
   const OLD_DAYS = 14; // store.MAIN_MAX_AGE_DAYS
+  /* A position the app is sure of (rankings.trust_of): the main tool's fresh check, two tools agreeing, or Search Console
+     roughly agreeing. Only these count in Top 3 and Top 10, chips and cards alike (SEO-expert test C2, 2026-12-05). */
+  const sureOf = (e) => (row) => { const v = row.engines?.[e] || {}; return v.main?.status === "ok" && v.trust ? v.main.p : null; };
+  const TOP_RULE = "Counted only when sure: the main tool's check is under 14 days old, two tools agree, or Search Console's average is within 5 places.";
+  // The newest check's age on this engine, for the cards ("Newest check 23 d ago"): stale numbers say so where they're read.
+  const newestAge = (rows, e) => rows.reduce((n, r) => { const a = r.engines?.[e]?.main?.age_days; return a === null || a === undefined ? n : n === null ? a : Math.min(n, a); }, null);
+  const checkedAgo = (days) => (days === null ? "" : days * 1440 < 2 ? t("Newest check just now") : t("Newest check {age} ago").replace("{age}", age(days)));
+  const cardAge = (rows, e) => { const a = newestAge(rows, e); return { checkedAgo: checkedAgo(a), checkedOld: a !== null && a > OLD_DAYS }; };
   /* The simpler screens (plan-seo-command-center-simplify-screens-like-mickaz.md, section 2, Keywords), only with ?simple=1:
      - the head: "Search Console, through 10 Nov · Last check 29 min with SerpApi", the screen's sentence behind its (i);
      - the engine tabs (page tabs) with Positions · By bucket · Queries at their end, above the four number cards (UI.card),
@@ -433,6 +449,16 @@
       if (row.checking?.engine === e) return checkingCell(row);
       return `<span class="muted small kw-unchecked">${t("Not checked")}</span>`;
     }
+    // Tools that disagree with nothing to settle them: the cell says so, never a confident "#1" (SEO-expert test C2,
+    // 2026-12-05). Both numbers are in its tooltip, for screen readers too, and in the panel.
+    if (view.disagree?.also) {
+      const place = (x) => (x.p ? `#${x.p}` : `>${x.depth}`);
+      const both = `${t(view.main.tool)} ${place(view.main)} · ${t(view.disagree.also.tool)} ${place(view.disagree.also)}`;
+      const badge = `<span class="pos pos-disagree" role="img" tabindex="0" data-tip="${esc(both)}" aria-label="${esc(`${t("Tools disagree")}: ${both}`)}">${icon("triangle-alert")}${t("Tools disagree")}</span>`;
+      if (simple()) return `<span class="res"><span class="res-line">${badge}${oldMark(view.main)}</span></span>`;
+      const others = [...view.suspects.slice(-1), ...view.others.filter((x) => x.check_id !== view.disagree.also.check_id)].slice(0, 1).map((x) => line(x)).join("");
+      return `<span class="res"><span class="res-line">${badge}<span class="res-meta">· ${age(view.main.age_days)}</span>${oldMark(view.main)}</span>${others}</span>`;
+    }
     const differs = disagreeMark(view);
     // Tools that disagree with no third tool to settle it (rankings.engine_view, store.settle): both answers, side by side.
     const also = view.disagree?.also ? `<span class="pos-also"><span class="pos-sep" aria-hidden="true">/</span>${K.oneTool ? "" : toolMark(view.disagree.also.tool)}${posBadge({ ...view.disagree.also, status: "ok" })}</span>` : "";
@@ -448,9 +474,25 @@
   /* A keyword just added, before its first result: which tool is on it, so the row isn't a line of dashes (rankings.py _first_checks). */
   const checkingCell = (row) => `<span class="kw-checking">${icon("refresh-cw", "spin")}<span>${row.checking.tool ? esc(t("Checking with {tool}…").replace("{tool}", t(row.checking.tool))) : t("Checking…")}</span></span>`;
   const CHANGE_WHY = { "tool changed": "Different tools: can't compare.", "depth changed": "Different depth: can't compare.", "location changed": "Different place: can't compare." };
+  /* Nothing to compare on most rows (each check by another tool, or the first one): the Change column stays empty and one
+     line above the table says why, instead of "— tool changed" on every row (Fable expert test 2026-12-05). */
+  const noCompare = (view) => Boolean(view?.main) && (view.change === null || view.change === undefined) && !view.move;
+  function changeHint(rows) {
+    K.changeQuiet = false;
+    if (state.engine === "all") return "";
+    const e = engineOf(), checked = rows.filter((row) => row.engines[e]?.main);
+    const none = checked.filter((row) => noCompare(row.engines[e])).length;
+    if (!checked.length || none * 2 <= checked.length) return "";
+    K.changeQuiet = true;
+    const main = K.settings?.main_tool;
+    const words = main ? t("Change is empty on {n} of {m} keywords: no earlier check by the same tool to compare with. It fills in from the next check with {tool}, the main tool.").replace("{tool}", t(main))
+      : t("Change is empty on {n} of {m} keywords: no earlier check by the same tool to compare with. Pick a main tool in Settings so every check compares with the last one.");
+    return `<p class="note kw-change-hint">${icon("info")}<span>${esc(words.replace("{n}", num(none)).replace("{m}", num(checked.length)))}</span></p>`;
+  }
   function changeCell(view) {
     const c = view.change;
     if (c === null || c === undefined) {
+      if (K.changeQuiet && noCompare(view)) return `<span class="muted" aria-label="${esc(t("Nothing to compare"))}">—</span>`;
       if (view.change_note) return `<span class="cellval"><span class="muted">—</span><span class="second" data-tip="${esc(t(CHANGE_WHY[view.change_note]))}">${esc(t(view.change_note))}<span class="sr">: ${esc(t(CHANGE_WHY[view.change_note]))}</span></span></span>`;
       if (!view.main) return `<span class="muted small kw-unchecked">${t("Not checked")}</span>`;
       const depth = view.main.depth;
@@ -583,12 +625,13 @@
       : (gsc ? "Search Console: down 1 place or more, last 7 days against the first 7 of 28, or lost (not shown now)." : "Our checks: down 1 place or more since the check before, or lost (not found now)."));
     return ` data-tip="${esc(words)}"`;
   };
+  const topTip = (id) => (id === "top3" || id === "top10" ? ` data-tip="${esc(t(TOP_RULE))}"` : "");
   function movedOf(row, view, e) {
     if (e === "google" && kwbSource() === "gsc") return MOVE_DIR[row.gsc_move?.kind] || 0;
     return goesUp(view) ? 1 : goesDown(view) ? -1 : 0;
   }
   function passes(row, e) {
-    const view = row.engines[e], p = view.main?.status === "ok" ? view.main.p : null;
+    const view = row.engines[e], p = view.main?.status === "ok" && view.trust ? view.main.p : null; // Top 3 / Top 10: sure positions only
     switch (state.filter) {
       case "top3": return p && p <= 3;
       case "top10": return p && p <= 10;
@@ -602,6 +645,14 @@
     }
   }
   /* The search box: words of the keyword, or of its site or page, ignoring case and accents. */
+  /* Typing in Search keywords while a chip is on searches inside that chip: said under the search, with a way out, so the
+     results don't look incomplete (Fable expert test 2026-12-05). */
+  function searchScope(chips) {
+    if (!kwPages().q.trim() || !state.filter || state.filter === "all") return "";
+    const label = (chips.find(([id]) => id === state.filter) || [])[1];
+    if (!label) return "";
+    return `<p class="small sec kw-search-scope" role="status">${esc(t("Searching inside {chip}").replace("{chip}", t(label)))} · <button type="button" class="link-btn" data-filter="all">${t("Search all keywords")}</button></p>`;
+  }
   const searched = (rows) => rows.filter((row) => TP.matches(KW_PAGES, row.keyword, row.page, state.site === "all" ? row.site : ""));
   function filtered() {
     const e = engineOf();
@@ -639,12 +690,10 @@
          ${state.cols.trend ? `<td data-label="${t("Trend")}">${trend}</td>` : ""}
          ${state.cols.page ? pageCell(row, e) : ""}
          ${showCol("ai", e) ? `<td data-label="${t("AI")}">${aiCell(row)}</td>` : ""}`;
-    // The simpler screens: the keyword is text and the whole row opens the panel (a click, or Enter once the row has focus).
-    // data-kwr-open stays on the keyword, holding only its words, so a click on it and the flows that look for it still work.
-    const kwName = simple()
-      ? `<span class="kw" data-kwr-open="${esc(row.id)}" dir="auto">${esc(row.keyword)}</span>`
-      : `<button class="kw" data-kwr-open="${esc(row.id)}" dir="auto" style="text-align:start">${esc(row.keyword)}</button>`;
-    return `<tr data-kwr-row="${esc(row.id)}" class="${K.selected.has(row.id) ? "sel" : ""} ${K.panel?.id === row.id && $("#panel") ? "open" : ""}" ${simple() ? 'tabindex="0"' : ""}>
+    // The keyword is a button on every screen: Tab reaches it and Enter opens the panel (expert test 2026-12-05: the simpler
+    // screens drew it as text, so the keyboard never reached it). The whole row still opens the panel on a click.
+    const kwName = `<button type="button" class="kw${simple() ? " kw-plain" : ""}" data-kwr-open="${esc(row.id)}" dir="auto" style="text-align:start">${esc(row.keyword)}</button>`;
+    return `<tr data-kwr-row="${esc(row.id)}" class="${K.selected.has(row.id) ? "sel" : ""} ${K.panel?.id === row.id && $("#panel") ? "open" : ""}">
       <td class="chk-cell"><input type="checkbox" class="chk" data-kwr-select="${esc(row.id)}" ${K.selected.has(row.id) ? "checked" : ""} aria-label="${t("selected")}: ${esc(row.keyword)}"></td>
       <td class="head-cell">${kwName}${state.site === "all" ? `<span class="second mono" dir="auto">${esc(row.site)}</span>` : ""}</td>
       ${cells}</tr>`;
@@ -654,6 +703,7 @@
     K.shownList = null;
     if (!all.length && kwPages().q.trim()) return `<div class="table-wrap"><div class="empty"><h3>${t("No keyword matches.")}</h3><p dir="auto">${esc(kwPages().q.trim())}</p><button class="btn" data-kwr-search-clear>${t("Clear search")}</button></div></div>`;
     if (!all.length) return `<div class="table-wrap"><div class="empty"><h3>${t("No keyword matches")}</h3><p>${t("Try another filter.")}</p><button class="btn" data-filter="all">${t("Show all")}</button></div></div>`;
+    const hint = changeHint(all); // before the rows are drawn: their Change cells read K.changeQuiet
     const view = TP.view(KW_PAGES, all), rows = view.rows;
     // A pick counts on the page it was made on, so the bar acts on what's in view. After "Select all N keywords" in the bar,
     // picks count on every page of this list (its chip, search and filters) until the selection is cleared.
@@ -672,7 +722,7 @@
     const every = rows.length > 0 && rows.every((row) => K.selected.has(row.id));
     K.shownList = { total: view.total, pageFull: every };
     const quiet = simple(), source = quiet ? sourceLine(rows) : "";
-    return `<div class="ov-list"><div class="table-wrap ${state.dense ? "dense" : ""}"><table class="data" id="kw-table" aria-label="${t("Keywords")}" ${quiet ? "data-tt-own-count" : ""}>
+    return `<div class="ov-list">${hint}<div class="table-wrap ${state.dense ? "dense" : ""}"><table class="data" id="kw-table" aria-label="${t("Keywords")}" ${quiet ? "data-tt-own-count" : ""}>
       <thead><tr><th scope="col" class="chk-cell"><input type="checkbox" class="chk" id="kwr-select-all" ${every ? "checked" : ""} aria-label="${t("All")}"></th>${sortHeader("k", t("Keyword"))}${head}</tr></thead>
       <tbody>${rows.map(rowHtml).join("")}</tbody></table></div>${TP.footer(KW_PAGES, view, { noun: t(view.total === 1 ? "keyword" : "keywords") })}${source}</div>`;
   }
@@ -1053,8 +1103,9 @@
     }
     const e = engineOf();
     const local = K.data.tiles[e], view = (row) => row.engines[e], good = (row) => (view(row).main?.status === "ok" ? view(row).main.p : null);
+    const sure = sureOf(e), aged = cardAge(all, e);
     const found = searched(all);
-    const counts = { all: found.length, top3: found.filter((r) => good(r) && good(r) <= 3).length, top10: found.filter((r) => good(r) && good(r) <= 10).length, up: found.filter((r) => movedOf(r, view(r), e) > 0).length, down: found.filter((r) => movedOf(r, view(r), e) < 0).length, none: found.filter((r) => notRanked(view(r))).length, cited: found.filter((r) => r.ai.state === "cited").length, two: found.filter((r) => r.two_pages).length };
+    const counts = { all: found.length, top3: found.filter((r) => sure(r) && sure(r) <= 3).length, top10: found.filter((r) => sure(r) && sure(r) <= 10).length, up: found.filter((r) => movedOf(r, view(r), e) > 0).length, down: found.filter((r) => movedOf(r, view(r), e) < 0).length, none: found.filter((r) => notRanked(view(r))).length, cited: found.filter((r) => r.ai.state === "cited").length, two: found.filter((r) => r.two_pages).length };
     const moved = (() => { // the same rule as the server's tile, on the rows this site shows
       let change = 0, compared = 0;
       all.forEach((r) => { if (!view(r).move) return; compared += 1; change += top10Step(view(r)); });
@@ -1063,11 +1114,11 @@
     const chips = [["all", "All"], ["top3", "Top 3"], ["top10", "Top 10"], ["up", "Up"], ["down", "Down"], ["none", "Not ranked"], ...(googleOnly(state.engine) || state.engine === "all" ? [["cited", "Cited by AI"], ["two", "Two pages"]] : []), ...(K.runFilter?.size ? [["run", "This Refresh"]] : [])];
     counts.run = found.filter((r) => K.runFilter?.has(r.id)).length;
     const shown = filtered();
-    if (simple()) return simplePage({ title, all, e, good, counts, chips, shown, moved, addButton });
+    if (simple()) return simplePage({ title, all, e, good, sure, aged, counts, chips, shown, moved, addButton });
     const body = state.view === "bucket" ? bucketView(all) : state.view === "queries" ? queriesView() : `
       <div class="kw-find">${TP.search(KW_PAGES, t("Search keywords"))}</div>
       <div class="chips" role="group" aria-label="${t("Keywords")}">
-        ${chips.map(([id, label]) => `<button class="chip" data-filter="${id}" aria-pressed="${state.filter === id}"${moveTip(id)}>${t(label)}<b>${num(counts[id])}</b></button>`).join("")}
+        ${chips.map(([id, label]) => `<button class="chip" data-filter="${id}" aria-pressed="${state.filter === id}"${moveTip(id) || topTip(id)}>${t(label)}<b>${num(counts[id])}</b></button>`).join("")}
         <span style="margin-left:auto" class="table-tools">
           ${e === "google" && state.engine !== "all" ? aioButton(all) : ""}<button type="button" class="btn btn-small" id="kw-volumes">${icon("activity")}${t("Volumes")}</button>
           <button class="icon-btn" id="density" aria-label="${t(state.dense ? "Comfortable rows" : "Compact rows")}" data-tip="${t(state.dense ? "Comfortable rows" : "Compact rows")}">${icon("rows-3")}</button>
@@ -1075,7 +1126,7 @@
         </span>
       </div>
       ${state.engine === "duckduckgo" ? `<p class="note">${UI.tip("DuckDuckGo has no tool for site owners, so the app checks its positions by itself every day, oldest first, on free searches only. Refresh and Refresh data check them now.").trim()}<span>${t("Checked daily by itself, on free searches.")}</span></p>` : ""}
-      ${outOfChecks(all)}
+      ${searchScope(chips)}${outOfChecks(all)}
       ${noToolCard(all) || `${table(shown)}${selectionBar()}`}`;
     const sub = [K.data.data_through ? `${t("Data through")} ${UI.fmtDateOnly(K.data.data_through)}` : "", lastCheckWords(all)].filter(Boolean).join(" · ");
     const phone = phoneActions();
@@ -1083,10 +1134,10 @@
     return UI.topbar(title, sub, main, false) + `
       <div class="content page-enter">
         ${phone}
-        ${ocean() ? ocean().keywords({ all, e, engine: state.engine, good, moved, gsc: e === "google" && state.engine !== "all" && kwbSource() === "gsc", through: K.data.data_through, engineName: name(e), brand: brandLabel }) : `<section class="tiles" id="kw-tiles">
+        ${ocean() ? ocean().keywords({ all, e, engine: state.engine, good, sure, ...aged, moved, gsc: e === "google" && state.engine !== "all" && kwbSource() === "gsc", through: K.data.data_through, engineName: name(e), brand: brandLabel }) : `<section class="tiles" id="kw-tiles">
           ${UI.tile(t("Tracked"), num(all.length), "", { ic: "key-round" })}
-          ${UI.tile(t("Ranked"), num(all.filter((r) => good(r)).length), `<span class="ab">${t("of")} ${num(all.length)} · ${brandLabel(name(e))}</span>`, { ic: "list-ordered" })}
-          ${UI.tile(`${t("Top 10")} <span class="muted">· ${t(state.engine === "all" ? "Google only" : "our checks")}</span>`, num(all.filter((r) => good(r) && good(r) <= 10).length), moved.compared ? `${moved.change ? UI.delta(moved.change, { noWord: false }) : ""}<span class="ab">${num(moved.compared)} ${t("compared")}</span>` : "", { ic: "target" })}
+          ${UI.tile(t("Ranked"), num(all.filter((r) => good(r)).length), `<span class="ab">${t("of")} ${num(all.length)} · ${brandLabel(name(e))}${aged.checkedAgo ? ` · ${esc(aged.checkedAgo)}` : ""}</span>`, { ic: "list-ordered" })}
+          ${UI.tile(`${t("Top 10")} <span class="muted">· ${t(state.engine === "all" ? "Google only" : "our checks")}</span>`, num(all.filter((r) => sure(r) && sure(r) <= 10).length), `${moved.compared ? `${moved.change ? UI.delta(moved.change, { noWord: false }) : ""}<span class="ab">${num(moved.compared)} ${t("compared")}</span>` : ""}<span class="ab" data-tip="${esc(t(TOP_RULE))}">${t("only when sure")}</span>`, { ic: "target" })}
           ${googleOnly(state.engine) || state.engine === "all" ? UI.tile(`${t("Cited by AI")}${state.engine === "all" ? ` <span class="muted kw-google-only">· ${t("Google only")}</span>` : ""}`, num(all.filter((r) => r.ai.state === "cited").length), `<span class="ab">${t("of")} ${num(all.length)}</span>`, { ic: "sparkles" }) : ""}
         </section>`}
         ${window.RankTrends && (googleOnly(state.engine) || state.engine === "all") ? window.RankTrends.card("keywords") : ""}${/* the card ranks Google only: on Bing it listed Google #1s beside "Ranked 0" (test walk 2026-11-23) */ ""}
@@ -1124,8 +1175,8 @@
     const last = `<span class="head-src">${lastCheckWords(all)}${tool ? ` ${esc(t("with {tool}").split("{tool}")[0])}${brandLabel(tool)}${esc(t("with {tool}").split("{tool}")[1] || "")}` : ""}</span>`;
     return [own, last].filter(Boolean).join('<span class="head-sep"> · </span>');
   }
-  function simplePage({ title, all, e, good, counts, chips, shown, moved, addButton }) {
-    const ranked = all.filter((r) => good(r)).length, top10 = all.filter((r) => good(r) && good(r) <= 10).length, cited = all.filter((r) => r.ai.state === "cited").length;
+  function simplePage({ title, all, e, good, sure, aged, counts, chips, shown, moved, addButton }) {
+    const ranked = all.filter((r) => good(r)).length, top10 = all.filter((r) => sure(r) && sure(r) <= 10).length, cited = all.filter((r) => r.ai.state === "cited").length;
     const views = [["positions", "Positions"], ["bucket", "By bucket"], ["queries", "Queries"]];
     const positions = state.view !== "bucket" && state.view !== "queries";
     // One search and one Filter (2026-11-12): the chips, the view, compact rows, columns and the per-column filter sit inside it.
@@ -1141,12 +1192,12 @@
     const viewSwitch = `<span class="seg kw-views" role="group" aria-label="${esc(t("View"))}">${views.map(([id, label]) => `<button type="button" data-view="${id}" aria-pressed="${(state.view || "positions") === id}">${t(label)}</button>`).join("")}</span>`;
     // Mickaz's chips (owner, 2026-11-20): always on show with their counts, one click, under the search; they follow the
     // search and the per-column filters, and the pager starts again on page 1 (bind()).
-    const chipRow = `<div class="chips kw-chips" role="group" aria-label="${esc(t("Show"))}">${chips.map(([id, label]) => `<button class="chip" data-filter="${id}" aria-pressed="${state.filter === id}"${moveTip(id)}>${t(label)}<b>${num(counts[id])}</b></button>`).join("")}</div>`;
+    const chipRow = `<div class="chips kw-chips" role="group" aria-label="${esc(t("Show"))}">${chips.map(([id, label]) => `<button class="chip" data-filter="${id}" aria-pressed="${state.filter === id}"${moveTip(id) || topTip(id)}>${t(label)}<b>${num(counts[id])}</b></button>`).join("")}</div>`;
     const aio = e === "google" && state.engine !== "all" ? aioButton(all) : "";
     const vols = `<button type="button" class="btn btn-small" id="kw-volumes">${icon("activity")}${t("Volumes")}</button>`;
     const bar = `<div class="kw-bar">${viewSwitch}${positions ? `<div class="kw-find">${TP.search(KW_PAGES, t("Search keywords"))}</div>` : ""}${positions ? `<span class="kw-bar-end">${aio}${vols}${filterButton}</span>` : ""}</div>${positions ? panel + chipRow : ""}`; // By bucket and Queries have nothing to filter
     const body = state.view === "bucket" ? bar + bucketView(all) : state.view === "queries" ? bar + queriesView() : `${bar}
-      ${outOfChecks(all)}
+      ${searchScope(chips)}${outOfChecks(all)}
       ${noToolCard(all) || `${table(shown)}${selectionBar()}`}`;
     const main = `${addButton}<button class="btn ${K.selected.size ? "" : "btn-main"}" id="kwr-refresh">${icon("refresh-cw")}${t("Refresh")}</button>`;
     const head = UI.head({ title, period: state.view === "bucket", line: headLine(all), info: ["Rankings from engines' own tools and our own checks"], main });
@@ -1159,10 +1210,10 @@
           </div>
           ${state.engine === "duckduckgo" ? UI.info(DDG_HOW) : ""}
         </div>
-        ${state.view !== "bucket" && ocean() ? ocean().keywords({ all, e, engine: state.engine, good, moved, gsc: e === "google" && state.engine !== "all" && kwbSource() === "gsc", through: K.data.data_through, engineName: name(e), brand: brandLabel }) : state.view === "bucket" ? bucketTiles(all) : `<section class="tiles" id="kw-tiles">
+        ${state.view !== "bucket" && ocean() ? ocean().keywords({ all, e, engine: state.engine, good, sure, ...aged, moved, gsc: e === "google" && state.engine !== "all" && kwbSource() === "gsc", through: K.data.data_through, engineName: name(e), brand: brandLabel }) : state.view === "bucket" ? bucketTiles(all) : `<section class="tiles" id="kw-tiles">
           ${UI.card({ id: "kw-tracked", label: t("Tracked"), value: all.length, cls: "tile" })}
-          ${UI.card({ id: "kw-ranked", label: t("Ranked"), value: ranked, sub: `${t("of")} ${num(all.length)} · ${brandLabel(name(e))}`, cls: "tile" })}
-          ${UI.card({ id: "kw-top10", label: `${t("Top 10")} <span class="muted">· ${t(state.engine === "all" ? "Google only" : "our checks")}</span>`, def: "Top 10", value: top10, change: moved.compared ? { value: moved.change, unit: "" } : null, sub: moved.compared ? `${num(moved.compared)} ${t("compared")}` : "", cls: "tile" })}
+          ${UI.card({ id: "kw-ranked", label: t("Ranked"), value: ranked, sub: `${t("of")} ${num(all.length)} · ${brandLabel(name(e))}${aged.checkedAgo ? ` · ${esc(aged.checkedAgo)}` : ""}`, cls: "tile" })}
+          ${UI.card({ id: "kw-top10", label: `${t("Top 10")} <span class="muted">· ${t(state.engine === "all" ? "Google only" : "our checks")}</span>`, def: "Top 10", value: top10, change: moved.compared ? { value: moved.change, unit: "" } : null, sub: `${moved.compared ? `${num(moved.compared)} ${t("compared")} · ` : ""}<span data-tip="${esc(t(TOP_RULE))}">${t("only when sure")}</span>`, cls: "tile" })}
           ${googleOnly(state.engine) || state.engine === "all" ? UI.card({ id: "kw-cited", label: `${t("Cited by AI")}${state.engine === "all" ? ` <span class="muted kw-google-only">· ${t("Google only")}</span>` : ""}`, value: cited, sub: `${t("of")} ${num(all.length)}`, cls: "tile" }) : ""}
         </section>`}
         ${window.RankTrends && (googleOnly(state.engine) || state.engine === "all") ? window.RankTrends.card("keywords") : ""}${/* the card ranks Google only: on Bing it listed Google #1s beside "Ranked 0" (test walk 2026-11-23) */ ""}
@@ -1997,9 +2048,15 @@
       ? `<table class="mini"><thead><tr><th scope="col">${t("Position")}</th><th scope="col">${t("Site")}</th><th scope="col" class="r">${t("Change")}</th></tr></thead><tbody>${detail.competitors.slice(0, 20).map((c) => `<tr><td class="pos" style="width:40px">#${c.position}</td><td class="mono small" dir="auto">${c.hidden ? `<span class="muted">${t("Hidden by Google")}</span>` : c.mine ? `<b>${esc(c.host)}</b> <span class="who who-you"><i class="pt-key pt-key-you" aria-hidden="true"></i><span>${t("You")}</span></span>` : esc(c.host)}${c.rival ? ` <span class="who who-them"><i class="pt-key pt-key-them" aria-hidden="true"></i><span>${t("Competitor")}</span></span>` : ""}</td><td class="r">${c.change ? `<span class="chg ${c.change > 0 ? "good" : "crit"}">${icon(c.change > 0 ? "arrow-up" : "arrow-down")}${Math.abs(c.change)}</span>` : '<span class="muted">—</span>'}</td></tr>`).join("")}</tbody></table>`
       : `<p class="small muted">${t("None yet")}</p>`;
     const checks = detail.checks.length
-      ? `<table class="mini"><thead><tr><th>${t("Date")}</th><th>${t("Tool")}</th><th>${t("Position")}</th><th>${t("URL")}</th><th>${t("Status")}</th></tr></thead><tbody>${detail.checks.slice(0, 30).map((c) => `<tr${c.status === "suspect" ? ' class="kw-row-suspect"' : ""}><td class="nowrap small">${esc(UI.fmtDateOnly(c.checked_at.slice(0, 10)))}</td><td class="small">${brandLabel(c.tool)}<span class="second">${esc(c.location || "—")} · ${t("Top")} ${c.depth}</span></td><td>${c.status === "failed" ? "—" : c.p ? `#${c.p}` : c.status === "suspect" ? `<span data-tip="${esc(t(UNSURE))}" role="img" aria-label="${esc(t(UNSURE))}">?</span>` : `&gt;${c.depth}`}</td><td class="mono small kw-page-url" dir="auto">${c.url ? PageLink.html(c.url, { text: shortPath(c.url), title: "" }) : '<span class="muted">—</span>'}</td><td>${c.status === "failed" ? `<span class="crit small" data-tip="${esc(c.error || "")}">${icon("octagon-alert")}${t("Failed")}${c.error ? `<span class="sr">: ${esc(c.error)}</span>` : ""}</span>` : c.status === "suspect" ? suspectMark(c) : okMark()}</td></tr>`).join("")}</tbody></table>`
+      ? `<table class="mini"><thead><tr><th>${t("Date")}</th><th>${t("Tool")}</th><th>${t("Position")}</th><th>${t("URL")}</th><th>${t("Status")}</th></tr></thead><tbody>${detail.checks.slice(0, 30).map((c) => `<tr${c.status === "suspect" ? ' class="kw-row-suspect"' : ""}><td class="nowrap small">${esc(UI.fmtDateOnly(c.checked_at.slice(0, 10)))}</td><td class="small">${brandLabel(c.tool)}<span class="second">${esc(c.location || "—")} · ${t("Top")} ${c.depth}</span></td><td>${c.status === "failed" ? "—" : c.p ? `#${c.p}` : c.status === "suspect" ? `<span data-tip="${esc(t(UNSURE))}" role="img" aria-label="${esc(t(UNSURE))}">?</span>` : `&gt;${c.depth}`}</td><td class="mono small kw-page-url" dir="auto">${c.url ? PageLink.html(c.url, { text: shortPath(c.url), title: "" }) : '<span class="muted">—</span>'}</td><td>${c.status === "failed" ? `<span class="crit small" data-tip="${esc(c.error || "")}">${icon("octagon-alert")}${t("Failed")}${c.error ? `<span class="sr">: ${esc(c.error)}</span>` : ""}</span>` : c.status === "suspect" ? suspectMark(c) : c.differs ? `${okMark()}<span class="second kw-why">${esc(whyText(c.differs))}</span>` : okMark()}</td></tr>`).join("")}</tbody></table>`
       : `<p class="small muted">${t("Not checked")}</p>`;
     const own = OWN_TOOL[e];
+    // Tools disagree with nothing to settle it: both numbers, said once at the top (the row's cell says "Tools disagree").
+    const placeOf = (x) => (x.p ? `#${x.p}` : `>${x.depth}`);
+    const split = view.main && view.disagree?.also ? `<p class="note warn kw-disagree-note">${icon("triangle-alert")}<span>${esc(t("Tools disagree: {a} · {b}. Nothing settles it yet, so it isn't counted in Top 3 or Top 10.").replace("{a}", `${t(view.main.tool)} ${placeOf(view.main)}`).replace("{b}", `${t(view.disagree.also.tool)} ${placeOf(view.disagree.also)}`))}</span></p>` : "";
+    // The same search spelt with other accents (rankings.same_search): one search to Google, so the numbers should match.
+    const twins = (detail.same_search || []).length ? `<p class="note kw-same-search">${icon("info")}<span>${esc(t("Same search as {list}: only accents or capitals differ."))
+      .replace("{list}", detail.same_search.map((x) => `<button type="button" class="link-btn" data-kwr-open="${esc(x.id)}" dir="auto">“${esc(x.keyword)}”</button> ${x.p ? `#${x.p}` : x.depth ? `&gt;${x.depth}` : `<span class="muted">${t("Not checked")}</span>`}`).join(", "))}</span></p>` : "";
     const task = UI.taskButton ? UI.taskButton(findOf(row, e, view), { cls: "btn" }) : "";
     const scroll = $(".panel-body", $("#panel"))?.scrollTop || 0;
     UI.setHTML($("#panel"), `${UI.panelHead(row.keyword, `${esc(name(e))} · ${esc(place)} · Desktop`)}
@@ -2011,6 +2068,7 @@
           <div><div class="k">${t("Volume")}</div><div class="v">${volPanel(row)}</div></div>
           ${impressionsOf(row, e) === null || impressionsOf(row, e) === undefined ? "" : `<div><div class="k">${t("Impressions (28 days)")}</div><div class="v">${num(impressionsOf(row, e))}</div></div>`}
         </div>
+        ${split}${twins}
         ${timelineSection(info, row, view, shownLine)}
         ${otherPagesSection(row)}
         <h3>${t("Results")} · ${esc(place)}</h3>
@@ -2123,6 +2181,11 @@
     /* The order is per engine, so the list says which engine it's showing. */
     orderPicker: () => mainToolPicker() + `<span class="seg" role="group" aria-label="${t("Order for")}" style="margin-left:auto">${ENGINES.map(([id, label]) => `<button type="button" data-kwr-order="${id}" aria-pressed="${K.orderEngine === id}">${label}</button>`).join("")}</span>${K.aiFirst?.[K.orderEngine]?.length && K.aiFirstWhy ? `<p class="small sec kwr-ai-first" style="flex-basis:100%;margin:6px 0 0">${icon("sparkles")} ${esc(t(K.aiFirstWhy))}${UI.tip("Semscraper and SerpApi read AI Overviews, so they go first for Google: Semscraper when its paid use is on, SerpApi while it has free searches.")}</p>` : ""}`,
     openRefresh,
+    /* Insights' "Check for an AI Overview" (one finding's search): the usual dialog in mode "ai", the cost shown first. */
+    async checkAio(ids) {
+      if (!K.tools) { try { await loadTools(); } catch (err) { UI.toast(t(err.message), { kind: "crit" }); return; } }
+      openRefresh(ids, ["google"], 10, "ai", [], null, { count: ids.length });
+    },
     /* The usual Refresh dialog from another screen (the AI Overview watch's Check them): its tools are read first when the
        Keywords screen hasn't been opened yet, so the dialog lists them with their credits. */
     async checkWith(ids, engines, picked = []) {
@@ -2358,8 +2421,8 @@
     // (from the row, the panel itself or nowhere in particular, never from a field or a list inside the panel).
     document.addEventListener("keydown", (e) => {
       if (!simple() || state.route !== "keywords" || e.altKey || e.metaKey || e.ctrlKey) return;
-      const row = e.target.matches?.("#kw-table tbody tr[data-kwr-row]") ? e.target : null;
-      if (row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openKeyword(row.dataset.kwrRow, row); return; }
+      const row = e.target.matches?.("#kw-table tbody tr[data-kwr-row]") ? e.target : e.target.matches?.("#kw-table tbody [data-kwr-open]") ? e.target.closest("tr[data-kwr-row]") : null;
+      if (row === e.target && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openKeyword(row.dataset.kwrRow, row); return; } // the keyword button opens it itself
       if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || !K.panel || !$("#panel") || $("#dlg")?.open) return;
       if (!(row || e.target === $("#panel") || e.target === document.body)) return;
       const rows = $$("#kw-table tbody tr[data-kwr-row]"), at = rows.findIndex((tr) => tr.dataset.kwrRow === K.panel.id);
@@ -2504,7 +2567,7 @@
       const view = (row) => row.engines?.[e] || {}, good = (row) => (view(row).main?.status === "ok" ? view(row).main.p : null);
       let change = 0, compared = 0;
       all.forEach((r) => { if (!view(r).move) return; compared += 1; change += top10Step(view(r)); });
-      return { all, e, engine: e, good, moved: { change, compared }, gsc: e === "google" && kwbSource() === "gsc", through: data?.data_through, engineName: name(e), brand: brandLabel };
+      return { all, e, engine: e, good, sure: sureOf(e), ...cardAge(all, e), moved: { change, compared }, gsc: e === "google" && kwbSource() === "gsc", through: data?.data_through, engineName: name(e), brand: brandLabel };
     },
     /* Open one keyword's panel from anywhere: Keywords opens on its site, and the panel opens once the rows are in. */
     open({ keywordId = null, keyword = "", host = null } = {}) {
