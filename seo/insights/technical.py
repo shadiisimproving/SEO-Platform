@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 from seo.insights import rules
 from seo.insights.data import Ctx, rnd, split
 from seo.insights.finding import Finding, Result
-from seo.insights.movement import _known_problems, _path
+from seo.insights.movement import _known_problems, _path, problem_key
 
 
 def _one_address(url: str) -> str:
@@ -82,7 +82,7 @@ def shown_broken(ctx: Ctx, gone: set[str] | None = None) -> Result:
     shown = {r["page"]: r for r in split(ctx, "page", recent, ctx.end) if r["impressions"]}
     month = {r["page"]: r for r in split(ctx, "page", ctx.start, ctx.end)}
     for page, r in shown.items():
-        causes = [c for c in problems.get(_path(page), []) if c in BROKEN]
+        causes = [c for c in problems.get(problem_key(page), []) if c in BROKEN]
         if not causes or page in gone:
             continue
         clicks = month.get(page, r)["clicks"]
@@ -91,6 +91,42 @@ def shown_broken(ctx: Ctx, gone: set[str] | None = None) -> Result:
             evidence={"path": _path(page), "causes": causes, "impressions": r["impressions"], "clicks": clicks, "position": rnd(r["position"]), "days": rules.BROKEN_DAYS},
         ).settle()
         finding.severity = "normal"  # a broken page Google shows is worth fixing even with few clicks
+        out.findings.append(finding)
+    return out
+
+
+def wrong_domain(ctx: Ctx) -> Result:
+    """A page of mine linking to another website at one of MY paths: the link was copied with the wrong host (an editor's
+    preview, a CodePen, a staging copy), so it's broken. Said as "<page> has N links to the wrong domain (<host>)", on the
+    page that holds the links, never on my page that shares the path (expert test 2026-12-05, M2)."""
+    out = Result()
+    out.ran.add("wrong_domain")
+    rows = ctx.fetch(
+        "SELECT i.target_url, i.pages FROM link_issues i JOIN (SELECT MAX(id) id FROM link_scans WHERE site_id = :s AND status = 'complete') last "
+        "ON last.id = i.scan_id WHERE i.category = 'broken'"
+    )
+    if not rows:
+        return out
+    own = problem_key(f"https://{ctx.host}/").rstrip("/")
+    mine = {_path(r["page"]).rstrip("/") for r in split(ctx, "page", ctx.start, ctx.end)}
+    held: dict[tuple[str, str], list[str]] = {}
+    for r in rows:
+        target = r["target_url"]
+        host = problem_key(target).split("/", 1)[0]
+        path = _path(target).rstrip("/")
+        if not host or host == own or not path or path not in mine:
+            continue
+        pages = r["pages"] if isinstance(r["pages"], list) else json.loads(r["pages"] or "[]")
+        for page in pages:
+            url = page.get("url") if isinstance(page, dict) else page
+            if isinstance(url, str):
+                held.setdefault((url, host), []).append(target)
+    for (page, host), targets in sorted(held.items(), key=lambda kv: -len(kv[1])):
+        finding = Finding(
+            "wrong_domain", "technical", f"{page}|{host}", page=page,
+            evidence={"path": _path(page), "host": host, "count": len(targets), "targets": targets[:8]},
+        )
+        finding.severity = "normal"
         out.findings.append(finding)
     return out
 

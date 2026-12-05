@@ -186,6 +186,8 @@ def run(
     for key, value in progress.checked.items():
         if value[0] == "blocked":
             statuses[key] = value  # Googlebot's rules win over what our crawler read
+    for key, value in progress.checked.items():  # kept for the checks after this step (orphan pages need to know a page answers)
+        found.statuses.setdefault(key, statuses[key])
     return Outcome(listed=progress.listed, report=judge(progress.listed, statuses, progress.clicked, found, start_url))
 
 
@@ -252,13 +254,13 @@ def judge(listed: sitemap.SitemapResult, statuses: dict[str, list], clicked: lis
     important: dict[str, dict] = {}
     for url, clicks in clicked:
         key = audit.address_key(url)
-        if key:
+        if key and not audit.is_paginated(url):  # page 2, 3… of a list: a sitemap rightly leaves them out
             important.setdefault(key, {"url": url, "clicks": int(clicks), "linked": False})
     start_key = audit.address_key(start_url)
     linked = [found.link_names[k] for k, n in found.links_in.items() if n and k in found.link_names] + [start_url]
     for url in linked:
         key = audit.address_key(url)
-        if key and not urlsplit(key).query:  # filters and page numbers are left to the site's own rules
+        if key and not urlsplit(key).query and not audit.is_paginated(url):  # filters and page numbers are left to the site's own rules
             important.setdefault(key, {"url": url, "clicks": 0, "linked": True})["linked"] = True
     missing = []
     for key, page in important.items():

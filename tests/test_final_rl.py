@@ -276,3 +276,16 @@ def test_backlinks_export_gives_the_anchor_read_on_the_page_and_the_typed_one_ap
     columns, [row] = _cells(report, "done")
     get = lambda label: columns[label].get(row) if columns[label].get else row.get(columns[label].key)  # noqa: E731
     assert (get("Link text"), get("Link text typed in"), get("Anchor type")) == ("click here", "Créer Société Dubai", "Generic")
+
+
+def test_the_dashboards_good_domains_leave_out_what_the_app_flagged(cworld):  # noqa: F811
+    """C3 (expert test 2026-12-05): a domain the app flagged (the file kept it) was listed and counted under "good domains"
+    on the Competitors and Links dashboards. The collective list says how many of its good ones the app flagged."""
+    from seo.competitors import collective
+
+    rival = add_rival(cworld)
+    gaps.import_referrers(cworld.engine, cworld.own, rival, _file(), "ubersuggest.csv")
+    _checked(cworld, {"old.example": ("site_down", None), "fresh.example": ("site_down", None)})
+    answer = collective.links(cworld.engine, cworld.own)
+    flagged = [g["domain"] for g in answer["gaps"] if g["app_flag"]]
+    assert flagged == ["fresh.example"] and answer["funnel"]["app_flagged"] == 1  # old.example is an old link, counted apart

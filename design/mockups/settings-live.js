@@ -69,7 +69,17 @@
         c.sites = off.length ? window.SITES.map((s) => s.id).filter((id) => !off.includes(id)) : "all";
       } else c.sites = "all"; // one key for the whole app: it has no per-site choice to make
     });
-    if (conn("pagespeed")) conn("pagespeed").note = "Works without a key, with a lower limit; a free key raises it.";
+    if (conn("pagespeed")) {
+      const ps = conn("pagespeed");
+      ps.note = "Works without a key, with a lower limit; a free key raises it.";
+      // With no key, Google's shared free limit is often used up and nothing gets measured (expert test 2026-12-05: no run
+      // was ever saved). That is a state to fix, not "fine without a key".
+      const limited = data.site_sources.filter((r) => r.source === "pagespeed" && !r.not_used && /limit/i.test(r.last_error || ""));
+      if (ps.status === "nokey" && limited.length) {
+        ps.status = "failing";
+        ps.error = "Google's shared free limit is used up, so speed isn't measured. Add a free PageSpeed key to measure your pages every week.";
+      }
+    }
     window.BOOT.summaries_on = Boolean(data.keys.find((k) => k.id === "openrouter")?.connected);
   }
   async function reload() {

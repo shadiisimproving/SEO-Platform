@@ -152,7 +152,10 @@
      (they link to everyone: SEO-expert test 2026-12-05); the server's order (gap_relevance tiers) comes first. */
   function sharedTop(entry) {
     const body = D.wait(entry, { what: "Shared links" }) || (() => {
-      const list = (entry.data.gaps || []).filter((g) => g.quality !== "spam" && !g.old_link && !g.auto_site).slice().sort((a, b) => (a.tier ?? 1) - (b.tier ?? 1) || (b.rival_count || 0) - (a.rival_count || 0) || (b.authority || 0) - (a.authority || 0));
+      // A domain any check flagged never shows under "good" (C3, expert test 2026-12-05): spam for one of the sites, or the
+      // app's own flag (gofreebacklinks.com: the file kept it, the app flagged it). The Link gaps tab still lists it, flagged.
+      const flagged = (g) => g.quality === "spam" || g.app_flag || (g.sites || []).some((x) => x.quality === "spam");
+      const list = (entry.data.gaps || []).filter((g) => !flagged(g) && !g.old_link && !g.auto_site).slice().sort((a, b) => (a.tier ?? 1) - (b.tier ?? 1) || (b.rival_count || 0) - (a.rival_count || 0) || (b.authority || 0) - (a.authority || 0));
       const rows = list.map((g) => ({
         label: who(g.domain, g.display || g.domain),
         sub: `${esc(plural(g.rival_count || 0, "links to {n} competitor", "links to {n} competitors"))}${g.authority !== null && g.authority !== undefined ? ` · <span title="${esc(g.authority_label || "")}">${esc(t("Authority"))} ${num(g.authority)}</span>` : ""}`,
@@ -161,7 +164,7 @@
       return D.top({ rows, empty: entry.data.rivals_with_data ? "No shared links yet." : "No competitor's links uploaded yet." });
     })();
     const f = entry.data?.funnel;
-    const meta = f ? `${num(f.good)} ${esc(t("good domains"))}` : "";
+    const meta = f ? `${num(Math.max(0, (f.good || 0) - (f.app_flagged || 0)))} ${esc(t("good domains"))}` : "";
     return D.card({ title: "Shared links", meta, body }).replace(/(<div class="cb-ch">[\s\S]*?)(<\/div>\s*<div class="cb-body">)/, `$1${compMore("links")}$2`);
   }
 
@@ -199,7 +202,7 @@
         const answer = window.BacklinkSeo?.answerHtml ? (window.BacklinkSeo.answerHtml(all).match(/^<section[^>]*>([\s\S]*)<\/section>$/) || [])[1] || "" : "";
         top = row("dm-row-even", `${D.card({ title: "What needs you", body: answer, cls: "bl-answer dm-answer" })}${linkPipe(all)}`);
         cards = linkKpis(all);
-        lists.push(visitsTop(all), lostTop(all));
+        lists.push(linkingTop(), visitsTop(all), lostTop(all));
       }
     }
     let gapBlock = "";
@@ -208,7 +211,8 @@
       gapBlock = g.html;
       lists.push(g.top);
     }
-    return `${top}${cards}${gapBlock}${lists.length ? row(lists.length === 3 ? "dm-row3" : "dm-row-even", lists.join("")) : ""}`;
+    const first = lists.length > 3 ? row("dm-one", lists.shift()) : ""; // Sites linking to you gets the whole width above the top 5s
+    return `${top}${cards}${gapBlock}${first}${lists.length ? row(lists.length === 3 ? "dm-row3" : "dm-row-even", lists.join("")) : ""}`;
   }
 
   function linkPipe(all) {
@@ -216,7 +220,30 @@
     const host = UI().siteHostPicked?.();
     const cons = (window.PROSPECTS || []).filter((p) => !host || p.site === host).length;
     const lost = all.filter((b) => b.status === "lost").length;
-    return window.OceanMarket.pipe({ cons, todo: window.LinkTodo?.count?.() || 0, live: all.length - lost, lost }).replace('class="card cb-card cbm-card cbm-pipe-card"', 'class="card cb-card cbm-card cbm-pipe-card dash-card"');
+    let html = window.OceanMarket.pipe({ cons, todo: window.LinkTodo?.count?.() || 0, live: all.length - lost, lost }).replace('class="card cb-card cbm-card cbm-pipe-card"', 'class="card cb-card cbm-card cbm-pipe-card dash-card"');
+    // While every link is one typed in by hand, this isn't the site's backlink profile: the title says so (M6, 2026-12-05).
+    if (!all.some((b) => b.foundBy)) html = html.replace(`>${t("Where your links stand")}<`, `>${esc(t("Links you track"))}<`);
+    return html;
+  }
+
+  /* Sites linking to you: Search Console's Top linking sites export, plus the domains of logged and found links. */
+  function linkingTop() {
+    const s = D.site();
+    const go = `<button type="button" class="cb-more dash-more" data-dm-bl="gsc">${esc(t("Import from Search Console"))}${icon("chevron-right")}</button>`;
+    const card = (body, meta = "") => inHead(D.card({ title: "Sites linking to you", chip: D.siteChip(s), meta, body, cls: "dm-chiphead" }), go);
+    if (!s.id) return card(empty("Add a site to see who links to it."));
+    const e = D.get(`backlinks/linking-sites?site_id=${s.id}`);
+    const wait = D.wait(e, { what: "Sites linking to you" });
+    if (wait) return card(wait);
+    const d = e.data;
+    const rows = (d.domains || []).map((x) => ({
+      label: who(x.domain, x.domain),
+      sub: esc((x.sources || []).map((w) => t(w)).join(" · ")),
+      value: x.linking_pages ? `<span title="${esc(t("Linking pages, from Search Console"))}">${num(x.linking_pages)}</span>` : x.links_logged ? num(x.links_logged) : "",
+    }));
+    const none = "Only your own logged links so far. In Search Console, open Links, then Top linking sites, export it as CSV and import it here.";
+    const note = d.from_search_console ? "" : `<p class="cb-s dm-note">${esc(t(none))}</p>`;
+    return card(`${D.top({ rows, empty: "No linking site known yet." })}${rows.length ? note : ""}`, `${num(d.total || 0)} ${esc(t(d.total === 1 ? "domain" : "domains"))}`);
   }
 
   /* The Backlinks screen's six number cards, counted the same way (mockup.js backlinksPage): Total, Live, Lost, New, Visits, Leads. */
@@ -278,13 +305,13 @@
     if (wait) return { html: `${title}<section class="card cb-card dash-card"><div class="cb-body">${wait}</div></section>`, top: topCard(wait) };
     const d = e.data, f = d.funnel || {};
     const rowsAll = [...(d.gaps || []), ...(d.filtered || [])];
-    const good = rowsAll.filter((g) => g.quality !== "spam" && !g.old_link);
+    const good = rowsAll.filter((g) => g.quality !== "spam" && !g.old_link && !g.app_flag); // the app's own flag keeps it out of a "good" list (C3)
     let cards;
     if (!f.found) cards = `<section class="card cb-card dash-card"><div class="cb-body">${empty(d.competitors?.length ? "No competitor's links uploaded yet. Upload their backlink files in Link gaps." : "Add a competitor first.")}</div></section>`;
     else {
       const per = (d.competitors || []).map((c) => ({ id: c.id, host: c.host, n: good.filter((g) => (g.competitors || g.rivals || []).some((r) => r.id === c.id)).length })).filter((c) => c.n).sort((a, b) => b.n - a.n);
       const appFlagged = f.app_flagged_current ?? f.app_flagged ?? 0;
-      cards = window.OceanMarket.gapsTop({ found: f.found, spam: f.filtered, good: (f.good || 0) - (f.old || 0), old: f.old || 0, oldIncluded: false, appFlagged, per, extra: "" });
+      cards = window.OceanMarket.gapsTop({ found: f.found, spam: f.filtered, good: Math.max(0, (f.good || 0) - (f.old || 0) - appFlagged), old: f.old || 0, oldIncluded: false, appFlagged, per, extra: "" });
     }
     const pick = good.filter((g) => !g.in_consideration && !g.in_todo).sort((a, b) => (b.competitor_count || 0) - (a.competitor_count || 0) || (b.authority || 0) - (a.authority || 0));
     const rows = pick.map((g) => ({
@@ -383,6 +410,12 @@
   }
   function openBacklinks(where) {
     const BS = window.BacklinkSeo, s = UI().state;
+    if (where === "gsc") { // the Search Console import dialog, opened from the Backlinks list where it lives
+      Object.assign(s, { blSection: "done", blTab: "all", blFilter: "all" });
+      UI().go("backlinks");
+      setTimeout(() => document.getElementById("gsc-open")?.click(), 0);
+      return;
+    }
     if (BS?.goTo && where && where !== "all") BS.goTo(where === "visits" ? "all" : where);
     if (where === "visits") s.blFilter = "visits";
     if (where === "all") Object.assign(s, { blSection: "done", blTab: "all", blFilter: "all" });
@@ -436,7 +469,11 @@
     "Last 12 months": "12 derniers mois", "GA4 not connected": "GA4 non connecté", "{n} lead": "{n} lead", "{n} leads": "{n} leads",
     "No link has sent a visit yet.": "Aucun lien n'a encore envoyé de visite.", "Connect Google Analytics to see the visits each link sends.": "Connectez Google Analytics pour voir les visites envoyées par chaque lien.",
     "No lost links.": "Aucun lien perdu.", "Link gaps": "Liens manquants", "sites linking to competitors, not to you": "sites liés à vos concurrents, pas à vous",
-    "Good gap domains": "Bons domaines à démarcher", "Add a site to find its link gaps.": "Ajoutez un site pour trouver ses liens manquants.",
+    "Good gap domains": "Bons domaines à démarcher", "Links you track": "Liens que vous suivez", "Sites linking to you": "Sites qui font des liens vers vous",
+    "Import from Search Console": "Importer depuis Search Console", "Add a site to see who links to it.": "Ajoutez un site pour voir qui fait des liens vers lui.",
+    "Linking pages, from Search Console": "Pages qui font des liens, d'après Search Console", "domain": "domaine", "domains": "domaines",
+    "No linking site known yet.": "Aucun site qui fait des liens n'est encore connu.", "Logged by you": "Saisi par vous", "Search Console": "Search Console", "Bing Webmaster": "Bing Webmaster",
+    "Only your own logged links so far. In Search Console, open Links, then Top linking sites, export it as CSV and import it here.": "Seulement vos liens saisis pour l'instant. Dans Search Console, ouvrez Liens, puis Principaux sites de liens, exportez en CSV et importez-le ici.", "Add a site to find its link gaps.": "Ajoutez un site pour trouver ses liens manquants.",
     "No competitor's links uploaded yet. Upload their backlink files in Link gaps.": "Aucun lien de concurrent importé. Importez leurs fichiers de backlinks dans Liens manquants.",
     "Add a competitor first.": "Ajoutez d'abord un concurrent.", "Every good domain is already added.": "Tous les bons domaines sont déjà ajoutés.", "Nothing found yet.": "Rien de trouvé pour l'instant.",
     "Add a site to see its AI visits.": "Ajoutez un site pour voir ses visites IA.", "What AI says": "Ce que dit l'IA", "Add a site to see what AI says about it.": "Ajoutez un site pour voir ce que l'IA en dit.",

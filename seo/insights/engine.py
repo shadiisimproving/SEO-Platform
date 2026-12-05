@@ -65,6 +65,7 @@ def detect(ctx: data.Ctx) -> Result:
     # E. Technical
     take(technical.duplicates(ctx))
     take(technical.shown_broken(ctx, gone_pages))
+    take(technical.wrong_domain(ctx))
     take(technical.data_gaps(ctx))
     # Where Google shows an AI Overview, the click-rate curve's clicks are fewer: lowered here, before leads copy them.
     aio.lower_stakes(ctx.engine, ctx.site_id, total.findings)

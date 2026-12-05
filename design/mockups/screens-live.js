@@ -322,6 +322,18 @@
   /* On All sites, /contact/ can be on several sites, so a page row says whose it is. It sorts and exports that way too. */
   const siteOfPage = (r) => (!UI.siteHostPicked() && r.host ? `<div class="lv-cat mono" dir="auto">${esc(r.host)}</div>` : "");
   const pageName = (r) => (!UI.siteHostPicked() && r.host ? `${r.host}${r.path}` : r.path);
+  // Content → All pages. Impressions, click rate and "On Google" are columns; length and last update sit under the page's
+  // kind, so the table stays as wide as before (expert test 2026-12-05: content decisions need them).
+  const longDay = (day) => new Intl.DateTimeFormat(UI.locale(), { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${day}T00:00:00`));
+  const pageFacts = (r) => [r.words != null ? `${num(r.words)} ${t(r.words === 1 ? "word" : "words")}` : "", r.updated ? `${t("updated")} ${esc(longDay(r.updated))}` : ""].filter(Boolean).join(" · ");
+  const onGoogle = (r) => (r.indexed === true ? `<span class="good">${t("Yes")}</span>` : r.indexed === false ? `<span class="crit">${t("No")}</span>` : `<span class="muted" data-tip="${esc(t("Not asked yet: Search Console's page check hasn't looked at this page."))}">—</span>`);
+  const contentColumns = (d) => [
+    { key: "path", label: "Page", get: pageName, html: (r) => pageCell(r, r.unknown ? "" : `<div class="lv-cat" dir="auto">${esc(t(r.category))}${pageFacts(r) ? ` · ${pageFacts(r)}` : ""}</div>${UI.relatedTag?.({ host: r.host || UI.siteHostPicked() || "", page: r.path }) || ""}`) },
+    { key: "sessions", label: "Visits", num: true }, { key: "leads", label: W("Leads", d), num: true }, { key: "clicks", label: "Google clicks", num: true },
+    { key: "impressions", label: "Impressions", num: true }, { key: "ctr", label: "Click rate", num: true, html: (r) => pct(r.ctr) },
+    { key: "position", label: "Position", num: true, html: (r) => decimal(r.position) }, { key: "indexed", label: "On Google", get: (r) => (r.indexed === true ? 1 : r.indexed === false ? 0 : null), num: true, html: onGoogle },
+    { key: "ai", label: "AI visits", num: true },
+  ];
   /* GA4's "(not set)" isn't a page of the site (owner, 2026-11-12): the server sends it last, marked unknown, and it reads as
      words with its reason, never as a link to "/(not set)/". */
   const UNKNOWN_TIP = "Google Analytics couldn't tell which page these visits landed on, often visits that left before the page loaded.";
@@ -553,11 +565,7 @@
     const missing = d.ga4.state !== "ok" ? "Visits and leads stay blank until Google Analytics is connected." : d.gsc.state !== "ok" ? "Google clicks and position stay blank until Search Console is connected." : "";
     return page(head, `
       ${missing ? `<p class="note lv-note">${icon("info")}<span>${t(missing)}</span></p>` : ""}${hiddenNote(d.hid_rows)}${clarityReportCard("dashboard")}${clarityCard}
-      <section class="card"><div class="card-head"><h2>${t("All pages")}</h2><span class="end small muted">${num(d.total_pages)} ${t(d.total_pages === 1 ? "page" : "pages")} · ${sourceAndDays("Google Analytics and Search Console")}</span></div>${dataTable("content", [
-        { key: "path", label: "Page", get: pageName, html: (r) => pageCell(r, r.unknown ? "" : `<div class="lv-cat" dir="auto">${esc(t(r.category))}</div>${UI.relatedTag?.({ host: r.host || UI.siteHostPicked() || "", page: r.path }) || ""}`) },
-        { key: "sessions", label: "Visits", num: true }, { key: "leads", label: W("Leads", d), num: true }, { key: "clicks", label: "Google clicks", num: true },
-        { key: "position", label: "Position", num: true, html: (r) => decimal(r.position) }, { key: "ai", label: "AI visits", num: true },
-      ], d.pages, { search: "Search pages", rowAttrs: (r) => (r.unknown || !window.SCREENS?.pages ? 'style="cursor:default"' : `data-pg-goto="${esc(`https://${r.host || UI.siteHostPicked() || ""}${r.path}`)}" tabindex="0" title="${esc(t("All about this page"))}"`) })}</section>
+      <section class="card"><div class="card-head"><h2>${t("All pages")}</h2><span class="end small muted">${num(d.total_pages)} ${t(d.total_pages === 1 ? "page" : "pages")} · ${sourceAndDays("Google Analytics and Search Console")}</span></div>${dataTable("content", contentColumns(d), d.pages, { search: "Search pages", rowAttrs: (r) => (r.unknown || !window.SCREENS?.pages ? 'style="cursor:default"' : `data-pg-goto="${esc(`https://${r.host || UI.siteHostPicked() || ""}${r.path}`)}" tabindex="0" title="${esc(t("All about this page"))}"`) })}</section>
       <section class="card" style="margin-top:14px"><div class="card-head"><h2>${t("Social networks")}</h2><span class="end small muted">${sourceAndDays("Google Analytics")}</span></div>${d.social.length ? socialBars(d.social) : `<div class="empty"><p>${t("No visits from social networks in this period.")}</p></div>`}</section>
       ${speedCard()}`); // Page speed moved here from Overview on 2026-11-09: it's about pages, not Google results
   }
@@ -839,11 +847,7 @@
       const blocked = stateCard({ data: { ...d, state: d.ga4.state === "ok" ? d.gsc.state : d.ga4.state, through: d.ga4.through, error: d.ga4.error || d.gsc.error } }, d.ga4.state === "ok" ? "gsc" : "ga4");
       body = blocked || emptyCard(t("No data in this period."), t("Pick a longer or earlier period."));
     } else {
-      body = `<section class="card"><div class="card-head"><h2>${t("All pages")}</h2><span class="end small muted">${sourceAndDays("Google Analytics and Search Console")}</span></div>${dataTable("content", [
-        { key: "path", label: "Page", get: pageName, html: (r) => pageCell(r, r.unknown ? "" : `<div class="lv-cat" dir="auto">${esc(t(r.category))}</div>${UI.relatedTag?.({ host: r.host || UI.siteHostPicked() || "", page: r.path }) || ""}`) },
-        { key: "sessions", label: "Visits", num: true }, { key: "leads", label: W("Leads", d), num: true }, { key: "clicks", label: "Google clicks", num: true },
-        { key: "position", label: "Position", num: true, html: (r) => decimal(r.position) }, { key: "ai", label: "AI visits", num: true },
-      ], d.pages, { search: "Search pages", rowAttrs: pageRow })}</section>`;
+      body = `<section class="card"><div class="card-head"><h2>${t("All pages")}</h2><span class="end small muted">${sourceAndDays("Google Analytics and Search Console")}</span></div>${dataTable("content", contentColumns(d), d.pages, { search: "Search pages", rowAttrs: pageRow })}</section>`;
     }
     return page(head, `${pageTabs("content", tabs, "Content")}${body}`);
   }
@@ -1209,6 +1213,8 @@
     "This site doesn't use it, as you said. Change that in Settings.": "Ce site ne l'utilise pas, comme indiqué. Modifiable dans les réglages.",
     "Open Settings": "Ouvrir les réglages", "Fix": "Corriger", "Connected. Waiting for data": "Connecté. En attente de données",
     "Arrives after the next run. Refresh data starts one now.": "Arrive après le prochain passage. Actualiser les données en lance un tout de suite.",
+    "On Google": "Sur Google", "Yes": "Oui", "No": "Non", "word": "mot", "words": "mots", "updated": "mis à jour le",
+    "Not asked yet: Search Console's page check hasn't looked at this page.": "Pas encore demandé : l'inspection de Search Console n'a pas encore vu cette page.",
     "Refresh data": "Actualiser les données", "No change": "Sans changement", "No data in this period.": "Aucune donnée sur cette période.", "Chart": "Graphique", "Date": "Date",
     "Use the arrow keys to read each day.": "Utilisez les flèches pour lire chaque jour.", "Hide table": "Masquer le tableau", "Show table": "Afficher le tableau", "Download CSV": "Télécharger le CSV", "Show more": "Afficher plus",
     "Nothing in this period.": "Rien sur cette période.", "Your Google results, from Search Console": "Vos résultats Google, d'après la Search Console",

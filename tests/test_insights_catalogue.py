@@ -445,3 +445,43 @@ def test_a_page_that_brings_leads_but_ranks_past_page_2_is_said(engine, site):
     e = low[0].evidence
     assert e["position"] == 35 and e["impressions"] == 280 and e["share"] == 50 and e["target"] == rules.LEAD_LOW_TARGET
     assert low[0].at_stake == pytest.approx(280 * data.default_rate(rules.LEAD_LOW_TARGET) * rules.MONTH, abs=0.5)
+
+
+# ---- M2 (expert test 2026-12-05): problems matched by host and path ---------------------------------------------------
+
+def _broken_link_scan(engine, site, target, pages):
+    with engine.begin() as conn:
+        scan = conn.execute(text("INSERT INTO link_scans (site_id, status, check_external) VALUES (:s, 'complete', 1)"), {"s": site}).lastrowid
+        conn.execute(text("INSERT INTO link_issues (scan_id, category, target_url, status_code, reason, pages) VALUES (:i, 'broken', :t, 404, 'Not found', :p)"),
+                     {"i": scan, "t": target, "p": json.dumps(pages)})
+
+
+def test_a_broken_link_to_another_host_at_my_path_blames_the_page_holding_it_not_mine(engine, site):
+    w = World(engine, site)
+    w.spread(*NOW, "taxes", HOME + "taxes/", 2, 20, 5)
+    w.spread(*NOW, "holding", HOME + "holding/", 2, 20, 5)
+    w.save()
+    _broken_link_scan(engine, site, "https://cdpn.example/taxes/", [HOME + "holding/"])
+    ctx = data.load(engine, site)
+    assert not _kinds(technical.shown_broken(ctx), "shown_broken")  # /taxes/ on my site is fine
+    found = _kinds(technical.wrong_domain(ctx), "wrong_domain")
+    assert [(f.page, f.evidence["host"], f.evidence["count"]) for f in found] == [(HOME + "holding/", "cdpn.example", 1)]
+
+
+def test_my_own_broken_link_still_marks_my_page_shown_but_broken(engine, site):
+    w = World(engine, site)
+    w.spread(*NOW, "taxes", HOME + "taxes/", 2, 20, 5)
+    w.save()
+    _broken_link_scan(engine, site, "https://www.shop-one.test/taxes/", [HOME])
+    ctx = data.load(engine, site)
+    found = _kinds(technical.shown_broken(ctx), "shown_broken")
+    assert [f.page for f in found] == [HOME + "taxes/"] and found[0].evidence["causes"] == ["link_broken"]
+    assert not _kinds(technical.wrong_domain(ctx), "wrong_domain")
+
+
+def test_a_broken_link_elsewhere_at_a_path_i_do_not_have_is_not_the_wrong_domain(engine, site):
+    w = World(engine, site)
+    w.spread(*NOW, "taxes", HOME + "taxes/", 2, 20, 5)
+    w.save()
+    _broken_link_scan(engine, site, "https://far.example/some-article/", [HOME + "taxes/"])
+    assert not _kinds(technical.wrong_domain(data.load(engine, site)), "wrong_domain")

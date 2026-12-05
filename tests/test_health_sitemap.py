@@ -302,3 +302,12 @@ def test_a_healthy_site_with_its_sitemap_says_sitemap_ok(world):
     data = world.run_test()
     assert data["sitemap"]["problems"] == [] and data["sitemap"]["listed"] == 5 and data["sitemap"]["found"]
     assert data["audit"]["score"] == 100
+
+
+def test_page_two_of_a_list_is_never_missing_from_the_sitemap(world, monkeypatch):
+    world.site.pages["/"] = good("Home", links_=("/a", "/b", "/c", "/d", "/blog/page/2/", "/prices/"))
+    world.site.pages["/blog/page/2/"] = good("Blog 2")
+    world.site.pages["/prices/"] = good("Prices")
+    monkeypatch.setattr(indexing, "clicked_pages", lambda engine, site_id: [(f"{HOME}blog/page/3/", 5)])
+    found = card(world.run_test())
+    assert paths(found["sitemap_missing_pages"]) == ["/prices/"]

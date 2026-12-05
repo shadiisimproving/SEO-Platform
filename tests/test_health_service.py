@@ -192,7 +192,7 @@ def test_a_healthy_site_scores_100_and_raises_nothing(world):
 
 
 def test_the_test_stays_on_my_site(world):
-    world.site.pages["/"] = good("Home", links_=("/a", "https://far.example/gone", "/away"))
+    world.site.pages["/"] = good("Home", links_=("/a", "/b", "/c", "/d", "https://far.example/gone", "/away"))  # every sitemap page linked: no orphans
     world.site.pages["/away"] = (302, "https://far.example/landing")
     data = world.run_test()
     assert not [u for u in world.site.requests if "far.example" in u]
@@ -217,6 +217,10 @@ EVERY_CHECK = [
     ("almost_no_text", {"/a": good("Page A", text_="Short.")}, {"almost_no_text": ["/a"]}),
     ("redirect_chains", {"/c1": (301, "/c2"), "/c2": (301, "/c3"), "/c3": (301, "/a")}, {"redirect_chains": ["/c1"]}),
     ("robots_blocked", {"/private/x": good("Private")}, {"robots_blocked": ["/private/x"]}),  # listed, never scored
+    ("long_title", {"/a": good("Page A", title="A title that goes on and on well past what Google shows in its results page")}, {"long_title": ["/a"]}),
+    ("schema_errors", {"/a": good("Page A", head='<script type="application/ld+json">{"@type": "Article",</script>')}, {"schema_errors": ["/a"]}),
+    ("hreflang_problems", {"/a": good("Page A", head='<link rel="alternate" hreflang="en_GB" href="/a">')}, {"hreflang_problems": ["/a"]}),
+    ("canonical_bad", {"/a": good("Page A", head='<link rel="canonical" href="/moved">'), "/moved": (301, "/b")}, {"canonical_elsewhere": ["/a"], "canonical_bad": ["/a"]}),
 ]
 
 
@@ -249,7 +253,9 @@ def test_a_slow_page_is_found(world):
 
 def test_no_check_is_left_untested():
     # not_indexed comes from Search Console, not the crawl: its own test is at the end of this file.
-    assert {case[0] for case in EVERY_CHECK} | {"slow_pages", "not_indexed"} == set(audit.CHECKS)
+    # These read other parts of the app or need a site shape of their own: each has its own test at the end of this file.
+    own_tests = {"slow_pages", "not_indexed", "broken_links_out", "orphan_pages", "deep_pages", "heavy_images", "slow_lcp", "slow_lcp_site"}
+    assert {case[0] for case in EVERY_CHECK} | own_tests == set(audit.CHECKS)
 
 
 def test_a_page_with_many_problems_counts_each_kind_once(world):
@@ -555,7 +561,7 @@ def test_a_crash_after_the_crawl_is_reported_not_left_running(world, monkeypatch
 
 
 def test_a_failed_test_can_be_tried_again_at_once(world, monkeypatch):
-    monkeypatch.setattr(health, "extract", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(health, "read_page", lambda *a, **k: 1 / 0)
     assert world.run_test()["audit"]["status"] == "failed"
     monkeypatch.undo()
     monkeypatch.setattr(links, "fetcher_factory", lambda: ClockedFetcher(world.site))
@@ -1683,3 +1689,97 @@ def test_pages_google_left_out_are_a_scored_check_but_noindex_redirects_and_old_
 def test_a_site_google_fully_indexed_keeps_its_100(world):
     _inspected(world, "a", "PASS", "Submitted and indexed")
     assert world.run_test()["audit"]["score"] == 100
+
+
+# ---- the checks added after the expert test of 2026-12-05 (M1) -----------------------------------------------------------
+
+def test_a_page_four_clicks_deep_is_found(world):
+    world.site.pages["/d"] = good("Page D", links_=("/e",))
+    world.site.pages["/e"] = good("Page E", links_=("/f",))
+    world.site.pages["/f"] = good("Page F", links_=("/g",))
+    world.site.pages["/g"] = good("Page G")
+    assert findings(world.run_test())["deep_pages"] == ["/g"]
+
+
+def test_a_sitemap_page_nothing_links_to_is_an_orphan(world):
+    world.site.pages["/lonely"] = good("Lonely")
+    world.site.pages["/sitemap.xml"] = urlset("/", "/a", "/b", "/c", "/d", "/lonely")
+    data = world.run_test()
+    assert findings(data) == {"orphan_pages": ["/lonely"]}
+    assert data["audit"]["score"] < 100
+
+
+def test_page_two_of_a_list_is_not_a_duplicate_title(world):
+    world.site.pages["/"] = good("Home", links_=("/a", "/b", "/c", "/d", "/blog/", "/blog/page/2/", "/blog/page/3/"))
+    world.site.pages["/blog/"] = good("Blog", title="Blog", description="All posts")
+    world.site.pages["/blog/page/2/"] = good("Blog 2", title="Blog", description="All posts")
+    world.site.pages["/blog/page/3/"] = good("Blog 3", title="Blog", description="All posts")
+    assert "duplicate_title" not in findings(world.run_test())
+    assert audit.is_paginated("https://shop.example/blog/page/2/") and audit.is_paginated("https://shop.example/blog/?paged=3")
+    assert not audit.is_paginated("https://shop.example/page/about/")
+
+
+def _complete_link_scan(world, issues):
+    with world.engine.begin() as conn:
+        scan_id = conn.execute(text("INSERT INTO link_scans (site_id, status, check_external) VALUES (:s, 'complete', 1)"), {"s": world.own}).lastrowid
+        for target, pages in issues:
+            conn.execute(text("INSERT INTO link_issues (scan_id, category, target_url, status_code, reason, pages) VALUES (:i, 'broken', :t, 404, 'Not found', :p)"),
+                         {"i": scan_id, "t": target, "p": json.dumps(pages)})
+
+
+def test_the_links_checkers_broken_links_to_other_websites_count(world):
+    _complete_link_scan(world, [("https://far.example/gone", [f"{HOME}a"]), (f"{HOME}nothing", [f"{HOME}b"])])
+    data = world.run_test()
+    assert findings(data) == {"broken_links_out": ["/a"]}  # my own site's broken link is the test's own check, which reads it live
+    assert data["audit"]["score"] < 100
+    labels = {c["code"]: c["meaning"] for c in data["checks"]}
+    assert labels["broken_links"] == "Broken links inside your site" and labels["broken_links_out"] == "Broken links to other websites"
+
+
+def _speed(world, url, lcp, strategy="mobile", days_ago=1):
+    world.sql("INSERT INTO cwv_runs (site_id, url, strategy, performance, lcp_ms, field_data, ran_at) VALUES (:s, :u, :t, 50, :l, 1, UTC_TIMESTAMP(3) - INTERVAL :d DAY)",
+              s=world.own, u=url, t=strategy, l=lcp, d=days_ago)
+
+
+def test_pages_pagespeed_found_slow_lower_the_score(world):
+    _speed(world, f"{HOME}a", 6700)
+    _speed(world, f"{HOME}b", 1800)
+    _speed(world, f"{HOME}c", 9000, strategy="desktop")  # the phone's number is the one Google ranks on
+    _speed(world, f"{HOME}d", 9000, days_ago=90)  # too old
+    data = world.run_test()
+    assert findings(data) == {"slow_lcp": ["/a"]}
+    assert data["audit"]["score"] < 100
+
+
+def test_clarity_site_speed_counts_when_no_page_was_measured(world):
+    world.sql("INSERT INTO clarity_reports (site_id, kind, period_start, period_end, data) VALUES (:s, 'dashboard', UTC_DATE() - INTERVAL 30 DAY, UTC_DATE() - INTERVAL 1 DAY, :d)",
+              s=world.own, d=json.dumps({"performance": {"lcp_ms": 6741, "inp_ms": 320}}))
+    data = world.run_test()
+    assert findings(data) == {"slow_lcp_site": ["/"]}
+    assert data["audit"]["score"] == 100 - audit.CHECKS["slow_lcp_site"][1]  # the whole site, whatever the page count
+
+
+def test_heavy_images_come_from_the_last_site_audit(world):
+    with world.engine.begin() as conn:
+        audit_id = conn.execute(text("INSERT INTO site_audits (site_id, host, start_url, status) VALUES (:s, 'shop.example', :u, 'complete')"), {"s": world.own, "u": HOME}).lastrowid
+        for path, issues in (("a", ["image_large"]), ("b", ["no_meta"])):
+            conn.execute(text("INSERT INTO site_audit_pages (audit_id, url_hash, url, page_key, answer, issues, issue_count) VALUES (:a, :h, :u, :k, 'ok', :i, 1)"),
+                         {"a": audit_id, "h": path, "u": HOME + path, "k": "shop.example/" + path, "i": json.dumps(issues)})
+    assert findings(world.run_test()) == {"heavy_images": ["/a"]}
+
+
+def test_a_canonical_to_a_page_google_left_out(world):
+    world.site.pages["/a"] = good("Page A", head='<link rel="canonical" href="/b">')
+    _inspected(world, "b", "NEUTRAL", "Crawled - currently not indexed")
+    found = findings(world.run_test())
+    assert found["canonical_bad"] == ["/a"] and found["not_indexed"] == ["/b"]
+
+
+def test_the_speed_card_lists_measured_pages_slowest_first_and_the_clarity_figure(world):
+    _speed(world, f"{HOME}a", 6700)
+    _speed(world, f"{HOME}b", 1800)
+    world.sql("INSERT INTO clarity_reports (site_id, kind, period_start, period_end, data) VALUES (:s, 'dashboard', '2026-08-09', '2026-11-06', :d)",
+              s=world.own, d=json.dumps({"performance": {"lcp_ms": 6741, "inp_ms": 320, "cls": 0.02}}))
+    speed = world.run_test()["speed"]
+    assert [(urlsplit(p["url"]).path, p["lcp_ms"], p["slow"]) for p in speed["pages"]] == [("/a", 6700, True), ("/b", 1800, False)]
+    assert speed["slow"] == 1 and speed["site"]["lcp_ms"] == 6741 and speed["site"]["to"] == "2026-11-06"

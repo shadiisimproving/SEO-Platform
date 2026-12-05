@@ -231,7 +231,7 @@
       const x = p.technical;
       const row = (label, value) => `<div class="pg-fact"><dt>${t(label)}</dt><dd>${value}</dd></div>`;
       const ins = x.inspection;
-      const speedLine = (s) => (s ? `<span><b class="tabular">${num(s.score)}</b>/100 <span class="muted">${t("lab test")}</span>${s.lcp_ms ? ` · LCP ${UI.dec ? UI.dec(Math.round(s.lcp_ms / 100) / 10) : s.lcp_ms / 1000} s` : ""}</span><span class="small">${realVisitors(s)}</span>` : `<span class="muted">${t("Not measured")}</span>`);
+      const speedLine = (s) => (s ? `<span><b class="tabular">${num(s.score)}</b>/100 <span class="muted">${t("lab test")}</span>${s.lcp_ms ? ` · LCP ${UI.dec ? UI.dec(Math.round(s.lcp_ms / 100) / 10) : s.lcp_ms / 1000} s` : ""}</span><span class="small">${realVisitors(s)}</span>` : `<span class="muted">${t("Not measured")}${UI.tip("PageSpeed Insights measures your home page and your 20 pages with the most clicks every week. With no key Google's shared free limit is often used up: add a free key in Settings.")}</span>`);
       const health = x.health.length ? `<ul class="pg-list">${x.health.map((code) => `<li>${icon("triangle-alert", "warn")}<span>${esc(t(window.HealthTest?.checkWord?.(code) || code))}</span></li>`).join("")}</ul>` : `<span class="muted">${x.health_at ? t("Nothing found") : t("No health test yet")}</span>`;
       const broken = linksOf(p, "broken"), unsure = linksOf(p, "unverified"), redirects = linksOf(p, "redirect");
       const linkRow = (l, ic) => `<li>${icon(ic, "warn")}<span class="small pg-link-t" dir="auto">${PageLink.html(l.target)}</span><span class="end small sec">${l.status ? esc(String(l.status)) : l.reason ? esc(l.reason) : ""}</span></li>`;

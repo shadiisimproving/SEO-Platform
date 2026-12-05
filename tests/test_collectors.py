@@ -609,3 +609,56 @@ def test_core_web_vitals_verdict_reads_real_visitors_only():
     assert cwv_verdict(1800, None, 0.02, True) is True  # INP missing: judged on what Google has
     assert cwv_verdict(1800, 120, 0.02, False) is None  # a lab test never passes or fails Core Web Vitals
     assert cwv_verdict(None, None, None, True) is None
+
+
+def test_pagespeed_measures_the_top_pages_by_clicks_and_carries_on_after_the_limit(world):
+    """Expert test 2026-12-05 (M11): only the home page was ever measured. Now the 20 pages with the most clicks are too,
+    on phone; when Google's free limit runs out, the next run asks only for the pages still missing."""
+    with world.engine.begin() as conn:
+        conn.execute(text("INSERT INTO site_sources (site_id, source) VALUES (:s, 'pagespeed')"), {"s": world.site})
+        for n, (path, clicks) in enumerate((("a", 50), ("b", 30), ("c", 0))):
+            conn.execute(text("INSERT INTO gsc_page (site_id, day, page_hash, page, clicks, impressions) VALUES (:s, '2026-11-20', :h, :p, :c, 100)"),
+                         {"s": world.site, "h": f"h{n}", "p": f"https://mine.example/{path}", "c": clicks})
+    home = others.common.source_row(world.engine, world.site, "pagespeed")["start_url"]
+    assert others.pagespeed_targets(world.engine, world.site, home) == [home, "https://mine.example/a", "https://mine.example/b"]  # no clicks: not measured
+    ok = {"lighthouseResult": {"categories": {"performance": {"score": 0.5}}, "audits": {"largest-contentful-paint": {"numericValue": 6700}}}}
+    replies = iter([httpx.Response(200, json=ok), httpx.Response(200, json=ok), httpx.Response(429, json={})])
+    world.answers["pagespeedonline"] = lambda request: next(replies)
+    with pytest.raises(SourceError):
+        others.collect_pagespeed(world.engine, world.site)
+    world.answers["pagespeedonline"] = httpx.Response(200, json=ok)
+    world.calls.clear()
+    others.collect_pagespeed(world.engine, world.site)
+    asked = [call.url.params["url"] for call in world.calls]
+    assert asked == ["https://mine.example/a", "https://mine.example/b"]  # the home page was done before the limit
+    with world.engine.connect() as conn:
+        assert conn.execute(text("SELECT COUNT(*) FROM cwv_runs WHERE strategy = 'mobile'")).scalar() == 3
+
+
+def test_bing_inbound_links_land_in_links_you_did_not_add(world):
+    service.save_app_key(world.engine, "bing", "bing-key-1234")
+    with world.engine.begin() as conn:
+        conn.execute(text("INSERT INTO site_sources (site_id, source) VALUES (:s, 'bing')"), {"s": world.site})
+        conn.execute(text("INSERT INTO backlinks (site_id, source_url, domain, status) VALUES (:s, 'https://known.example/post', 'known.example', 'live')"), {"s": world.site})
+    world.answers["GetRankAndTrafficStats"] = httpx.Response(200, json={"d": []})
+    world.answers["GetQueryStats"] = httpx.Response(200, json={"d": []})
+    world.answers["GetLinkCounts"] = httpx.Response(200, json={"d": {"Links": [{"Url": "https://mine.example/a", "Count": 3}], "TotalPages": 1}})
+    world.answers["GetUrlLinks"] = httpx.Response(200, json={"d": {"Details": [
+        {"Url": "https://blog.example/review", "AnchorText": "mine"}, {"Url": "https://known.example/post/", "AnchorText": "x"},
+        {"Url": "https://mine.example/b", "AnchorText": "own page"},
+    ], "TotalPages": 1}})
+    others.collect_bing(world.engine, world.site)
+    with world.engine.connect() as conn:
+        assert conn.execute(text("SELECT source_url, status, found_by FROM backlinks WHERE found_by IS NOT NULL")).all() == [("https://blog.example/review", "found", "Bing Webmaster")]
+
+
+def test_bing_links_failing_never_costs_the_clicks(world):
+    service.save_app_key(world.engine, "bing", "bing-key-1234")
+    with world.engine.begin() as conn:
+        conn.execute(text("INSERT INTO site_sources (site_id, source) VALUES (:s, 'bing')"), {"s": world.site})
+    world.answers["GetRankAndTrafficStats"] = httpx.Response(200, json={"d": [{"Date": "/Date(1730000000000-0700)/", "Clicks": 4, "Impressions": 50}]})
+    world.answers["GetQueryStats"] = httpx.Response(200, json={"d": []})
+    world.answers["GetLinkCounts"] = httpx.Response(500, json={})
+    assert others.collect_bing(world.engine, world.site)
+    with world.engine.connect() as conn:
+        assert conn.execute(text("SELECT clicks FROM bing_daily")).scalar() == 4

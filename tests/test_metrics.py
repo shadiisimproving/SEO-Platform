@@ -708,3 +708,49 @@ def test_today_leaves_out_search_console_days_that_are_not_final(engine, site):
     results = today_view.today(engine)["results"]
     assert results["clicks"]["value"] == 100  # 103 if the fresh day counted
     assert results["through"] == (end - timedelta(days=1)).isoformat()
+
+
+def _crawled(engine, url, words, extras):
+    with engine.begin() as conn:
+        domain = conn.execute(text("SELECT id FROM domains WHERE host = 'mine.example'")).scalar() or conn.execute(text("INSERT INTO domains (host) VALUES ('mine.example')")).lastrowid
+        conn.execute(
+            text("INSERT INTO pages (domain_id, url, url_hash, title, word_count, last_status, content_hash, extras) VALUES (:d, :u, SHA2(:u, 256), :t, :w, 'ok', 'x', :e)"),
+            {"d": domain, "u": url, "t": extras.pop("title", ""), "w": words, "e": json.dumps(extras)},
+        )
+
+
+def test_content_rows_carry_click_rate_words_last_update_and_on_google(engine, site):
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO gsc_page (site_id, day, page_hash, page, clicks, impressions, position) VALUES (:s, :d, 'a', 'https://mine.example/visa/', 5, 200, 6)"), {"s": site, "d": D1})
+        conn.execute(text("INSERT INTO gsc_page (site_id, day, page_hash, page, clicks, impressions, position) VALUES (:s, :d, 'b', 'https://mine.example/tax/', 0, 40, 30)"), {"s": site, "d": D1})
+        conn.execute(text("INSERT INTO gsc_page (site_id, day, page_hash, page, clicks, impressions, position) VALUES (:s, :d, 'c', 'https://mine.example/new/', 1, 10, 9)"), {"s": site, "d": D1})
+        conn.execute(text("INSERT INTO gsc_inspections (site_id, url_hash, url, verdict, coverage, inspected_at) VALUES (:s, 'v', 'https://mine.example/visa/', 'PASS', 'Submitted and indexed', '2026-11-10')"), {"s": site})
+        conn.execute(text("INSERT INTO gsc_inspections (site_id, url_hash, url, verdict, coverage, inspected_at) VALUES (:s, 't0', 'https://mine.example/tax/', 'PASS', 'Submitted and indexed', '2026-10-01')"), {"s": site})
+        conn.execute(text("INSERT INTO gsc_inspections (site_id, url_hash, url, verdict, coverage, inspected_at) VALUES (:s, 't1', 'https://mine.example/tax/', 'NEUTRAL', 'Crawled - currently not indexed', '2026-11-10')"), {"s": site})
+    _crawled(engine, "https://mine.example/visa/", 1450, {"modified": "2026-09-14T10:00:00+04:00", "published": "2025-01-02"})
+    _crawled(engine, "https://mine.example/tax", 320, {"published": "2025-03-04"})
+    rows = {r["key"]: r for r in service.content(_scope(engine))["pages"]}
+    visa, tax, new = rows["/visa/"], rows["/tax/"], rows["/new/"]
+    assert visa["impressions"] == 200 and visa["ctr"] == 0.025
+    assert visa["words"] == 1450 and visa["updated"] == "2026-09-14" and visa["indexed"] is True  # modified beats published
+    assert tax["ctr"] == 0 and tax["words"] == 320 and tax["updated"] == "2025-03-04"  # whatever the slash
+    assert tax["indexed"] is False  # the newest inspection wins
+    assert new["words"] is None and new["updated"] is None and new["indexed"] is None  # never read, never asked: blank
+
+
+def test_visits_by_page_type_use_the_site_maps_categories(engine, site):
+    home = ["Home", "mine.example/"]
+    _crawled(engine, "https://mine.example/", 300, {"title": "Home | Mine"})
+    _crawled(engine, "https://mine.example/category/visa/", 200, {"title": "Visa guides | Mine", "place": {"crumbs": [home, ["Visa", ""]], "cats": [], "slugs": []}})
+    for slug in ("visa-refused", "visa-fines"):
+        _crawled(engine, f"https://mine.example/{slug}/", 900, {"title": f"{slug} | Mine", "published": "2026-01-01", "place": {"crumbs": [home, ["Visa", "mine.example/category/visa/"], [slug, ""]], "cats": [], "slugs": []}})
+    _crawled(engine, "https://mine.example/contact/", 80, {"title": "Contact | Mine"})
+    with engine.begin() as conn:
+        for h, path, sessions in (("a", "/visa-refused/", 30), ("b", "/visa-fines", 20), ("c", "/contact/", 5), ("d", "/", 50), ("e", "/blog/2026/post/", 4)):
+            conn.execute(text("INSERT INTO ga4_page_daily (site_id, day, page_hash, path, sessions, users, key_events) VALUES (:s, :d, :h, :p, :x, :x, 0)"), {"s": site, "d": D1, "h": h, "p": path, "x": sessions})
+    types = {r["type"]: r for r in service.conversions(_scope(engine))["page_types"]}
+    assert types["Visa guides"]["sessions"] == 50 and types["Visa guides"]["pages"] == 2  # flat posts, placed by their breadcrumb
+    assert types["Home page"]["sessions"] == 50 and types["Other pages"]["sessions"] == 5
+    assert types["/blog/"]["sessions"] == 4  # not on the map: the first folder, as before
+    rows = {r["key"]: r for r in service.content(_scope(engine))["pages"]}
+    assert rows["/visa-fines/"]["category"] == "Visa guides" and rows["/contact/"]["category"] == "Other pages"

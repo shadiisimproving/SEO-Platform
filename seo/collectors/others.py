@@ -66,8 +66,51 @@ def collect_bing(engine: Engine, site_id: int) -> bool:
                 {"s": site_id, "h": common.digest(query), "q": query[:500], "c": int(row.get("Clicks") or 0), "i": int(row.get("Impressions") or 0), "p": row.get("AvgImpressionPosition")},
             )
     service.note_app_key(engine, "bing", None)
+    try:  # the links are extra: a failure there never costs the clicks and searches just saved
+        collect_bing_links(engine, site_id, site_url, key, src["host"])
+    except SourceError:
+        pass
     common.succeeded(engine, site_id, "bing", through)
     return True
+
+
+BING_LINKED_PAGES = 10  # my pages asked about, most links first: one request each
+BING_FOUND_BY = "Bing Webmaster"
+
+
+def collect_bing_links(engine: Engine, site_id: int, site_url: str, key: str, site_host: str) -> int:
+    """Bing's inbound links (expert test 2026-12-05, M6): GetLinkCounts names my pages other sites link to, GetUrlLinks the
+    pages linking to each. A page nobody logged goes to Links you didn't add (status found, found by Bing Webmaster), as a
+    Search Console export does. Returns how many were added."""
+    from seo.backlinks import service as backlinks  # noqa: PLC0415 - only this read needs the backlinks rules
+    from seo.links.urls import host_key  # noqa: PLC0415
+    from seo.serp import store  # noqa: PLC0415
+
+    counts = http.request("GET", f"{BING}/GetLinkCounts", "Bing Webmaster", params={"siteUrl": site_url, "page": 0, "apikey": key}).json().get("d") or {}
+    targets = sorted((row for row in counts.get("Links") or [] if row.get("Url")), key=lambda row: -int(row.get("Count") or 0))[:BING_LINKED_PAGES]
+    sources: dict[str, str] = {}
+    for target in targets:
+        body = http.request("GET", f"{BING}/GetUrlLinks", "Bing Webmaster", params={"siteUrl": site_url, "link": target["Url"], "page": 0, "apikey": key}).json().get("d") or {}
+        for row in body.get("Details") or []:
+            if row.get("Url"):
+                sources.setdefault(str(row["Url"]).strip(), target["Url"])
+    added = 0
+    with engine.begin() as conn:
+        known = {backlinks.source_key(r[0]) for r in conn.execute(text("SELECT source_url FROM backlinks WHERE site_id = :s"), {"s": site_id})}
+        for address in sources:
+            try:
+                clean = backlinks._clean_row({"site_id": site_id, "source_url": address, "status": "found"})
+            except Exception:  # noqa: BLE001 - one odd address from Bing skips that row only
+                continue
+            if store.on_host(host_key(clean["source_url"]), site_host) or clean["key"] in known:
+                continue
+            known.add(clean["key"])
+            conn.execute(
+                text("INSERT INTO backlinks (site_id, source_url, domain, status, found_by) VALUES (:s, :u, :d, 'found', :by)"),
+                {"s": site_id, "u": clean["source_url"][:2048], "d": clean["domain"], "by": BING_FOUND_BY},
+            )
+            added += 1
+    return added
 
 
 # ---- Yandex --------------------------------------------------------------------------------------
@@ -192,18 +235,53 @@ def _pagespeed_run(url: str, strategy: str, key: str | None) -> dict:
     }
 
 
+TOP_PAGES = 20  # the pages measured each week besides the home page, most Search Console clicks first (expert test 2026-12-05, M11)
+TOP_PAGES_DAYS = 28
+FRESH_DAYS = 6  # a page measured this recently isn't asked again: a run cut short by the limit carries on with the rest
+
+
+def pagespeed_targets(engine: Engine, site_id: int, home: str) -> list[str]:
+    """The home page, then the TOP_PAGES pages with the most Search Console clicks in the last 28 days of data."""
+    with engine.connect() as conn:
+        top = [row[0] for row in conn.execute(text(
+            "SELECT p.page FROM gsc_page p JOIN (SELECT MAX(day) d FROM gsc_page WHERE site_id = :s) e "
+            f"WHERE p.site_id = :s AND p.day > e.d - INTERVAL {TOP_PAGES_DAYS} DAY GROUP BY p.page_hash, p.page "
+            "HAVING SUM(p.clicks) > 0 ORDER BY SUM(p.clicks) DESC, p.page LIMIT :n"
+        ), {"s": site_id, "n": TOP_PAGES + 1})]
+    seen, out = set(), []
+    for url in [home, *top]:
+        key = url.rstrip("/")
+        if url and key not in seen:
+            seen.add(key)
+            out.append(url)
+    return out[:TOP_PAGES + 1]
+
+
 def collect_pagespeed(engine: Engine, site_id: int) -> bool:
-    """Home page, phone and computer. It works with no key, with a smaller limit, so a missing key isn't an error."""
+    """Weekly: the home page on phone and computer, and the top pages by clicks on phone, the one Google ranks on. It works
+    with no key, with Google's small shared limit: when that is used up the run stops (quota) and the next one carries on
+    with the pages not measured yet, so the week's 21 pages fill in over a few runs."""
     src = common.source_row(engine, site_id, "pagespeed")
     key = service.app_key(engine, "pagespeed")
-    url = src["property"] or src["start_url"]
-    for strategy in ("mobile", "desktop"):
-        run = _pagespeed_run(url, strategy, key)
-        with engine.begin() as conn:
-            conn.execute(
-                text("INSERT INTO cwv_runs (site_id, url, strategy, performance, lcp_ms, inp_ms, cls, field_data, field_origin) VALUES (:s, :u, :t, :p, :l, :i, :c, :f, :o)"),
-                {"s": site_id, "u": url, "t": strategy, "p": run["performance"], "l": run["lcp"], "i": run["inp"], "c": run["cls"], "f": run["field"], "o": run["origin"]},
-            )
+    home = src["property"] or src["start_url"]
+    with engine.connect() as conn:
+        fresh = {(url, strategy) for url, strategy in conn.execute(text(
+            f"SELECT url, strategy FROM cwv_runs WHERE site_id = :s AND ran_at >= UTC_TIMESTAMP(3) - INTERVAL {FRESH_DAYS} DAY"), {"s": site_id})}
+    for url in pagespeed_targets(engine, site_id, home):
+        for strategy in (("mobile", "desktop") if url == home else ("mobile",)):
+            if (url, strategy) in fresh:
+                continue
+            try:
+                run = _pagespeed_run(url, strategy, key)
+            except SourceError as exc:
+                if url != home and exc.kind == "auth" and "refused the request" in str(exc):
+                    continue  # Google couldn't test that one page (it redirects, it's too slow): the others still can be
+                raise
+            with engine.begin() as conn:
+                conn.execute(
+                    text("INSERT INTO cwv_runs (site_id, url, strategy, performance, lcp_ms, inp_ms, cls, field_data, field_origin) VALUES (:s, :u, :t, :p, :l, :i, :c, :f, :o)"),
+                    {"s": site_id, "u": url, "t": strategy, "p": run["performance"], "l": run["lcp"], "i": run["inp"], "c": run["cls"], "f": run["field"], "o": run["origin"]},
+                )
     if key:
         service.note_app_key(engine, "pagespeed", None)
     common.succeeded(engine, site_id, "pagespeed", common.today(engine))
