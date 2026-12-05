@@ -209,7 +209,7 @@
     if (!ix.pages) return wrap(empty(D, "No pages read yet."));
     const rows = (ix.not_indexed || []).map((p) => ({ label: `<a href="${D.esc(p.url)}" target="_blank" rel="noopener noreferrer" dir="auto">${D.esc(pathOf(p.url))}</a>`, sub: `<span dir="auto">${D.esc(p.coverage || D.t(p.state === "unknown" ? "Unknown to Google" : "Not indexed"))}</span>` }));
     const badges = `<div class="dashb-badges"><span class="dashb-badge${ix.not_indexed_count ? " warn" : ""}"><b>${D.num(ix.not_indexed_count || 0)}</b> ${D.esc(D.t("not on Google"))}</span><span class="dashb-badge"><b>${D.num(ix.indexed || 0)}</b> ${D.esc(D.t("on Google"))}</span>${ix.unchecked ? `<span class="dashb-badge"><b>${D.num(ix.unchecked)}</b> ${D.esc(D.t("still to check"))}</span>` : ""}</div>`;
-    return wrap(`${badges}${D.top({ rows, empty: "Every page checked is on Google." })}`, ix.checked ? `${D.num(ix.checked)} ${D.esc(D.t("checked"))}` : "");
+    return wrap(`${badges}${D.top({ rows, empty: "Every page checked is on Google." })}`, ix.checked ? `${D.num(ix.checked)} ${D.esc(D.t("checked on Google"))}` : "");
   }
 
   const LC = [["broken", "Broken", "var(--cb-down)"], ["unverified", "Couldn't verify", "var(--cb-4)"], ["redirect", "Redirect chains", "var(--cb-3)"], ["slow", "Slow", "var(--cb-warn)"]];
@@ -326,7 +326,7 @@
     "Health test": "Test de santé", "Partial test": "Test partiel", "since last test": "depuis le dernier test", "First test: nothing to compare yet.": "Premier test : rien à comparer.",
     "First test running.": "Premier test en cours.", "No score yet. Press Refresh.": "Pas encore de score. Appuyez sur Actualiser.", of: "sur",
     "Not on Google": "Absentes de Google", "not on Google": "absentes de Google", "on Google": "sur Google", "still to check": "à vérifier", checked: "vérifiées",
-    "Connect Search Console to see this.": "Connectez Search Console pour voir ceci.", "No pages read yet.": "Aucune page lue pour l'instant.",
+    "Connect Search Console to see this.": "Connectez Search Console pour voir ceci.", "No pages read yet.": "Aucune page lue pour l'instant.", "checked on Google": "vérifiées sur Google",
     "Every page checked is on Google.": "Chaque page vérifiée est sur Google.", "Unknown to Google": "Inconnue de Google", "Not indexed": "Non indexée",
     "Link checker": "Vérificateur de liens", "No link check yet.": "Pas encore de vérification des liens.", "The first check is running.": "La première vérification est en cours.",
     Broken: "Cassés", "Couldn't verify": "Non vérifiables", "Redirect chains": "Chaînes de redirections", Slow: "Lents", "links checked": "liens vérifiés",

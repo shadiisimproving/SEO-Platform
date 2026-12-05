@@ -585,7 +585,7 @@
         ${everyPage.rows.map((p) => `<tr style="cursor:default"><td class="head-cell">${COMP.link(p.url, pathOnly(p.url))}</td><td class="r tabular" data-label="${t("Links in")}">${num(p.links_in)}</td></tr>`).join("")}</tbody></table></div>
         ${TP.footer(PAGES.linksIn, everyPage, { noun: t("pages"), capped: r.pages_read > every.length ? t("{sent} of {total}, fewest links in first").replace("{sent}", num(every.length)).replace("{total}", num(r.pages_read)) : null })}</div>` : every.length ? `<p class="small sec">${t("No page matches.")}</p>` : ""}
         ${r.sitemap_cut ? `<p class="small muted">${t("Sitemap only partly read: list may be incomplete.")}</p>` : ""}</div>` : "";
-    return `<section class="card ht-links"><div class="card-head"><h2>${t("Internal links")}</h2><span class="end small muted">${num(r.pages_read)} ${t(r.pages_read === 1 ? "page read" : "pages read")}</span></div>
+    return `<section class="card ht-links"><div class="card-head"><h2>${t("Internal links")}</h2><span class="end small muted">${((n) => `${num(n)} ${t(n === 1 ? "page tested" : "pages tested")}`)(d.audit?.pages_read || r.pages_read)}</span></div>
       <p class="ht-answer lc-none">${parts.join(" ")}</p>${table}
       <div style="padding:10px 18px 14px"><button type="button" class="btn btn-small" data-ht-links-all aria-expanded="${Boolean(ht.linksAll)}">${t(ht.linksAll ? "Show less" : "Show all pages")}</button></div>${all}</section>`;
   }
@@ -653,7 +653,7 @@
     const badge = real.length ? status(worst, `${num(real.length)} ${t(real.length === 1 ? "problem" : "problems")}`) : status("good", t("OK"));
     // The head says the verdict ("Sitemap · 3 problems", "Sitemap · OK"); the first line says how big it is, or that there is none.
     const answer = !r.found ? t(problems.some((p) => p.code === "sitemap_missing") ? "No sitemap found." : "The sitemap couldn't be read.")
-      : `${num(r.listed)} ${t(r.listed === 1 ? "page listed" : "pages listed")} · ${num((r.files || []).length)} ${t((r.files || []).length === 1 ? "file" : "files")}`;
+      : `${num(r.listed)} ${t(r.listed === 1 ? "page in your sitemap" : "pages in your sitemap")} · ${num((r.files || []).length)} ${t((r.files || []).length === 1 ? "file" : "files")}`;
     const facts = "";
     const notes = [];
     if (r.held_back?.length) notes.push(["info", `${t("The site asked us to slow down, so part of the sitemap wasn't read.")} ${t("The next test tries again.")}`]);
@@ -1114,7 +1114,7 @@
     "The health test only runs on your own websites.": "Le test de santé ne s'exécute que sur vos propres sites.",
     // The Sitemap card
     "Sitemap": "Sitemap", "The sitemap couldn't be read.": "Le sitemap n'a pas pu être lu.", "problem": "problème", "problems": "problèmes", "OK": "OK",
-    "page listed": "page listée", "pages listed": "pages listées", "file": "fichier", "files": "fichiers", "Count": "Nombre", "File": "Fichier",
+    "page listed": "page listée", "pages listed": "pages listées", "page in your sitemap": "page dans votre sitemap", "pages in your sitemap": "pages dans votre sitemap", "page tested": "page testée", "pages tested": "pages testées", "file": "fichier", "files": "fichiers", "Count": "Nombre", "File": "Fichier",
     "Not checked in this test.": "Pas vérifié dans ce test.", "Press Refresh to check the sitemap.": "Appuyez sur Actualiser pour vérifier le sitemap.",
     "The site asked us to slow down, so part of the sitemap wasn't read.": "Le site nous a demandé de ralentir : une partie du sitemap n'a pas été lue.",
     "The next test tries again.": "Le prochain test réessaiera.",

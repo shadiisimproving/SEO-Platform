@@ -299,7 +299,7 @@
   const NAV = [
     { id: "today", label: "Today", icon: "layout-dashboard" },
     { group: "Traffic" },
-    { id: "channels", label: "Channels", icon: "activity" }, { id: "conversions", label: "Conversions", icon: "filter" }, { id: "content", label: "Content", icon: "file-text" },
+    { id: "channels", label: "Channels", icon: "activity" }, { id: "conversions", label: "Leads", icon: "filter" }, { id: "content", label: "Content", icon: "file-text" },
     { group: "Search" },
     { id: "overview", label: "Overview", icon: "search" }, { id: "pages", label: "Pages", icon: "layers" }, { id: "map", label: "Site map", icon: "network" }, { id: "insights", label: "Insights", icon: "trending-up" }, { id: "keywords", label: "Keywords", icon: "key-round" }, { id: "competitors", label: "Competitors", icon: "crosshair" }, { id: "ai", label: "AI search", icon: "sparkles" },
     { group: "Ads" },
@@ -1988,6 +1988,7 @@
     if (mayOpen(state.route)) window.NEWMENU?.decorate?.($("#page"), state.route, BUILT); // the area's tabs, with the new menu on
     if (headFocus) $(headFocus)?.focus({ preventScroll: true });
     nameTables($("#page"));
+    labelCells($("#page"));
     defineHeaders($("#page"));
     if (!enter) $$(".page-enter", main).forEach((el) => el.classList.remove("page-enter"));
     if (keepScroll) main.scrollTop = top;
@@ -2010,7 +2011,7 @@
     const movedTab = state.route === "competitors" && window.NEWMENU?.on?.() && window.NEWMENU.isMoved?.(window.COMP?.tab)
       ? window.NEWMENU.AREAS.flatMap((a) => a.tabs || []).find(([, r, c]) => r === "competitors" && c === window.COMP.tab)?.[0] : null;
     const dashArea = window.AreaDash?.areaOfRoute?.(state.route); // an area's Dashboard tab: "Traffic · Dashboard"
-    document.title = `${state.route === "settings" ? t("Settings") : dashArea ? `${t(window.AreaDash.AREAS[dashArea].label)} · ${t("Dashboard")}` : t(movedTab || NAV.find((n) => n.id === state.route)?.label || "Today")} · SEO Command Center`;
+    document.title = `${state.route === "settings" ? t("Settings") : dashArea ? `${t(window.AreaDash.AREAS[dashArea].label)} · ${t("Dashboard")}` : t(movedTab || window.NEWMENU?.tabName?.(state.route) || NAV.find((n) => n.id === state.route)?.label || "Today")} · SEO Command Center`;
     store.set("look", state.look); store.set("theme", state.theme); store.set("lang", state.lang);
     syncUrl();
     if (state.route === "today") refreshSetup();
@@ -2029,6 +2030,25 @@
       const button = th.querySelector("button");
       if (button) button.dataset.tip = UIx.def(key);
       else th.append(fragment(UIx.defIcon(key)));
+    });
+  }
+  /* On a phone a table becomes cards, and each value shows its column's name from data-label. A cell drawn without one
+     showed a bare "6 of 10" (expert test 2026-12-05): it takes its column heading's words. The row's first cell heads the
+     card and stays as it is. */
+  function labelCells(scope) {
+    [...scope.querySelectorAll("table.data")].forEach((table) => {
+      const row = table.tHead?.rows?.[table.tHead.rows.length - 1];
+      if (!row) return;
+      const names = [];
+      [...row.cells].forEach((th) => { const words = [...th.querySelectorAll(".th-sub, .sr, .def-i")].reduce((w, x) => w.replace(x.textContent, ""), th.textContent).replace(/\s+/g, " ").trim(); for (let i = 0; i < (th.colSpan || 1); i += 1) names.push(words); });
+      [...table.tBodies].forEach((body) => [...body.rows].forEach((tr) => {
+        let at = 0;
+        [...tr.cells].forEach((cell, i) => {
+          const span = cell.colSpan || 1;
+          if (i > 0 && cell.tagName === "TD" && span === 1 && !cell.hasAttribute("data-label") && !cell.matches(".head-cell, .chk-cell, .tt-pick") && names[at]) cell.setAttribute("data-label", names[at]);
+          at += span;
+        });
+      }));
     });
   }
   /* Every table gets a name for assistive tools: its card's heading, or the page title (WCAG 1.3.1). */
@@ -3209,8 +3229,53 @@
   }
 
   // ---- command bar ----------------------------------------------------------------
+  /* Words each screen is also found by in ⌘K (expert test 2026-12-05: "Leads", "Queries", "health" found nothing). */
+  const CMD_WORDS = {
+    today: "today home start aujourd'hui", channels: "channels sources traffic visits canaux", conversions: "leads conversions key events enquiries demandes",
+    content: "content pages visits contenu", overview: "overview queries pages search console clicks impressions requetes",
+    pages: "pages addresses urls", map: "site map tree folders plan du site", insights: "insights why findings explain",
+    keywords: "keywords positions rankings rank mots-cles", competitors: "competitors rivals concurrents", ai: "ai search chatgpt perplexity assistants llm",
+    tasks: "tasks to do taches", notes: "notes comments", social: "social linkedin posts", backlinks: "backlinks links liens",
+    resources: "resources files ressources", health: "site health audit score technical sante", ads: "google ads",
+  };
+  /* Features and settings found by the words people use for them (⌘K): each opens its tab. */
+  const settingsTab = (tab) => () => { const a = document.createElement("a"); a.href = "#settings"; a.dataset.settingsTab = tab; a.hidden = true; document.body.append(a); a.click(); a.remove(); };
+  const CMD_FEATURES = [
+    { label: "Links checker", words: "broken links dead links 404 link checker redirect chains liens casses", icon: "link-2-off", section: "health", run: () => { location.hash = "#health/links"; } },
+    { label: "Site health test", words: "health score audit technical checks duplicate titles meta descriptions sante", icon: "heart-pulse", section: "health", run: () => { location.hash = "#health/test"; } },
+    { label: "Pages not on Google", words: "indexing indexed not indexed index coverage crawled", icon: "heart-pulse", section: "health", run: () => { location.hash = "#health/test"; } },
+    { label: "Uptime", words: "uptime online offline down certificate ssl domain expiry", icon: "activity", section: "health", run: () => { location.hash = "#health/uptime"; } },
+    { label: "Site audit", words: "site audit crawl crawler screaming frog", icon: "search", section: "health", run: () => { location.hash = "#health/audit"; } },
+    { label: "Connections", words: "settings connect data sources search console google analytics clarity bing keys api", icon: "settings", admin: true, run: settingsTab("connections") },
+    { label: "Pick lead events", words: "settings sites lead events key events leads pick", icon: "settings", admin: true, run: settingsTab("sites") },
+    { label: "Team", words: "settings team users access logins invite people", icon: "settings", admin: true, run: settingsTab("team") },
+  ];
+  /* My pages in ⌘K, by address or title ("emirates-id" finds that page), once the page pictures' answer is in. */
+  function cmdPages() {
+    if (window.ACCESS && !ACCESS.can("pages")) return [];
+    const known = window.PageThumb?.all?.();
+    if (!known) return [];
+    const picked = state.site === "all" ? null : window.SITES.find((s) => s.id === state.site)?.host;
+    return Object.entries(known).filter(([host]) => !picked || host === picked).flatMap(([host, pages]) => Object.entries(pages).map(([path, fact]) => ({
+      label: (fact && fact[0]) || path, words: `${path} ${path.replace(/[/-]+/g, " ")}`, kind: `${t("Page")} · ${path}`, icon: "file-text", order: 8,
+      run: () => { const s = window.SITES.find((x) => x.host === host); if (s) state.site = s.id; window.SCREENS.pages?.open?.(`https://${host}${path}`); },
+    })));
+  }
   function commands() {
-    const pages = [...NAV.filter((n) => BUILT.has(n.id) && mayOpen(n.id)), { id: "settings", label: "Settings", icon: "settings" }].map((n) => ({ label: t(n.label), kind: t("Go to"), icon: n.icon, run: () => go(n.id) }));
+    const named = (id) => window.NEWMENU?.tabName?.(id) || NAV.find((n) => n.id === id)?.label || id;
+    let pages = [...NAV.filter((n) => BUILT.has(n.id) && mayOpen(n.id)), { id: "settings", label: "Settings", icon: "settings" }].map((n) => ({ label: t(named(n.id)), words: `${n.label} ${t(n.label)} ${CMD_WORDS[n.id] || ""}`, kind: t("Go to"), icon: n.icon, run: () => go(n.id) }));
+    // The new menu: every tab of every area, by its own name ("Leads", "Queries & pages", "Questions to win").
+    if (window.NEWMENU?.on?.() && window.NEWMENU.tabList) {
+      const seen = new Set(pages.map((p) => p.label));
+      window.NEWMENU.tabList(BUILT).forEach((tab) => {
+        const label = tab.label === "Dashboard" || tab.label === tab.area ? `${t(tab.area)} · ${t(tab.label)}` : t(tab.label);
+        if (seen.has(label) || (!tab.comp && tab.label !== "Dashboard")) return; // plain screens are listed above
+        seen.add(label);
+        pages.push({ label, words: `${tab.area} ${t(tab.area)} ${tab.label}`, kind: t("Go to"), icon: "chevron-right", run: () => window.NEWMENU.open(tab.route, tab.comp) });
+      });
+    }
+    const admin = !window.BOOT?.user || window.BOOT.user.role === "admin";
+    pages = pages.concat(CMD_FEATURES.filter((f) => (!f.section || mayOpen(f.section)) && (!f.admin || admin)).map((f) => ({ ...f, label: t(f.label), kind: t("Go to") })));
     const may = (section, edit) => !window.ACCESS || (edit ? ACCESS.canEdit(section) : ACCESS.can(section));
     const actions = [
       { label: t("Add backlink"), kind: t("Action"), icon: "plus", run: () => { if (state.route === "backlinks") addBacklinkPanel(); else { go("backlinks"); setTimeout(() => addBacklinkPanel(), 200); } } },
@@ -3221,10 +3286,10 @@
     const sites = window.SITES.map((s) => ({ label: s.host, kind: t("Site"), icon: "globe", run: () => { state.site = s.id; render(); } }));
     // Link gaps under the words people search with (COMPARISON 2026-11-17, place 3): link gaps, link prospects, backlink gap.
     if (may("competitors")) pages.push({ label: t("Link gaps: find link prospects"), words: "link gaps link prospects backlink gap find prospects liens manquants prospects", kind: t("Go to"), icon: "link-2-off", run: () => { location.hash = "#competitors/gaps"; } });
-    if (!may("keywords")) return [...pages, ...actions, ...sites, ...(may("competitors") ? cmdRivals.list.map((c) => ({ label: c.display || c.host, kind: `${t("Competitor")} · ${c.site}`, icon: "crosshair", run: () => { location.hash = `#competitors/list/${c.id}?site=${encodeURIComponent(c.site)}`; } })) : [])];
-    const kws = window.KEYWORDS.map((k) => ({ label: k.k, kind: t("Keyword"), icon: "key-round", run: () => { const open = () => openKeyword(k.k); if (state.route === "keywords") open(); else { go("keywords"); setTimeout(open, 200); } } }));
-    const rivals = !may("competitors") ? [] : cmdRivals.list.map((c) => ({ label: c.display || c.host, kind: `${t("Competitor")} · ${c.site}`, icon: "crosshair", run: () => { location.hash = `#competitors/list/${c.id}?site=${encodeURIComponent(c.site)}`; } }));
-    return [...pages, ...actions, ...sites, ...kws, ...(window.KW_REAL?.commands?.() || []), ...rivals];
+    if (!may("keywords")) return [...pages, ...actions, ...sites, ...(may("competitors") ? cmdRivals.list.map((c) => ({ label: c.display || c.host, kind: `${t("Competitor")} · ${c.site}`, icon: "crosshair", run: () => { location.hash = `#competitors/list/${c.id}?site=${encodeURIComponent(c.site)}`; } })) : []), ...cmdPages()];
+    const kws = window.KEYWORDS.map((k) => ({ label: k.k, kind: t("Keyword"), icon: "key-round", order: 6, run: () => { const open = () => openKeyword(k.k); if (state.route === "keywords") open(); else { go("keywords"); setTimeout(open, 200); } } }));
+    const rivals = !may("competitors") ? [] : cmdRivals.list.map((c) => ({ label: c.display || c.host, kind: `${t("Competitor")} · ${c.site}`, icon: "crosshair", order: 7, run: () => { location.hash = `#competitors/list/${c.id}?site=${encodeURIComponent(c.site)}`; } }));
+    return [...pages, ...actions, ...sites, ...kws, ...(window.KW_REAL?.commands?.() || []).map((c) => ({ order: 6, ...c })), ...rivals, ...cmdPages()];
   }
   /* Competitors in ⌘K: each own site's list, asked only when the bar opens (never at load), kept a minute. A name opens
      that competitor's profile at its own address (#competitors/list/<id>). */
@@ -3243,7 +3308,7 @@
   let cmdList = [], cmdIndex = 0;
   function renderCmdList(query = "") {
     const q = query.trim().toLowerCase();
-    cmdList = commands().filter((c) => !q || `${c.label} ${c.words || ""}`.toLowerCase().includes(q)).slice(0, 9);
+    cmdList = window.CMDSEARCH ? window.CMDSEARCH.rank(commands(), q, 9) : commands().filter((c) => !q || `${c.label} ${c.words || ""}`.toLowerCase().includes(q)).slice(0, 9);
     cmdIndex = Math.min(cmdIndex, Math.max(0, cmdList.length - 1));
     setHTML($("#cmd-list"), cmdList.length
       ? cmdList.map((c, i) => `<li><button data-cmd="${i}" class="${i === cmdIndex ? "on" : ""}" dir="auto">${icon(c.icon, "muted")}<span>${esc(c.label)}</span><span class="kind">${esc(c.kind)}</span></button></li>`).join("")

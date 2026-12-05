@@ -418,7 +418,7 @@
           <label class="field"><span>${t("Assigned to")}</span><select class="select" id="task-owner" style="width:100%">${ownerOptions(people, siteId ?? "", given.owner_label)}</select></label>
         </div>
         <div class="field-row">
-          <label class="field"><span>${t("Due date")}</span><input class="input" type="date" id="task-due" value="${esc(given.due || "")}"></label>
+          <label class="field"><span>${t("Due date")}</span><input class="input" type="date" id="task-due" value="${esc(given.due || "")}" aria-describedby="task-due-past"><small class="field-hint tk-due-past" id="task-due-past" role="status" hidden>${t("This date is in the past.")}</small></label>
           <label class="field"><span>${t("Type")}</span><input class="input" id="task-kind" value="${esc(given.kind ? t(given.kind) : "")}" list="task-kinds" maxlength="40" autocomplete="off"><datalist id="task-kinds">${KINDS.map((kind) => `<option value="${esc(t(kind))}"></option>`).join("")}</datalist></label>
         </div>
         <label class="field"><span>${t("Goal")}</span><input class="input" id="task-goal" value="${esc(given.goal || "")}" list="task-goals" maxlength="200" autocomplete="off" dir="auto" placeholder="${esc(t("e.g. Strengthen site credibility"))}"><datalist id="task-goals">${goals().map((g) => `<option value="${esc(g)}"></option>`).join("")}</datalist></label>
@@ -949,6 +949,14 @@
       if (e.target.id === "task-form") e.preventDefault();
       if (e.target.id === "tk-add") { e.preventDefault(); quickCreate(e.target); }
     });
+    // A due date in the past is allowed (a task logged late), but said, so a typo like 2020 doesn't pass unseen (expert test 2026-12-05).
+    const pastDue = (e) => {
+      if (e.target?.id !== "task-due") return;
+      const hint = UI.$("#task-due-past");
+      if (hint) hint.hidden = !(e.target.value && e.target.value < today());
+    };
+    document.addEventListener("input", pastDue);
+    document.addEventListener("change", pastDue);
     document.addEventListener("input", (e) => {
       if (e.target.id === "tk-query") { T.query = e.target.value; TP.reset(PAGES); paint(); }
     });
@@ -1113,7 +1121,7 @@
     "task": "tâche", "tasks": "tâches", "No task": "Aucune tâche", "No tasks yet": "Pas encore de tâches",
     "Create one, or press Create task on a finding.": "Créez-en une, ou appuyez sur Créer une tâche depuis un constat.", "Tasks your team adds show here.": "Les tâches ajoutées par votre équipe apparaissent ici.",
     "Change the filters above.": "Changez les filtres ci-dessus.", "Try again": "Réessayer",
-    "Carried over from": "Reportée de", "Late": "En retard", "Show all": "Tout afficher",
+    "Carried over from": "Reportée de", "This date is in the past.": "Cette date est passée.", "Late": "En retard", "Show all": "Tout afficher",
     "undated task hidden.": "tâche sans échéance masquée.", "undated tasks hidden.": "tâches sans échéance masquées.",
     "Content": "Contenu", "Technical": "Technique", "Links": "Liens", "UX": "UX", "Lead magnet": "Lead magnet", "Ads": "Publicité",
     "All dates": "Toutes les dates", "Health test of": "Le test de santé du", "Links check of": "Le contrôle des liens du", "no longer finds this: looks fixed.": "ne trouve plus ce problème : semble réglé.", "found this again after it was finished.": "a retrouvé ce problème après la fin de la tâche.", "Mark as done": "Marquer comme terminée", "Reopen": "Rouvrir", "Looks fixed": "Semble réglé", "Found again": "Retrouvé", "Unassigned": "Non attribuées", "Here's the finding": "Voici le constat", "Back to task": "Retour à la tâche", "Task saved, with someone else's changes too.": "Tâche enregistrée, avec aussi les changements d'une autre personne.", "Someone else changed this task. Nothing is saved yet.": "Quelqu'un d'autre a modifié cette tâche. Rien n'est encore enregistré.", "Someone else changed this task while you had it open.": "Quelqu'un d'autre a modifié cette tâche pendant que vous l'aviez ouverte.", "now": "maintenant", "Keep mine": "Garder la mienne", "Use theirs": "Reprendre la leur", "comment": "commentaire", "comments": "commentaires",

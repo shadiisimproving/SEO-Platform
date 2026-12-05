@@ -61,7 +61,10 @@
     return `<span class="so-platform">${UI.logo(info.logo, 16)}<span>${esc(info.name)}</span></span>`;
   }
 
-  const langTag = (lang) => `<span class="tag so-lang">${esc(lang === "ar" ? t("Arabic") : t("English"))}</span>`;
+  const LANG_WORDS = { ar: "Arabic", fr: "French", en: "English" };
+  const langTag = (lang) => `<span class="tag so-lang">${esc(t(LANG_WORDS[lang] || "English"))}</span>`;
+  // Posts are written in the site's own language (seo/social/service.py site_language; expert test 2026-12-05).
+  const POSTS_IN = { ar: "In Arabic, from today's topics", fr: "In French, from today's topics", en: "In English, from today's topics" };
 
   function statusPill(item) {
     const map = { approved: ["Opened, not marked posted", "warn", "clock"], posted: ["Posted", "good", "circle-check"], skipped: ["Skipped", "", "x"], rewrite: ["Rewriting next run", "", "rotate-ccw"] };
@@ -194,7 +197,7 @@
     </li>`;
   }
 
-  function addTargetHtml() {
+  function addTargetHtml(d = {}) {
     return `<details class="so-add"><summary class="btn btn-ghost">${UI.icon("plus")}${esc(t("Add a post to comment on"))}</summary>
       <form class="so-add-form" id="so-add-form" novalidate>
         <label class="small" for="so-add-url">${esc(t("The post's address"))}</label>
@@ -202,7 +205,7 @@
         <label class="small" for="so-add-text">${esc(t("The post's text (needed for LinkedIn: Claude can't open it)"))}</label>
         <textarea class="input" id="so-add-text" rows="3" dir="auto"></textarea>
         <div class="so-row"><label class="small" for="so-add-lang">${esc(t("Comment in"))}</label>
-          <select class="input so-select" id="so-add-lang"><option value="en">${esc(t("English"))}</option><option value="ar">${esc(t("Arabic"))}</option></select>
+          <select class="input so-select" id="so-add-lang"><option value="en">${esc(t("English"))}</option><option value="fr"${d.post_lang === "fr" ? " selected" : ""}>${esc(t("French"))}</option><option value="ar">${esc(t("Arabic"))}</option></select>
           <button type="submit" class="btn">${UI.icon("plus")}${esc(t("Add"))}</button></div>
         <p class="small so-err" id="so-add-error" role="alert"></p>
         <p class="small muted">${esc(t("Its comment is written at the next morning run."))}</p>
@@ -242,10 +245,10 @@
         ${stagesHtml(d)}
       </section>
       ${needsSetup ? setupHtml(d) : ""}
-      <section class="card so-list-card"><div class="card-head"><h2>${esc(t("Your posts"))}</h2><span class="small muted">${esc(t("In Arabic, from today's topics"))}</span></div>
+      <section class="card so-list-card"><div class="card-head"><h2>${esc(t("Your posts"))}</h2><span class="small muted">${esc(t(POSTS_IN[d.post_lang] || POSTS_IN.ar))}</span></div>
         ${posts.length ? `<ul class="so-items">${posts.map(postHtml).join("")}</ul>` : `<div class="empty"><p>${esc(t(d.topics_48h ? "No post drafts yet. They arrive with the morning run." : "No topics yet. Add websites or newsletters in the Writing guide."))}</p></div>`}
       </section>
-      <section class="card so-list-card"><div class="card-head"><h2>${esc(t("Comments"))}</h2><span class="small muted">${esc(t("Read the post first, then send your comment"))}</span><span class="end">${addTargetHtml()}</span></div>
+      <section class="card so-list-card"><div class="card-head"><h2>${esc(t("Comments"))}</h2><span class="small muted">${esc(t("Read the post first, then send your comment"))}</span><span class="end">${addTargetHtml(d)}</span></div>
         ${comments.length ? `<ul class="so-items">${comments.map(commentHtml).join("")}</ul>` : `<div class="empty"><p>${esc(t("No comments to check today."))}</p></div>`}
         ${waiting}
       </section>
@@ -594,7 +597,7 @@
     "Set up Social": "Configurer les réseaux sociaux", "Open the Writing guide": "Ouvrir le guide d'écriture", "Day": "Jour", "Read my sources now": "Lire mes sources maintenant",
     "1 post waits for its comment: it's written at the next run.": "1 publication attend son commentaire : il est écrit au prochain passage.",
     "{n} posts wait for their comment: they're written at the next run.": "{n} publications attendent leur commentaire : ils sont écrits au prochain passage.",
-    "Your posts": "Vos publications", "In Arabic, from today's topics": "En arabe, d'après les sujets du jour",
+    "Your posts": "Vos publications", "In Arabic, from today's topics": "En arabe, d'après les sujets du jour", "In French, from today's topics": "En français, d'après les sujets du jour", "In English, from today's topics": "En anglais, d'après les sujets du jour", "French": "Français",
     "No post drafts yet. They arrive with the morning run.": "Pas encore de brouillon. Ils arrivent avec le passage du matin.", "No topics yet. Add websites or newsletters in the Writing guide.": "Pas encore de sujets. Ajoutez des sites ou des newsletters dans le guide d'écriture.",
     "Comments": "Commentaires", "Read the post first, then send your comment": "Lisez d'abord la publication, puis envoyez votre commentaire", "No comments to check today.": "Aucun commentaire à vérifier aujourd'hui.",
     "Remove this rule": "Retirer cette règle", "No rules yet. Write one the way you'd tell a person.": "Pas encore de règle. Écrivez-en une comme vous le diriez à quelqu'un.",

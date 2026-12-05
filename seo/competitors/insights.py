@@ -448,14 +448,22 @@ def _my_questions(page: dict) -> list[str]:
     return [q for q in page["extras"].get("questions") or [] if isinstance(q, str) and fold(q).strip(" ?") != own]
 
 
-def _closest_page(title: str, candidates: list[tuple[dict, set[str]]], common: set[str]) -> dict | None:
-    """My page whose main heading shares the most words with theirs. Two shared words at least: one word alone ("visa") is too loose to call it the same subject."""
+CORE_PAGES = 0.05  # a word in at most this share of my headings (3 at least) names a subject of its own: a core word
+
+
+def _closest_page(title: str, candidates: list[tuple[dict, set[str]]], common: set[str], counts: Counter | None = None) -> dict | None:
+    """My page whose main heading shares the most words with theirs. Two shared words at least: one word alone ("visa") is too loose to call it the same subject.
+
+    One of them must be a core word, one that only a few of my headings use (expert test 2026-12-05: a tax-residency question
+    was paired with an unrelated page on two everyday words). None: "No close page yet" on screen."""
     wanted = {_stem(w) for w in topic_words.tokens(title or "")} - common
+    rare = max(3, CORE_PAGES * len(candidates))
+    core = (lambda w: len(w) >= 4 and counts.get(w, 0) <= rare) if counts is not None else (lambda w: True)
     best, most = None, 1
     for page, words in candidates:
-        shared = len(wanted & words)
-        if shared > most:
-            best, most = page, shared
+        shared = wanted & words
+        if len(shared) > most and any(core(w) for w in shared):
+            best, most = page, len(shared)
     return best
 
 
@@ -481,7 +489,7 @@ def _attach_my_pages(conn, site_id: int, competitor_id: int, groups: list[dict],
     for group in groups:
         key = history.page_key(group["url"])
         url, how = (paired[key], "paired") if key in paired else (ranked[key], "keyword") if key in ranked else (None, None)
-        page = read.get(history.page_key(url)) if url else _closest_page(group["title"], candidates, common)
+        page = read.get(history.page_key(url)) if url else _closest_page(group["title"], candidates, common, counts)
         if url is None and page is not None:
             url, how = page["url"], "topic"
         group["mine"] = None if url is None else {

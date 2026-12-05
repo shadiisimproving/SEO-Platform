@@ -243,7 +243,7 @@ def test_questions_find_the_page_google_already_shows_for_them(engine, site):
         {"query": "best beach in spain", "citations": 1, "share": 5.0},
     ]})
     queries = service.ai_search(_scope(engine))["copilot"]["sites"][0]["queries"]
-    assert queries[0]["page"] == {"url": "https://mine.example/cost/", "path": "/cost/", "query": "company setup cost dubai", "match": "exact"}
+    assert queries[0]["page"] == {"url": "https://mine.example/cost/", "path": "/cost/", "query": "company setup cost dubai", "match": "exact", "indexed": None}
     assert queries[1]["page"]["path"] == "/cost/" and queries[1]["page"]["match"] == "close"
     assert queries[2]["page"] is None
 

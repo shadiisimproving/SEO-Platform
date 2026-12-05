@@ -30,6 +30,8 @@
     { id: "click_rate", name: "Click rate", color: "var(--c-indigo)", ic: "percent" },
     { id: "position", name: "Average position", color: "var(--c-grey)", ic: "arrow-up-narrow-wide", invert: true },
   ];
+  // The Pages tab counts Search Console's addresses, not your pages (expert test 2026-12-05: 522 here, 178 on Pages).
+  const PAGE_ADDRESSES = "Addresses seen in Search Console. Each spelling of an address (with ?x= or #x) counts apart, so there are more here than on Pages.";
   const TABS = [["query", "Queries"], ["page", "Pages"], ["country", "Countries"], ["device", "Devices"], ["opportunities", "Opportunities"]];
   const SHOWS = [["all", "All"], ["gaining", "Gaining clicks"], ["losing", "Losing clicks"], ["new", "New"], ["lost", "Lost"], ["top3", "Top 3"], ["4-10", "Positions 4–10"], ["11-20", "Positions 11–20"], ["21+", "Positions 21+"]];
   const OPPS = [
@@ -38,10 +40,13 @@
     ["compete", "Two pages compete", "Two or more of your pages split the impressions.", "Queries where two or more of your pages each get a fair share of the impressions, so Google can't pick one."],
     ["lost", "Lost queries", "Had clicks before, now gone.", "Queries that had clicks in the period before and now show nowhere. Small ones are left out."],
   ];
-  const PER = [25, 50, 100]; // rows on a page: a site has hundreds of queries, so the table is paged
+  const PER = [10, 25, 50, 100]; // rows on a page: a site has hundreds of queries, so the table is paged
+  // A phone shows 10 rows a page: at 50 a row-card list made Queries & pages about 13,000 px tall (expert test 2026-12-05).
+  const PHONE = () => Boolean(window.matchMedia?.("(max-width: 640px)").matches);
+  const GU_SHOWN = 4; // Google updates shown before "Show all"; the newest come first
   const OV = {
     range: "28d", compare: "prev", from: "", to: "", lines: new Set(["clicks", "impressions"]), tab: "query", show: "all", brand: "all", opp: "almost",
-    cache: new Map(), selected: new Set(), page: 0, per: 50, sort: null, table: false, poll: null, fresh: false,
+    cache: new Map(), selected: new Set(), page: 0, per: null, sort: null, table: false, poll: null, fresh: false,
     filters: { query: blankFilter(), page: blankFilter() }, moreFilters: false, toTable: false,
   };
   window.OV = OV;
@@ -363,7 +368,7 @@
     return `<span class="ov-acts">${dim === "query" && !r.tracked ? `<button class="btn btn-small" data-ov-track="${value}">${icon("plus")}${t("Track")}</button>` : ""}<button class="btn btn-small btn-ghost" data-ov-task="${dim}" data-value="${value}">${icon("square-check")}${t("Task")}</button></span>`;
   };
   /* The rows on the page the table shows right now (after sort), and which of them can still be picked. */
-  const pageOf = (list) => { const pages = Math.max(1, Math.ceil(list.length / OV.per)); OV.page = Math.max(0, Math.min(OV.page, pages - 1)); return { pages, from: OV.page * OV.per, rows: list.slice(OV.page * OV.per, (OV.page + 1) * OV.per) }; };
+  const pageOf = (list) => { if (!OV.per) OV.per = PHONE() ? PER[0] : 50; const pages = Math.max(1, Math.ceil(list.length / OV.per)); OV.page = Math.max(0, Math.min(OV.page, pages - 1)); return { pages, from: OV.page * OV.per, rows: list.slice(OV.page * OV.per, (OV.page + 1) * OV.per) }; };
   const shownRows = () => pageOf(OV.rows?.list || []).rows;
   /* Page numbers to offer: the first, the last, and the ones around where you are, with a gap mark between far ones. */
   const pageNumbers = (pages, at) => {
@@ -435,6 +440,7 @@
     const b0 = entry.data, aside = !simple() || !b0 ? "" : UI.info([
       OV.tab === "query" && d.queries !== null && d.queries !== undefined ? `${num(d.queries)} ${t("queries with impressions")}${d.queries_before !== null && d.queries_before !== undefined ? ` · ${num(d.queries_before)} ${t("before")}` : ""}. ${t("Google leaves out rare searches, so queries never add up to the total clicks.")}` : "",
       b0.small_hidden ? `${num(b0.small_hidden)} ${t("small ones hidden (under 3 clicks and 50 impressions).")}` : "",
+      OV.tab === "page" ? t(PAGE_ADDRESSES) : "",
     ]);
     const controls = `<div class="ov-controls">
       <label class="ov-show"><span>${t("Show")}</span><select class="select" data-ov-show>${choices.map(([id, name]) => `<option value="${id}" ${OV.show === id ? "selected" : ""}>${t(name)}${counts[id] !== undefined ? ` (${num(counts[id])})` : ""}</option>`).join("")}</select></label>${aside}
@@ -446,6 +452,7 @@
     const b = entry.data;
     const fresh = b.fresh_included?.from ? `<p class="small muted ov-hint ov-fresh-note" role="note">${icon("clock")}${t("Includes not-final days")} (${esc(b.fresh_included.from === b.fresh_included.to ? dayLabel(b.fresh_included.from) : `${dayLabel(b.fresh_included.from)} – ${dayLabel(b.fresh_included.to)}`)})</p>` : "";
     const note = (b.small_hidden && !simple() ? `<p class="small muted ov-hint">${num(b.small_hidden)} ${t("small ones hidden (under 3 clicks and 50 impressions).")}</p>` : "") + fresh;
+    const pagesLine = OV.tab === "page" && !simple() ? `<p class="small muted ov-hint">${t("Addresses seen in Search Console.")}${UI.tip(PAGE_ADDRESSES)}</p>` : "";
     const queriesLine = OV.tab === "query" && d.queries !== null && !simple() ? `<p class="small muted ov-hint">${num(d.queries)} ${t("queries with impressions")}${d.queries_before !== null && d.queries_before !== undefined ? ` · ${num(d.queries_before)} ${t("before")}` : ""}. ${t("Rare searches left out.")}${UI.tip("Google leaves out rare searches, so queries never add up to the total clicks.")}</p>` : "";
     if (!b.rows.length && filterOn(filterOf(OV.tab))) return `${controls}<div class="empty"><p>${t(OV.tab === "page" ? "No pages match these filters." : "No queries match these filters.")}</p><div class="ov-empty-act"><button class="btn" data-ov-filter-clear>${t("Clear filters")}</button></div></div>`;
     // Countries and devices are stored from their own first day (their tables came later, then fill in from Google): a
@@ -458,7 +465,7 @@
     const rowsPart = Boolean(partWords && rowsFrom && dataFrom && !d.hourly && rowsFrom > dataFrom);
     const short = rowsPart ? `<p class="small muted ov-hint" role="note">${icon("clock")}${esc(t(partWords).replace("{day}", dayLabel(rowsFrom, true)))}</p>`
       : rowsShort ? `<p class="small muted ov-hint" role="note">${icon("clock")}${esc(rowsFrom ? t(own || "Detail starts on {day}: too soon to compare these rows.").replace("{day}", dayLabel(rowsFrom, true)) : t("Not stored far enough back to compare these rows."))}</p>` : "";
-    return `${controls}${queriesLine}${note}${short}${table(OV.tab, b.rows, { columns: columnsFor(OV.tab, compare), selectable: OV.tab === "query", total: b.total ?? b.rows.length })}`;
+    return `${controls}${queriesLine}${pagesLine}${note}${short}${table(OV.tab, b.rows, { columns: columnsFor(OV.tab, compare), selectable: OV.tab === "query", total: b.total ?? b.rows.length })}`;
   }
   /* What the table on show asks the server: also the warm-up's list (SCREEN_DATA.screen). */
   const breakdownArgs = () => ({ dim: OV.tab, show: OV.show, brand: OV.tab === "query" ? OV.brand : "all", ...filterArgs(OV.tab), ...(freshWanted() ? { include_fresh: 1 } : {}) });
@@ -891,7 +898,12 @@
     if (entry.error) return `<section class="card ov-updates">${head}<p class="gu-empty small">${esc(entry.error)}</p></section>`;
     const list = entry.data.updates || [];
     if (!list.length) return `<section class="card ov-updates">${head}<p class="gu-empty small muted">${t("No Google update since your Search Console data begins.")}</p></section>`;
-    const rows = list.map((u) => {
+    // The newest few first, the rest behind one button (a long list made the screen very tall on a phone). The one opened
+    // from an address or the bell is never folded away.
+    const openAt = list.findIndex((u) => u.id === OV.gu.open);
+    const folded = !OV.gu.all && list.length > GU_SHOWN + 1 && openAt < GU_SHOWN;
+    const shown = folded ? list.slice(0, GU_SHOWN) : list;
+    const rows = shown.map((u) => {
       const open = OV.gu.open === u.id, can = ["lost", "gained", "normal", "season"].includes(u.verdict);
       const more = u.sites ? `<span class="gu-more small muted">${t("Pick a site to see what moved")}</span>`
         : can ? `<button class="link-btn gu-more" data-gu-open="${esc(u.id)}" aria-expanded="${open}">${t(open ? "Hide" : "What moved")}${icon(open ? "chevron-up" : "chevron-down")}</button>` : `<span class="gu-more"></span>`;
@@ -902,7 +914,8 @@
           ${more}
         </div>${open && can && !u.sites ? guDetail(u) : ""}</li>`;
     }).join("");
-    return `<section class="card ov-updates">${head}<ul class="gu-rows">${rows}</ul></section>`;
+    const toggle = list.length > GU_SHOWN + 1 ? `<div class="gu-all"><button type="button" class="btn btn-small btn-ghost" data-gu-all aria-expanded="${!folded}">${folded ? tf("Show all {n} updates", { n: num(list.length) }) : t("Show fewer")}</button></div>` : "";
+    return `<section class="card ov-updates">${head}<ul class="gu-rows">${rows}</ul>${toggle}</section>`;
   }
 
   // ---- after Refresh: wait for the pull, gently ------------------------------------------------------
@@ -946,6 +959,7 @@
         try { await window.COMP.api("DELETE", `rules/${el.dataset.ovBrandDel}`); forget(); await brandPanel(); redraw(); UI.toast(t("Brand word removed")); } catch (err) { UI.toast(err.message, { kind: "crit" }); }
         return;
       }
+      if ((el = hit("[data-gu-all]"))) { OV.gu.all = !OV.gu.all; UI.render({ keepScroll: true }); UI.$("[data-gu-all]")?.focus({ preventScroll: true }); return; }
       if ((el = hit("[data-gu-open]"))) { const id = el.dataset.guOpen; OV.gu.open = OV.gu.open === id ? null : id; UI.render({ keepScroll: true }); UI.$(`[data-gu-open="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); return; }
       if (hit("[data-ov-table]")) { OV.table = !OV.table; UI.render({ keepScroll: true }); UI.$("[data-ov-table]")?.focus({ preventScroll: true }); return; }
       if (hit("[data-ov-more-filters]")) {
@@ -1160,6 +1174,8 @@
   const words = {
     "Last 24 hours": "Dernières 24 heures", "Last 7 days": "7 derniers jours", "Last 28 days": "28 derniers jours", "Last 3 months": "3 derniers mois", "Last 6 months": "6 derniers mois", "Last 12 months": "12 derniers mois", "Last 16 months": "16 derniers mois", "Custom": "Personnalisée",
     "vs previous period": "vs période précédente", "vs last year": "vs l'an dernier", "No comparison": "Sans comparaison", "this period": "cette période",
+    "Addresses seen in Search Console.": "Adresses vues dans Search Console.", [PAGE_ADDRESSES]: "Adresses vues dans Search Console. Chaque écriture d'une adresse (avec ?x= ou #x) compte à part : il y en a donc plus ici que dans Pages.",
+    "Show all {n} updates": "Voir les {n} mises à jour", "Show fewer": "En voir moins",
     "Queries": "Requêtes", "Pages": "Pages", "Countries": "Pays", "Devices": "Appareils", "Opportunities": "Opportunités", "Split by": "Répartir par",
     "All": "Toutes", "Gaining clicks": "Gagnent des clics", "Losing clicks": "Perdent des clics", "New": "Nouvelles", "Lost": "Perdues", "Top 3": "Top 3", "Positions 4–10": "Positions 4–10", "Positions 11–20": "Positions 11–20", "Positions 21+": "Positions 21+",
     "Almost on page 1": "Presque en page 1", "Low click rate": "Taux de clic faible", "Two pages compete": "Deux pages en concurrence", "Lost queries": "Requêtes perdues",

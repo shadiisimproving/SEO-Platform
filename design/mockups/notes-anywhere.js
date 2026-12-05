@@ -74,6 +74,26 @@
     return el;
   }
 
+  /* The button never sits on what you read (expert test 2026-12-05: it hid the last number of a Today card). When a word,
+     a number, a chart or a control of the page is under it, it tucks into a slim tab on the window's right edge
+     (mockup.css body.nb-tuck), which opens out under the mouse or the keyboard; over empty room it is the full button. */
+  let tuckSoon = 0;
+  const READABLE = "svg, svg *, canvas, img, input, select, textarea, button, a";
+  const readable = (n) => Boolean(n?.closest?.("#page") && (n.matches(READABLE) || [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim())));
+  function covers(fab) {
+    const r = fab.getBoundingClientRect();
+    if (!r.width || !document.elementsFromPoint) return false;
+    const xs = [r.left + 3, (r.left + r.right) / 2, r.right - 3], ys = [r.top + 3, (r.top + r.bottom) / 2, r.bottom - 3];
+    return xs.some((x) => ys.some((y) => readable(document.elementsFromPoint(x, y).find((n) => n !== fab && !fab.contains(n)))));
+  }
+  function tuck() {
+    const fab = document.getElementById("nb-fab");
+    if (!fab || fab.matches(":hover, :focus-within")) return;
+    // Measure the full button where it would rest, then keep or drop the slim tab.
+    document.body.classList.remove("nb-tuck");
+    document.body.classList.toggle("nb-tuck", covers(fab));
+  }
+
   const typing = (el) => el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
   const dialogOpen = () => Boolean(document.querySelector("dialog[open]"));
 
@@ -93,8 +113,14 @@
       if (away !== null) document.body.classList.toggle("nb-away", away);
       lastTop = top;
       clearTimeout(settle);
-      settle = setTimeout(() => document.body.classList.remove("nb-away"), 1600);
+      settle = setTimeout(() => { document.body.classList.remove("nb-away"); tuck(); }, 1600);
+      clearTimeout(tuckSoon);
+      tuckSoon = setTimeout(tuck, 160);
     }, { passive: true });
+    // A new screen or a card that fills in: look again whether the button sits on something.
+    const page = document.querySelector("#page");
+    if (page) new MutationObserver(() => { clearTimeout(tuckSoon); tuckSoon = setTimeout(tuck, 250); }).observe(page, { childList: true, subtree: true });
+    window.addEventListener("resize", () => { clearTimeout(tuckSoon); tuckSoon = setTimeout(tuck, 250); });
     document.addEventListener("click", (e) => {
       const fab = e.target.closest?.("#nb-fab");
       if (fab) { open(fab); return; }

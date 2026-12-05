@@ -117,7 +117,10 @@
         : `<div class="cb-ladder">${counts.map(([label, now, then]) => `<div class="cb-rung" role="img" aria-label="${esc(`${t(label)}: ${num(now)}, ${t("was")} ${compared ? num(then) : "—"}`)}"><span>${t(label)}</span><span class="cb-pair"><i class="now" style="width:${pctOf(now, max)}%"></i>${compared ? `<i class="was" style="width:${pctOf(then, max)}%"></i>` : ""}</span><b>${num(now)}<small>${compared ? `${t("was")} ${num(then)}` : "—"}</small></b></div>`).join("")}</div>
         ${legend(r.nowWord, r.wasWord)}`;
     }
-    return card("okp-ladder", t("Keyword positions"), body, more);
+    // The title names its source: on All sites the ladder counts our checks, on one site Search Console's average (expert test
+    // 2026-12-05, M7: one title, two sources).
+    const title = `${t("Keyword positions")} <span class="okp-l-sub">· ${esc(t(r.source === "Search Console" ? "Search Console" : "our checks"))}</span>`;
+    return card("okp-ladder", title, body, more);
   }
 
   const MIN_IMPRESSIONS = 20; // a Search Console move on fewer impressions in 28 days is noise, not news
@@ -188,6 +191,17 @@
     const off = UI().range?.get?.().compare === "none";
     return `<div class="okp-nocmp"><p class="cb-s">${t(off ? "No comparison chosen." : "No page data stored for the period before.")}</p><button type="button" class="btn btn-small" data-open-compare>${icon("calendar-days")}${t("Choose a period to compare")}</button></div>`;
   };
+  /* The tip on Your pages: what it counts, then every other count of pages the app shows, so 178, 172, 177, 171 and 522
+     read side by side instead of looking like one number gone wrong (expert test 2026-12-05, M7). */
+  function pagesTip(src) {
+    const parts = [t("Every page found by Search Console, Google Analytics or our page reader, one row per address.")];
+    const line = (n, words) => (known(n) ? t(words).replace("{n}", num(n)) : "");
+    if (src) {
+      parts.push(...[line(src.reader, "Our page reader read {n}."), line(src.health, "The last health test read {n}."), line(src.sitemap, "Your sitemap lists {n}."),
+        line(src.on_google, "{n} were checked on Google."), line(src.gsc, "Search Console showed {n} addresses (each spelling apart).")].filter(Boolean));
+    }
+    return UI().tip(parts.join(" "));
+  }
   /* d = the /api/site-pages answer, counts = the filters' counts, filter = the one on. */
   function pages(d, counts, filter) {
     if (!on() || !d?.pages?.length) return "";
@@ -200,7 +214,7 @@
     const pageFrom = d.gsc_window?.rows_from?.page, late = pageFrom && d.gsc_window?.from && pageFrom > d.gsc_window.from ? pageFrom : null;
     const go = (id) => `data-pg-filter="${id}" aria-pressed="${filter === id}"`;
     const kpis = `<div class="cb-grid cb-kpis okp-kpis okp-pg-kpis">
-      ${kpi({ tag: "button", attrs: go(""), label: t("Pages"), value: num(counts[""]), sub: `<b>${num(counts.clicks)}</b> ${t("get clicks")}`, extra: share(pctOf(counts.clicks, counts[""])) })}
+      ${kpi({ tag: "button", attrs: go(""), label: `${t("Your pages")}${pagesTip(d.summary?.sources)}`, value: num(counts[""]), sub: `<b>${num(counts.clicks)}</b> ${t("get clicks")}`, extra: share(pctOf(counts.clicks, counts[""])) })}
       ${kpi({ label: t("Google clicks"), value: num(clicks), change: pill(change, "%"), sub: compare && before !== null ? `${t("was")} <b>${num(before)}</b>` : late ? esc(t("Since {day}").replace("{day}", UI().fmtDay ? UI().fmtDay(late, { day: "numeric", month: "short" }) : late)) : t("No earlier period") })}
       ${compare ? kpi({ tag: "button", attrs: go("losing"), cls: counts.losing ? "okp-warn" : "", label: t("Losing clicks"), value: num(counts.losing), sub: `${t("of")} ${num(counts.clicks)} ${t("with clicks")}` }) : kpi({ tag: "button", attrs: go("noclicks"), label: t("No clicks"), value: num(counts.noclicks), sub: `${t("of")} ${num(counts[""])}` })}
       ${kpi({ tag: "button", attrs: go("noindex"), cls: counts.noindex ? "okp-warn" : "", label: t("Not indexed"), value: num(counts.noindex), sub: `${num(counts.tasks)} ${t(counts.tasks === 1 ? "open task" : "open tasks")} · ${num(counts.links)} ${t("with backlinks")}` })}
@@ -226,7 +240,7 @@
     const v = (k) => (has(k) ? num(Math.round(sum(k))) : "—");
     const visits = sum("sessions");
     const kpis = `<div class="cb-grid cb-kpis okp-kpis">
-      ${kpi({ label: t("Pages"), value: num(d.total_pages || rows.length), sub: rows.some((r) => r.sessions !== null && r.sessions !== undefined) ? `${t("in this period")} · <b>${num(rows.filter((r) => r.sessions).length)}</b> ${t("with visits")}` : t("in this period"), extra: share(pctOf(rows.filter((r) => r.sessions).length, d.total_pages || rows.length)) })}
+      ${kpi({ label: `${t("Pages in Analytics")}${UI().tip("Pages Google Analytics saw in this period. Pages it didn't see aren't counted, so there are fewer here than in Your pages.")}`, value: num(d.total_pages || rows.length), sub: rows.some((r) => r.sessions !== null && r.sessions !== undefined) ? `${t("in this period")} · <b>${num(rows.filter((r) => r.sessions).length)}</b> ${t("with visits")}` : t("in this period"), extra: share(pctOf(rows.filter((r) => r.sessions).length, d.total_pages || rows.length)) })}
       ${kpi({ label: t("Visits"), value: v("sessions"), sub: esc(t("Google Analytics")) })}
       ${kpi({ label: esc(t(leadsWord)), value: v("leads"), sub: has("leads") && visits ? `${dec(Math.round((sum("leads") / visits) * 1000) / 10)}${fr() ? " %" : "%"} ${t("of visits")}` : "" })}
       ${kpi({ label: t("Google clicks"), value: v("clicks"), sub: esc(t("Search Console")) })}
@@ -283,7 +297,7 @@
     const total = list.reduce((s, [, n]) => s + n, 0);
     const read = d.links || { read: 0, of: 0 };
     const kpis = `<div class="cb-grid okp-sm-row">
-      ${kpi({ label: t("Pages"), value: num(d.pages), sub: ((n) => `${num(n)} ${t(n === 1 || (fr() && n === 0) ? "folder" : "folders")}`)(kids.filter((b) => b.kind === "folder").length) })}
+      ${kpi({ label: `${t("Pages in the map")}${UI().tip("Pages our page reader has read on this site. The health test reads the site at another time, so its count can differ by a few pages.")}`, value: num(d.pages), sub: ((n) => `${num(n)} ${t(n === 1 || (fr() && n === 0) ? "folder" : "folders")}`)(kids.filter((b) => b.kind === "folder").length) })}
       ${kpi({ label: t("Links read"), value: `${num(read.read)}<small class="okp-of"> / ${num(read.of)}</small>`, sub: t(read.read >= read.of ? "Every page read" : "The rest fill in as the reader passes"), extra: share(pctOf(read.read, read.of)) })}
       ${kpi({ label: t("Comments"), value: notes ? num(notes) : "—", sub: t("on pages and folders") })}
       <section class="card cb-card okp-card okp-sm-split"><div class="cb-ch"><h2>${t("Where the pages sit")}</h2></div><div class="cb-body">${total ? split(list, total, { max: 4 }) : `<p class="cb-s">—</p>`}</div></section>
@@ -305,7 +319,7 @@
     const crit = found.filter((c) => c.severity === "crit").length, warn = found.filter((c) => c.severity === "warn").length;
     const kpis = `<div class="cb-grid cb-kpis okp-kpis">
       ${score}
-      ${kpi({ label: t("Pages read"), value: a ? num(a.pages_read || 0) : "—", sub: a ? esc(UI().fmtDateOnly(a.finished_at || a.created_at)) : "" })}
+      ${kpi({ label: `${t("Pages tested")}${UI().tip("Pages the last health test read. The site map counts the pages our page reader read, at another time, so the two can differ by a few pages.")}`, value: a ? num(a.pages_read || 0) : "—", sub: a ? esc(UI().fmtDateOnly(a.finished_at || a.created_at)) : "" })}
       ${kpi({ label: t("Problems"), value: num(found.length + (x.siteProblems || 0)), sub: found.length || x.siteProblems ? [x.siteProblems ? `<b class="okp-crit">${num(x.siteProblems)} ${t("whole-site")}</b>` : "", crit ? `<b class="okp-crit">${num(crit)} ${fr() && crit > 1 ? "critiques" : t("critical")}</b>` : "", warn ? `<b class="okp-warn-t">${num(warn)} ${t(warn === 1 ? "warning" : "warnings")}</b>` : ""].filter(Boolean).join(" · ") || `${num(found.length)} ${t("to look at")}` : t("None found") })}
       ${kpi({ label: t("Not on Google"), value: known(x.notOnGoogle) ? num(x.notOnGoogle) : "—", sub: x.notOnGoogle ? `<button type="button" class="link-btn" id="ht-score-index-go">${t("See them")}</button>` : known(x.notOnGoogle) ? t("Every page checked is on Google") : t("Not checked"), cls: x.notOnGoogle ? "okp-warn" : "" })}
     </div>`;
@@ -398,7 +412,13 @@
     "Most visited pages": "Pages les plus visitées", "Pages that bring {leads}": "Pages qui apportent des {leads}", "None in this period.": "Aucun sur cette période.", "Other": "Autre",
     "folder": "dossier", "folders": "dossiers", "Links read": "Liens lus", "Every page read": "Toutes les pages lues", "The rest fill in as the reader passes": "Le reste se remplit au passage du lecteur",
     "Comments": "Commentaires", "on pages and folders": "sur pages et dossiers", "Where the pages sit": "Où sont les pages", "Pages with no folder": "Pages sans dossier",
-    "Pages read": "Pages lues", "Problems": "Problèmes", "whole-site": "site entier", "critical": "critique", "warning": "avertissement", "warnings": "avertissements",
+    "Pages read": "Pages lues", "Your pages": "Vos pages", "Pages in Analytics": "Pages dans Analytics", "Pages in the map": "Pages du plan", "Pages tested": "Pages testées",
+    "Every page found by Search Console, Google Analytics or our page reader, one row per address.": "Chaque page trouvée par Search Console, Google Analytics ou notre lecteur de pages, une ligne par adresse.",
+    "Our page reader read {n}.": "Notre lecteur de pages en a lu {n}.", "The last health test read {n}.": "Le dernier test de santé en a lu {n}.", "Your sitemap lists {n}.": "Votre sitemap en liste {n}.",
+    "{n} were checked on Google.": "{n} ont été vérifiées sur Google.", "Search Console showed {n} addresses (each spelling apart).": "Search Console a montré {n} adresses (chaque écriture à part).",
+    "Pages Google Analytics saw in this period. Pages it didn't see aren't counted, so there are fewer here than in Your pages.": "Les pages vues par Google Analytics sur la période. Celles qu'il n'a pas vues ne comptent pas : il y en a donc moins ici que dans Vos pages.",
+    "Pages our page reader has read on this site. The health test reads the site at another time, so its count can differ by a few pages.": "Les pages que notre lecteur a lues sur ce site. Le test de santé lit le site à un autre moment : son nombre peut différer de quelques pages.",
+    "Pages the last health test read. The site map counts the pages our page reader read, at another time, so the two can differ by a few pages.": "Les pages lues par le dernier test de santé. Le plan du site compte les pages lues par notre lecteur, à un autre moment : les deux peuvent différer de quelques pages.", "Problems": "Problèmes", "whole-site": "site entier", "critical": "critique", "warning": "avertissement", "warnings": "avertissements",
     "to look at": "à regarder", "None found": "Aucun trouvé", "Not on Google": "Absentes de Google", "See them": "Les voir", "Every page checked is on Google": "Chaque page vérifiée est sur Google",
     "Problems by type": "Problèmes par type", "pages with each problem": "pages par problème", "No problems found.": "Aucun problème trouvé.", "Critical": "Critique", "Warning": "Attention", "Info": "Info",
     "Status": "État", "Sites online": "Sites en ligne", "offline": "hors ligne", "unknown": "inconnus", "All answering": "Tous répondent", "Online": "En ligne", "Offline": "Hors ligne", "Unknown": "Inconnu",

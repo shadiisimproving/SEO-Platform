@@ -101,6 +101,86 @@ def overview(engine, args) -> Report:
     return report
 
 
+# The summary PDF (expert test 2026-12-05: the full PDF of Queries & pages ran to 80 pages of rows). Two or three pages:
+# the headline numbers, why clicks changed, the findings to act on first, the biggest gainers and losers. The full report
+# stays one choice away ("overview").
+WHY_PARTS = {
+    "demand": ("More searches", "Fewer searches"), "ranking": ("Ranking higher", "Ranking lower"),
+    "appeal": ("More clicks at the same position", "Fewer clicks at the same position"), "new": ("New queries", "New queries"),
+    "lost": ("Lost queries", "Lost queries"), "hidden": ("Hidden searches", "Hidden searches"),
+}
+SUMMARY_FINDINGS = 8
+SUMMARY_QUERIES = 8
+SUMMARY_PAGES = 5
+
+
+def _why_table(engine, site_id) -> Table:
+    """Insights' split of the change in clicks, summed over the sites: each cause and its clicks, biggest first."""
+    from seo.insights import service
+
+    summary = service.listing(engine, site_id, "first", "open").get("summary") or {}
+    totals: dict[str, int] = {}
+    for change in summary.get("changes") or []:
+        for name, value in ((change.get("evidence") or {}).get("parts") or {}).items():
+            totals[name] = totals.get(name, 0) + int(round(value or 0))
+    rows = [{"reason": WHY_PARTS[name][0 if value > 0 else 1], "clicks": value} for name, value in totals.items() if name in WHY_PARTS and value]
+    rows.sort(key=lambda r: -abs(r["clicks"]))
+    return Table("why", "Why clicks changed", [C("reason", "Reason", "text", width=4, translate=True), C("clicks", "Clicks", "delta")], rows,
+                 empty="Insights hasn't split the change in clicks yet.",
+                 note="From Insights: its last 28 days against the 28 days before. The parts add up to the change in clicks.")
+
+
+def _top_findings_table(engine, site_id) -> Table:
+    from seo.insights import service
+
+    rows = (service.listing(engine, site_id, "first", "open").get("rows") or [])[:SUMMARY_FINDINGS]
+    columns = [
+        C("kind", "Finding", "text", width=2.6, get=lambda r: FINDING_NAMES.get(r.get("kind"), str(r.get("kind") or "").replace("_", " ").capitalize()), translate=True),
+        C("subject", "Subject", "text", width=4.6, get=lambda r: r.get("query") or r.get("page") or ""),
+        C("at_stake", "Clicks at stake", "int"),
+    ]
+    return Table("findings", "To do first", columns, rows, empty="No findings here.")
+
+
+def _movers_table(search, scope, dim: str, show: str, count: int, title: str) -> Table:
+    data = search.breakdown(scope, dim, show, limit=count)
+    first, kind = DIM_FIRST[dim]
+    columns = [C("name", first, kind, width=5.2), C("clicks", "Clicks", "int")]
+    if show in ("gaining", "losing"):
+        columns += [C("clicks_before", "Clicks before", "int"), C("clicks_change", "Change", "delta", get=lambda r: diff(r.get("clicks"), r.get("clicks_before")))]
+    columns.append(C("position", "Position", "position"))
+    return Table(f"{dim}_{show}", title, columns, (data.get("rows") or [])[:count])
+
+
+@view("overview-summary", "Search summary")
+def overview_summary(engine, args) -> Report:
+    from seo.metrics import search
+
+    full = overview(engine, args)
+    scope, _window = search.scope_for(engine, args)
+    report = Report("overview-summary", "Search summary", site=full.site, period=full.period, compare=full.compare)
+    report.tiles = full.tiles
+    report.charts = full.charts[:1]  # clicks, day by day: the impressions chart is in the full report
+    report.notes = list(full.notes)
+    site_id = args.get("site_id")
+    from seo.accounts import access  # a login with Search but not Insights gets the numbers and the movers only
+
+    if access.current().can("insights"):
+        report.tables.append(_why_table(engine, site_id))
+        report.tables.append(_top_findings_table(engine, site_id))
+    if scope.has_compare:
+        report.tables += [
+            _movers_table(search, scope, "query", "gaining", SUMMARY_QUERIES, "Queries gaining clicks"),
+            _movers_table(search, scope, "query", "losing", SUMMARY_QUERIES, "Queries losing clicks"),
+            _movers_table(search, scope, "page", "gaining", SUMMARY_PAGES, "Pages gaining clicks"),
+            _movers_table(search, scope, "page", "losing", SUMMARY_PAGES, "Pages losing clicks"),
+        ]
+    else:
+        report.tables += [_movers_table(search, scope, "query", "all", SUMMARY_QUERIES, "Top queries"), _movers_table(search, scope, "page", "all", SUMMARY_PAGES, "Top pages")]
+    report.notes.append("A summary: every query and page is in the full report and in the Excel file.")
+    return report
+
+
 GU_VERDICTS = {
     "lost": "Lost clicks", "gained": "Gained clicks", "normal": "Within your usual ups and downs", "season": "Probably the season",
     "little": "Too few clicks to tell", "early": "Too early to tell", "no_data": "No data from before it",

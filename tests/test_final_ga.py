@@ -78,7 +78,7 @@ def test_the_lead_rate_leaves_out_sites_that_record_no_key_event(engine, two_sit
 def test_the_exports_say_which_sites_are_left_out_of_the_rate(engine, two_sites):
     args = {"site_id": "all", "from": START.isoformat(), "to": END.isoformat(), "compare_from": BEFORE_START.isoformat(), "compare_to": BEFORE_END.isoformat()}
     report = registry.build(engine, "conversions", args)
-    assert next(t for t in report.tiles if "rate" in t.label).value == 0.1
+    assert next(t for t in report.tiles if "key event" in t.label).value == 0.1
     assert "Left out of the rate, no leads or key events recorded: noforms.example." in report.notes
     fmt.MISSING.clear()
     french = registry.build(engine, "conversions", args, "fr")
@@ -92,9 +92,9 @@ def test_the_exports_say_which_sites_are_left_out_of_the_rate(engine, two_sites)
 def test_a_key_event_rate_is_labelled_at_most_and_points_to_settings_sites(engine, two_sites):
     args = {"site_id": "all", "from": START.isoformat(), "to": END.isoformat()}
     report = registry.build(engine, "conversions", args)
-    assert [t.label for t in report.tiles] == ["Visits", "Key events", "Key event rate, at most"]
-    assert {c.label for tb in report.tables for c in tb.columns} >= {"Key event rate, at most"} and "Lead rate" not in {c.label for tb in report.tables for c in tb.columns}
-    assert any(n.startswith("Key event rate, at most: each key event counts as one visit") for n in report.notes)
+    assert [t.label for t in report.tiles] == ["Visits", "Key events", "Visits with a key event"]
+    assert {c.label for tb in report.tables for c in tb.columns} >= {"Visits with a key event"} and "Lead rate" not in {c.label for tb in report.tables for c in tb.columns}
+    assert any(n.startswith("Visits with a key event, at most: each key event counts as one visit") for n in report.notes)
     assert "Key events: every Google Analytics key event. Pick which ones are leads in Settings → Sites." in report.notes
     assert not any("Settings → Google Analytics" in n for n in report.notes)
 

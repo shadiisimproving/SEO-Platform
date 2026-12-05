@@ -24,6 +24,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import bindparam, text
 
 from seo.collectors.ga4 import LAYOUT, NO_CAMPAIGN, NOT_SET
+from seo.competitors import gap_relevance
 from seo.metrics import service as base
 from seo.serp.tools import NOT_CAPTURED, PRESENT
 
@@ -203,6 +204,18 @@ def _words(value: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]+", plain) if len(w) >= 3 and w not in _STOP}
 
 
+QUESTION_MAX_WORDS = 12  # a "question" longer than this is a chat message pasted in, not a search to win
+
+
+def junk_question(question: str) -> bool:
+    """Obvious junk in Copilot's question list (expert test 2026-12-05): no word that carries meaning, or a
+    whole chat message ("very well but they can say that every condition must be met...")."""
+    from seo.insights import words as topic_words  # noqa: PLC0415 - insights reads metrics
+
+    plain = (question or "").strip()
+    return not re.search(r"[^\W\d_]", plain) or not topic_words.tokens(plain) or len(plain.split()) > QUESTION_MAX_WORDS
+
+
 def match_page(question: str, candidates: list[dict]) -> dict | None:
     """The page Google already shows for this question: the same query first, else the query sharing most of its words.
     candidates: [{query, page, clicks, impressions}] from Search Console, best page per query."""
@@ -249,6 +262,21 @@ def _gsc_candidates(scope, site_id: int, start: date, end: date) -> list[dict]:
     return list(best.values())
 
 
+def _core_words(scope, site_id: int) -> set[str]:
+    with scope.engine.connect() as conn:
+        return gap_relevance.core_words(conn, [site_id])
+
+
+def _index_states(scope, site_id: int) -> dict[str, bool]:
+    """Google's index verdict per path of my site (Search Console, page by page): True on Google, False not."""
+    out: dict[str, bool] = {}
+    with scope.engine.connect() as conn:
+        for url, verdict in conn.execute(text("SELECT url, verdict FROM gsc_inspections WHERE site_id = :s AND verdict IS NOT NULL"), {"s": site_id}):
+            path = base._path(url)
+            out[path] = out.get(path) is True or verdict == "PASS"
+    return out
+
+
 def _copilot(scope, today: date, hosts: dict[int, str]) -> dict:
     rows = scope.fetch(
         "SELECT site_id, period_start, period_end, data, uploaded_at FROM clarity_reports WHERE site_id IN :sites AND kind = 'ai' "
@@ -273,13 +301,19 @@ def _copilot(scope, today: date, hosts: dict[int, str]) -> dict:
         queries = None
         if "queries" in data:
             candidates = _gsc_candidates(scope, site_id, start, end) if data["queries"] else []
+            core = _core_words(scope, site_id) if data["queries"] else set()
+            indexed = _index_states(scope, site_id) if data["queries"] else {}
             queries = []
             for q in data["queries"]:
+                if junk_question(q["query"]):
+                    continue  # obvious junk is dropped, never offered as a task
                 found = match_page(q["query"], candidates)
-                queries.append({
-                    "query": q["query"], "citations": q.get("citations"), "share": q.get("share"),
-                    "page": {"url": found["page"], "path": base._path(found["page"]), "query": found["query"], "match": found["match"]} if found else None,
-                })
+                page = {"url": found["page"], "path": base._path(found["page"]), "query": found["query"], "match": found["match"]} if found else None
+                if page is not None:
+                    page["indexed"] = indexed.get(page["path"])
+                # On topic: Google already shows a page of mine for exactly this search, or it shares a word with my topic.
+                topic = True if found and found["match"] == "exact" else gap_relevance.on_topic("", q["query"], core)
+                queries.append({"query": q["query"], "citations": q.get("citations"), "share": q.get("share"), "page": page, "on_topic": topic})
         sites.append({
             "site_id": site_id, "host": host, "period_start": start.isoformat(), "period_end": end.isoformat(), "uploaded_at": _iso(latest["uploaded_at"]),
             "citations": data.get("citations"), "share": data.get("share_of_authority"), "ai_referral_sessions": data.get("ai_referral_sessions"),
@@ -507,7 +541,7 @@ def next_actions(pages: list[dict], leads_set_up: bool, copilot: dict, aio: dict
                 kinds["cta"].append({"kind": "cta", "host": p["host"], "path": p["path"], "visits": p["sessions"], "key": f"ai|cta|{p['host']}|{p['path']}"})
     for site in copilot["sites"]:
         for q in sorted(site["queries"] or [], key=lambda q: (q["share"] if q["share"] is not None else 100, -(q["citations"] or 0))):
-            if q["share"] is not None and q["share"] < FAQ_SHARE_BELOW:
+            if q["share"] is not None and q["share"] < FAQ_SHARE_BELOW and q.get("on_topic") is not False:
                 kinds["faq"].append({"kind": "faq", "host": site["host"], "query": q["query"], "share": q["share"], "citations": q["citations"], "page": q["page"], "key": f"ai|faq|{site['host']}|{q['query'].lower()}"})
         for p in site["pages"]:
             if p["citations"] >= CLICK_MIN_CITATIONS and p["visits"] == 0 and not p.get("bing_visits"):
@@ -523,6 +557,22 @@ def next_actions(pages: list[dict], leads_set_up: bool, copilot: dict, aio: dict
             chosen.append(item)
     total = sum(len(v) for v in kinds.values())
     return [dict(item, rank=n + 1) for n, item in enumerate(chosen)], total
+
+
+def mark_not_indexed(scope, hosts: dict[int, str], actions: list[dict]) -> None:
+    """An action about a page Google hasn't indexed says so (expert test 2026-12-05: the first action pointed at a page
+    that isn't on Google, without a word): not_indexed True when Search Console's page check says it isn't."""
+    site_of = {host: site for site, host in hosts.items()}
+    states: dict[int, dict[str, bool]] = {}
+    for action in actions:
+        path = action.get("path") or (action.get("page") or {}).get("path")
+        site = site_of.get(action.get("host"))
+        if not path or site is None:
+            continue
+        if site not in states:
+            states[site] = _index_states(scope, site)
+        if states[site].get(path) is False:
+            action["not_indexed"] = True
 
 
 def _source_row(name: str, item: dict, past: dict | None, comparing: bool) -> dict:
@@ -627,6 +677,7 @@ def build(scope) -> dict:
     copilot = _copilot(scope, today, hosts)
     aio = _ai_overviews(scope, today)
     actions, action_count = next_actions(pages, leads_set_up, copilot, aio)
+    mark_not_indexed(scope, hosts, actions)
     return {
         **status, "period": period, "hid_rows": base._hidden(scope), "domains": sorted(domains),
         # Each rule says its kind: "ai_domain" (added to the AI list) or "ai_domain_off" (taken off it), which the

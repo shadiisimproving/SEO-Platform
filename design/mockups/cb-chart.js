@@ -12,7 +12,8 @@
      invert  true for a position (lower is better): the scale runs upside down
    CBChart.mini(now, was, { invert, fit })   the small graph on a number card: the same look, no axis, aria-hidden;
                                        fit: scale to the values' own range instead of from 0 (a score 91 → 95)
-   CBChart.path(values, X, Y)           the smooth path, for a screen that draws its own svg */
+   CBChart.path(values, X, Y)           the smooth path, for a screen that draws its own svg
+   Six points or fewer are drawn as straight segments with a dot on each point (CBChart.FEW_POINTS). */
 (() => {
   "use strict";
   const UI = () => window.UI;
@@ -43,6 +44,10 @@
     }
     return out;
   }
+  /* Few points (expert test 2026-12-05: a smooth curve through 4 weeks reads as data between them): straight segments,
+     with a dot on each point, so it's plain where the numbers are. */
+  const FEW_POINTS = 6;
+  const straight = (pts) => pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("") + (pts.length === 1 ? "h.01" : "");
   // Runs of known values: a null breaks the line (never drawn as 0).
   const runs = (vals, X, Y) => {
     const out = []; let run = [];
@@ -70,8 +75,10 @@
       ticks += `<span style="top:${((Y(v) / H) * 100).toFixed(2)}%">${esc(fmt(v))}</span>`;
     }
     const now = points.map((p) => p.now), was = points.map((p) => p.was);
-    const area = runs(now, X, Y).filter((r) => r.length > 1).map((r) => `${path(r)}L${r[r.length - 1][0].toFixed(1)} ${invert ? 0 : H}L${r[0][0].toFixed(1)} ${invert ? 0 : H}Z`).join("");
-    const line = (list) => runs(list, X, Y).map(path).join("");
+    const few = n <= FEW_POINTS, draw = few ? straight : path;
+    const area = runs(now, X, Y).filter((r) => r.length > 1).map((r) => `${draw(r)}L${r[r.length - 1][0].toFixed(1)} ${invert ? 0 : H}L${r[0][0].toFixed(1)} ${invert ? 0 : H}Z`).join("");
+    const line = (list) => runs(list, X, Y).map(draw).join("");
+    const pointDots = few ? now.map((v, i) => (v === null || v === undefined ? "" : `<i class="cbc-pt" style="left:${((X(i) / W) * 100).toFixed(2)}%;top:${((Y(v) / H) * 100).toFixed(2)}%"></i>`)).join("") : "";
     const hasWas = was.some((v) => v !== null && v !== undefined);
     const slot = W / n;
     const hits = points.map((p, i) => {
@@ -92,7 +99,7 @@
     return `<div class="cb-plot cbc" style="height:${height}px" role="img" aria-label="${esc(label)}">
       <div class="cb-ticks" aria-hidden="true">${ticks}</div>
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${fade(id, true)}${grid}
-        ${area ? `<path class="cbc-area" fill="url(#${id})" d="${area}"/>` : ""}${hasWas ? `<path class="cbc-was" d="${line(was)}"/>` : ""}<path class="cbc-now" d="${line(now)}"/>${hits}</svg>${mark}
+        ${area ? `<path class="cbc-area" fill="url(#${id})" d="${area}"/>` : ""}${hasWas ? `<path class="cbc-was" d="${line(was)}"/>` : ""}<path class="cbc-now" d="${line(now)}"/>${hits}</svg>${pointDots}${mark}
       <div class="cb-dates" aria-hidden="true">${dates}</div></div>`;
   }
 
@@ -112,7 +119,7 @@
     return `<svg class="cbc-mini" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${fade(id, false)}${area && !invert ? `<path class="cbc-area" fill="url(#${id})" d="${area}"/>` : ""}${b.some((v) => v !== null) ? `<path class="cbc-was" d="${line(b)}"/>` : ""}<path class="cbc-now" d="${line(a)}"/></svg>`;
   }
 
-  window.CBChart = { plot, mini, path: (values, X, Y) => runs(values, X, Y).map(path).join("") };
+  window.CBChart = { plot, mini, FEW_POINTS, straight, path: (values, X, Y) => runs(values, X, Y).map(path).join("") };
   window.FR = window.FR || {};
   if (window.FR.best === undefined) window.FR.best = "meilleur";
   if (window.FR.before === undefined) window.FR.before = "avant";

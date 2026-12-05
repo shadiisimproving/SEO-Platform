@@ -495,7 +495,7 @@
     if (simple()) return conversionsSimple();
     const entry = load("metrics/conversions");
     const blocked = stateCard(entry, "ga4");
-    const head = topbarFor("Conversions", "From visit to lead. Counts only, no personal data.", entry);
+    const head = topbarFor("Leads", "From visit to lead. Counts only, no personal data.", entry);
     if (blocked) return page(head, blocked);
     const d = entry.data;
     if (!d.sessions) return page(head, emptyCard(t("No data in this period."), `${t("Google Analytics has data through")} ${esc(d.through ? shortDay(d.through) : "—")}.`));
@@ -678,7 +678,7 @@
   const versus = (d, pick) => (d.compared ? pick(d.compared) : null);
   /* While key events are counted, a rate counts each key event as a visit with one, up to the visits: an upper bound of
      Google Analytics' own rate, which counts visits with at least one key event (final review N4). */
-  const rateInfo = (d) => (window.GA4W.keyEvents(d) || window.GA4W.mixed(d) ? ["Key event rate, at most: each key event counts as one visit, never more than the visits. Google Analytics' own rate counts visits with at least one key event, so it can be lower."] : "");
+  const rateInfo = (d) => (window.GA4W.keyEvents(d) || window.GA4W.mixed(d) ? ["Visits with a key event, at most: each key event counts as one visit, never more than the visits. Google Analytics' own rate counts visits with at least one key event, so it can be lower."] : "");
   const W = (english, d) => window.GA4W.word(english, d);
   const known = (v) => v !== null && v !== undefined;
   // Rows that open their side panel (row-panel.js): a click, or Enter on the focused row.
@@ -773,7 +773,7 @@
     const d = entry.data;
     const through = d?.through || (d?.period?.trimmed ? d.period.to : null);
     if (through) UI.range.end(UI.state.route, through);
-    const head = simpleHead("Conversions", entry, { source: { name: "Google Analytics", through }, info: ["From visit to lead, by channel and by page.", "Counts only: no personal data comes into this app.", d?.hid_rows && HID_TIP] });
+    const head = simpleHead("Leads", entry, { source: { name: "Google Analytics", through }, info: ["From visit to lead, by channel and by page.", "Counts only: no personal data comes into this app.", d?.hid_rows && HID_TIP] });
     const blocked = stateCard(entry, "ga4");
     if (blocked) return page(head, blocked);
     if (!d.sessions) return page(head, emptyCard(t("No data in this period."), `${t("Google Analytics has data through")} ${esc(d.through ? shortDay(d.through) : "—")}.`));
@@ -1217,7 +1217,7 @@
     "Last 12 months": "12 derniers mois", "Query": "Requête", "Change": "Évolution", "Queries gaining clicks": "Requêtes qui gagnent des clics", "Queries losing clicks": "Requêtes qui perdent des clics",
     "Pick a comparison above.": "Choisissez une comparaison en haut.", "No query gained clicks.": "Aucune requête n'a gagné de clics.", "No query lost clicks.": "Aucune requête n'a perdu de clics.", "Queries by position": "Requêtes par position",
     "Lags 2–3 days": "2 à 3 jours de retard",
-    "Key event rate, at most: each key event counts as one visit, never more than the visits. Google Analytics' own rate counts visits with at least one key event, so it can be lower.": "Taux d'événements clés, au plus : chaque événement clé compte pour une visite, jamais plus que les visites. Le taux de Google Analytics compte les visites avec au moins un événement clé : il peut être plus bas.",
+    "Visits with a key event, at most: each key event counts as one visit, never more than the visits. Google Analytics' own rate counts visits with at least one key event, so it can be lower.": "Visites avec un événement clé, au plus : chaque événement clé compte pour une visite, jamais plus que les visites. Le taux de Google Analytics compte les visites avec au moins un événement clé : il peut être plus bas.",
     "Visit and lead sources, from Google Analytics": "Sources des visites et des leads, d'après Google Analytics", "Visits": "Visites", "Leads": "Leads", "Lead rate": "Taux de lead", "Channels": "Canaux",
     "Visits by channel": "Visites par canal", "Every channel": "Tous les canaux", "Channel": "Canal", "Share": "Part", "Referring sites": "Sites référents", "Site": "Site", "No referring sites in this period.": "Aucun site référent sur cette période.",
     "Channel rules": "Règles de canaux", "Rename channels by source/medium (* = anything). Past days change too.": "Renommez les canaux par source/support (* = n'importe quoi). Les jours passés changent aussi.",

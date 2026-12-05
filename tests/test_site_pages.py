@@ -49,7 +49,9 @@ def test_list_joins_every_source(client, site):
     assert (visa["clicks"], visa["tasks_open"], visa["notes"], visa["backlinks"]) == (40, 1, 1, 1)
     assert (tax["backlinks"], tax["indexed"], tax["tasks_open"]) == (0, False, 0)  # a lost link doesn't count
     assert data["pages"][0]["path"] == "/visa/"  # most clicks first
+    sources = data["summary"].pop("sources")  # each other page count, named by where it comes from (seo/pages/counts.py)
     assert data["summary"] == {"pages": 2, "with_clicks": 2, "not_indexed": 1, "open_tasks": 1, "losing": 0}
+    assert (sources["gsc"], sources["on_google"], sources["reader"]) == (2, 1, None)
     assert data["compared"] is False and visa["change"] is None  # no period before asked: nothing compared
 
 

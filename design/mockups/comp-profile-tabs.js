@@ -326,7 +326,7 @@
     const yours = COMP.who("you", COMP.site?.()?.host || S.p?.site?.host, t("Your page"));
     // Change: the owner picks the page of theirs to compare with, saved as a pair that rankings won't replace (2026-11-13).
     const change = `<button type="button" class="link-btn small pt-mine-pick" data-pt-mine-pick="${esc(g.url)}" aria-label="${esc(fill(m ? "Change your page compared with {page}" : "Pick your page compared with {page}", { page: g.title || COMP.shortUrl(g.url) }))}">${t(m ? "Change page" : "Pick a page")}</button>`;
-    if (!m) return `<p class="pt-qside-lab">${yours} ${change}</p><p class="small sec">${t(showMine ? "None yet." : "Not read yet")}</p>`;
+    if (!m) return `<p class="pt-qside-lab">${yours} ${change}</p><p class="small sec">${t(showMine ? "No close page yet." : "Not read yet")}</p>`;
     const [word, tip] = MATCH[m.how] || MATCH.topic;
     const asks = !m.read ? t("Not read yet") : list.length ? "" : t("No questions.");
     return `<p class="pt-qside-lab">${yours} <span class="tag pt-mark" data-tip="${esc(t(tip))}">${t(word)}</span> ${change}</p>
@@ -910,7 +910,7 @@
     "Change page": "Changer de page", "Pick a page": "Choisir une page", "Change your page compared with {page}": "Changer votre page comparée à {page}", "Pick your page compared with {page}": "Choisir votre page comparée à {page}", "Your page to compare": "Votre page à comparer", "Search your pages, or type an address on {host}": "Cherchez parmi vos pages, ou saisissez une adresse sur {host}", "Saved as a pair: rankings won't replace it.": "Enregistrée comme paire : les positions ne la remplaceront pas.", "Pick one of your pages, or type its address.": "Choisissez une de vos pages, ou saisissez son adresse.", "Saved. Rankings won't replace it.": "Enregistré. Les positions ne le remplaceront pas.",
     "Their questions": "Leurs questions", "Your page": "Votre page", "Paired": "Associée", "Same keyword": "Même mot-clé", "Closest topic": "Sujet le plus proche",
     "You paired these two in Page vs page.": "Vous avez associé ces deux pages dans Page contre page.", "Both pages rank for the same keyword.": "Les deux pages se positionnent sur le même mot-clé.", "Best guess: main headings share the most words.": "Estimation : leurs titres principaux ont le plus de mots en commun.",
-    "None yet.": "Aucune pour l'instant.", "Not read yet": "Pas encore lue", "No questions.": "Aucune question.",
+    "None yet.": "Aucune pour l'instant.", "No close page yet.": "Pas encore de page proche.", "Not read yet": "Pas encore lue", "No questions.": "Aucune question.",
     "Select {page}": "Sélectionner {page}", "Add a note": "Ajouter une note", "Your note": "Votre note", "Saved with it": "Enregistré avec", "Save note": "Enregistrer la note",
     "One note on this page": "Une note sur cette page", "One note per page, {n} pages": "Une note par page, {n} pages", "Note saved on {n} page.": "Note enregistrée sur {n} page.", "Note saved on {n} pages.": "Note enregistrée sur {n} pages.",
     "Their page: {title}": "Leur page : {title}", "Your page: {title}": "Votre page : {title}", "Your page: none yet": "Votre page : aucune pour l'instant", "The note didn't save. Your text is still here.": "La note n'a pas été enregistrée. Votre texte est toujours là.",

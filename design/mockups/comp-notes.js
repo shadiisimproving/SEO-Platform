@@ -22,7 +22,7 @@
   const DRAFTS_KEY = "note-drafts", SAMPLE_KEY = "notes-sample", TAB = "tab", ALL_NOTES = "*";
   // The same list as notes.SCREENS on the server: the side menu's screens.
   const SCREEN_NAMES = {
-    today: "Today", channels: "Channels", conversions: "Conversions", content: "Content", overview: "Overview", pages: "Pages", keywords: "Keywords", competitors: "Competitors",
+    today: "Today", channels: "Channels", conversions: "Leads", content: "Content", overview: "Overview", pages: "Pages", keywords: "Keywords", competitors: "Competitors",
     ai: "AI search", ads: "Google Ads", tasks: "Tasks", backlinks: "Backlinks", resources: "Resources", health: "Site health", settings: "Settings",
   };
 

@@ -243,6 +243,7 @@ html[data-simple="1"] #topbar .head-line .ov-trust .brand-mention { display: inl
 .ov-updates { margin-bottom: 14px; }
 .gu-empty { padding: 0 18px 16px; margin: 0; }
 .gu-rows { list-style: none; margin: 0; padding: 0; }
+.gu-all { padding: 8px 18px 14px; }
 .gu-row { border-top: 1px solid var(--line); }
 .gu-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) 130px; gap: 8px 18px; align-items: center; padding: 12px 18px; }
 .gu-title { font-weight: 600; color: var(--text); text-decoration: none; }

@@ -30,7 +30,7 @@ from seo.core.errors import Refused
 # and a person with chosen access only gets their own account there.
 SECTIONS = (
     ("today", "Today", ""),
-    ("channels", "Channels", "Traffic"), ("conversions", "Conversions", "Traffic"), ("content", "Content", "Traffic"),
+    ("channels", "Channels", "Traffic"), ("conversions", "Leads", "Traffic"), ("content", "Content", "Traffic"),
     ("overview", "Overview", "Search"), ("pages", "Pages", "Search"), ("map", "Site map", "Search"), ("insights", "Insights", "Search"), ("keywords", "Keywords", "Search"),
     ("competitors", "Competitors", "Search"), ("ai", "AI search", "Search"),
     ("ads", "Google Ads", "Ads"),

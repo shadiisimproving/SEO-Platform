@@ -188,3 +188,7 @@
 }
 @media (max-width: 420px) { .tk-q { padding: 0 6px; gap: 3px; } }
 .tk-done-more { align-self: center; margin-top: 2px; }
+
+/* A due date in the past: allowed, and said under the field (expert test 2026-12-05). */
+.tk-due-past { display: block; margin-top: 4px; font-size: 12px; color: var(--warn-t); }
+.tk-due-past[hidden] { display: none; }

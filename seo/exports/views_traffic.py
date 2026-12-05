@@ -48,9 +48,9 @@ def _day(value) -> str:
 
 
 MIXED_WORDS = {"Leads": "Leads and key events", "Lead rate": "Lead rate, at most"}
-KEY_EVENT_WORDS = {"Leads": "Key events", "Lead rate": "Key event rate, at most", "Leads by channel": "Key events by channel", "Leads change": "Key events change"}
+KEY_EVENT_WORDS = {"Leads": "Key events", "Lead rate": "Visits with a key event", "Leads by channel": "Key events by channel", "Leads change": "Key events change"}
 # While key events are counted, a rate is an upper bound of Google Analytics' own (final review N4).
-AT_MOST = "Key event rate, at most: each key event counts as one visit, never more than the visits. Google Analytics' own rate counts visits with at least one key event, so it can be lower."
+AT_MOST = "Visits with a key event, at most: each key event counts as one visit, never more than the visits. Google Analytics' own rate counts visits with at least one key event, so it can be lower."
 
 
 def _relabel(report: Report, words: dict) -> None:
@@ -133,13 +133,13 @@ def channels(engine, args) -> Report:
     return report
 
 
-@view("conversions", "Conversions")
+@view("conversions", "Leads")
 def conversions(engine, args) -> Report:
     from seo.metrics import service
 
     scope = _scope(engine, args)
     data = service.conversions(scope)
-    report = _report(engine, args, scope, "conversions", "Conversions")
+    report = _report(engine, args, scope, "conversions", "Leads")
     report.tiles = [Tile("Visits", data.get("sessions"), "int"), Tile("Leads", data.get("leads"), "float"), Tile("Lead rate", data.get("rate"), "pct")]
     funnel = data.get("funnel") or []
     if funnel:
