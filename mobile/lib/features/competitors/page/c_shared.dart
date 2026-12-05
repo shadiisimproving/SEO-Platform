@@ -1,4 +1,3 @@
-import 'dart:convert';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +9,9 @@ import '../../../i18n/words.dart';
 import '../../../theme/theme.dart';
 import '../../../widgets/logos.dart';
 import '../../../widgets/sheets.dart';
+import '../../../core/text.dart' show shortUrl, engineName, textItems, wordsOf;
+export '../../../core/text.dart' show asMap, shortUrl, readable, engineNames, engineName, textItems, wordsOf;
+export '../../../widgets/common.dart' show SubHead;
 
 /// Words and facts of a competitor's page, ported from design/mockups/comp-list.js (KINDS, shortChange, changeDetail,
 /// pageDetails, moveDetails) so the phone says exactly what the web says.
@@ -32,11 +34,6 @@ bool known(Object? v) => v != null && v != '' && !(v is List && v.isEmpty);
 /// "#3", or ">10" past the checked depth (COMP.pos).
 String posText(num? n, [num? depth]) => n == null ? '>${Fmt.n(depth ?? 10)}' : '#${Fmt.pos(n)}';
 
-String shortUrl(String? url) {
-  final s = (url ?? '').replaceFirst(RegExp(r'^https?://(www\.)?'), '').replaceFirst(RegExp(r'/$'), '');
-  return s.isEmpty ? '/' : s;
-}
-
 /// The address's path ("/guide/brew"), as the timeline shows it.
 String urlPath(String? url) {
   final u = Uri.tryParse(url ?? '');
@@ -44,16 +41,6 @@ String urlPath(String? url) {
   final p = '${u.path}${u.hasQuery ? '?${u.query}' : ''}';
   return p.isEmpty ? '/' : p;
 }
-
-/// A title saved as question marks (a script the database couldn't keep) says nothing (COMP.readable).
-String readable(String? text) {
-  final s = text ?? '';
-  final marks = '?'.allMatches(s).length;
-  return RegExp(r'\?{2,}').hasMatch(s) && marks > s.replaceAll(RegExp(r'[\s?]'), '').length ? '' : s;
-}
-
-const engineNames = {'google': 'Google', 'bing': 'Bing', 'duckduckgo': 'DuckDuckGo', 'yandex': 'Yandex'};
-String engineName(String? id) => engineNames[id] ?? (id ?? '');
 
 String deviceWord(String? d) => d == 'mobile' ? tr('Mobile') : (d == 'desktop' ? tr('Desktop') : (d ?? ''));
 
@@ -96,28 +83,6 @@ String kindShort(String kind) {
   return trc('Changed|change');
 }
 
-/// h1, headings and schema come as JSON lists.
-List<String>? asList(Object? value) {
-  if (value is List) return listItems(value);
-  if (value is! String || !RegExp(r'^\s*\[').hasMatch(value)) return null;
-  try {
-    final parsed = jsonDecode(value);
-    return parsed is List ? listItems(parsed) : null;
-  } catch (_) {
-    return null;
-  }
-}
-
-List<String> listItems(List items) => [
-      for (final item in items)
-        if ((item is List && item.isNotEmpty ? '${item.last}' : (item is String ? item : '$item')).isNotEmpty) item is List && item.isNotEmpty ? '${item.last}' : (item is String ? item : '$item'),
-    ];
-
-int? wordsOf(Object? v) {
-  final m = RegExp(r'^(\d+) words$').firstMatch('${v ?? ''}');
-  return m == null ? null : int.parse(m.group(1)!);
-}
-
 String signed(num n) => '${n > 0 ? '+' : n < 0 ? '−' : '±'}${Fmt.n(n.abs())}';
 
 /// One short "what changed" in plain words (comp-list.js shortChange).
@@ -133,7 +98,7 @@ String shortChange(Map<String, dynamic> e) {
     return tr('Content changed');
   }
   if (kind == 'headings' || kind == 'h1' || kind == 'schema') {
-    final was = asList(e['before']) ?? const [], now = asList(e['after']) ?? const [];
+    final was = textItems(e['before']) ?? const [], now = textItems(e['after']) ?? const [];
     final added = now.where((x) => !was.contains(x)).length, gone = was.where((x) => !now.contains(x)).length;
     final one = kind == 'schema' ? '{n} structured data type' : '{n} heading';
     final other = kind == 'schema' ? '{n} structured data types' : '{n} headings';
@@ -185,7 +150,7 @@ class ChangeDetail extends StatelessWidget {
         return Text(trf('{from} → {to} words', {'from': Fmt.n(a), 'to': Fmt.n(b)}) + touched, style: TextStyle(fontSize: 13.5, color: c.text, fontFeatures: const [FontFeature.tabularFigures()]));
       }
     }
-    final was = asList(e['before']), now = asList(e['after']);
+    final was = textItems(e['before']), now = textItems(e['after']);
     if (was != null || now != null) {
       final before = was ?? const <String>[], after = now ?? const <String>[];
       final added = after.where((x) => !before.contains(x)).toList(), gone = before.where((x) => !after.contains(x)).toList();
@@ -383,17 +348,6 @@ class PosText extends StatelessWidget {
   }
 }
 
-/// A section heading inside a detail page.
-class SubHead extends StatelessWidget {
-  const SubHead(this.text, {super.key});
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-        child: Semantics(header: true, child: Text(text, style: Theme.of(context).textTheme.titleMedium)),
-      );
-}
-
 /// An icon + text line (the reading notes), toned by kind.
 class ToneLine extends StatelessWidget {
   const ToneLine(this.kind, this.text, {super.key, this.spin = false});
@@ -431,5 +385,5 @@ extension CJ on Map<String, dynamic> {
   List<Map<String, dynamic>> ms(String k) => [for (final x in l(k)) (x as Object?).map];
 }
 
-/// Any value as a map (list items).
-Map<String, dynamic> asMap(Object? v) => v.map;
+/// Space around this area's section headings (`SubHead`), as before they moved to the toolkit.
+const compHeadPad = EdgeInsets.fromLTRB(16, 14, 16, 4);

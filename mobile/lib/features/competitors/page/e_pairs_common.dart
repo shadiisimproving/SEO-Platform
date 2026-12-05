@@ -6,6 +6,8 @@ import '../../../core/load.dart';
 import '../../../i18n/words.dart';
 import '../../../theme/theme.dart';
 import '../comp_common.dart';
+import '../../../core/text.dart' show shortUrl;
+export '../../../core/text.dart' show shortUrl;
 
 /// Page vs page: the rules the web's comp-pairs.js uses, shared by the list, the comparison and the forms.
 
@@ -40,11 +42,6 @@ String pathOf(String? url) {
   if (u == null || u.host.isEmpty) return shortUrl(url);
   final p = '${u.path.isEmpty ? '/' : u.path}${u.hasQuery ? '?${u.query}' : ''}';
   return p;
-}
-
-String shortUrl(String? url) {
-  final s = (url ?? '').replaceFirst(RegExp(r'^https?://(www\.)?'), '').replaceFirst(RegExp(r'/$'), '');
-  return s.isEmpty ? '/' : s;
 }
 
 /// A position: "#5", or ">10" when it isn't in the results checked.

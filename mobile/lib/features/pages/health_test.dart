@@ -707,10 +707,10 @@ class _HealthTestViewState extends ConsumerState<HealthTestView> {
         ),
         if (_linksAll) ...[
           if (r.l('orphans').isNotEmpty) ...[
-            SubHead(tr('Linked from nowhere')),
+            SubHead(compact: true, padding: pagesHeadPad, tr('Linked from nowhere')),
             for (final u in r.l('orphans')) Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: LinkText('$u', text: pathOnly('$u'))),
           ],
-          SubHead(tr('Links in per page')),
+          SubHead(compact: true, padding: pagesHeadPad, tr('Links in per page')),
           GrowingList<Map<String, dynamic>>(items: every, row: (ctx, p, _) => row(p, clicks: false)),
           if ((r.n('pages_read') ?? 0) > every.length) Quiet(trf('{sent} of {total}, fewest links in first', {'sent': Fmt.n(every.length), 'total': Fmt.n(r.n('pages_read'))})),
           if (r['sitemap_cut'] == true) Quiet(tr('Sitemap only partly read: list may be incomplete.')),
@@ -803,7 +803,7 @@ class AlertBanner extends StatelessWidget {
         const SizedBox(height: 4),
         Text(alertTitle(a, Words.lang, tr), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
         if (dt.l('worse').isNotEmpty) ...[
-          SubHead(tr('What got worse'), padding: const EdgeInsets.only(top: 10, bottom: 4)),
+          SubHead(compact: true, tr('What got worse'), padding: const EdgeInsets.only(top: 10, bottom: 4)),
           for (final w in dt.ms('worse'))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
@@ -814,7 +814,7 @@ class AlertBanner extends StatelessWidget {
             ),
         ],
         if (dt.l('site').isNotEmpty) ...[
-          SubHead(tr("What's wrong"), padding: const EdgeInsets.only(top: 10, bottom: 4)),
+          SubHead(compact: true, tr("What's wrong"), padding: const EdgeInsets.only(top: 10, bottom: 4)),
           for (final code in dt.l('site')) Text(tr(siteWords['$code'] ?? '$code'), style: TextStyle(color: c.text2)),
         ],
         if (a['kind'] == 'health_failed') Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr("The test couldn't finish. Press Refresh."), style: TextStyle(color: c.text2))),

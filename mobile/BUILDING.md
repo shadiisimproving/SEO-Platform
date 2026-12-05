@@ -38,8 +38,9 @@ Plan: `~/.claude/plans/plan-seo-command-center-flutter-mobile-app-2026-12-01.md`
 - `core/poll.dart`: `poll(path, done: …)` for long jobs (refresh runs, crawls, audits, AI runs, batches).
 - `core/files.dart`: `pickFiles()`, `downloadFile()`, `openLink()`, `shareText()`.
 - `core/format.dart`: `Fmt.n`, `Fmt.pct`, `Fmt.pos`, `Fmt.compact`, `Fmt.day`, `Fmt.dayShort`, `Fmt.range`, `Fmt.ago`; `Day`.
+- `core/text.dart`: `asMap`/`asList`/`asNum`/`asStr`, `dec1`, `shortUrl`, `wordsOf`, `readable`, `engineName`, `textItems`.
 - `widgets/common.dart`: `Panel`, `PanelHead`, `PageTitle`, `Change`, `Who`, `ChipRow`/`ChipItem`, `Loading`, `Empty`,
-  `Failed`, `toast`, `TapTip`.
+  `Failed`, `toast`, `TapTip`, `SubHead` (section heading: `count`, `trailing`, `padding`, `compact`), `NumGrid` (cards two by two).
 - `widgets/lists.dart`: `SearchField`, `SortButton`/`SortOption`/`SortState`, `GrowingList`, `SelectionBar`, `RowTile`,
   `BigNumber`, `Facts`.
 - `widgets/sheets.dart`: `openSheet`, `confirmSpend` (always before paid credits), `confirmAction`, `askText`, `pickOne`,

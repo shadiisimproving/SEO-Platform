@@ -281,7 +281,7 @@ class _SiteAuditViewState extends ConsumerState<SiteAuditView> {
     return Panel(
       padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SubHead(tr('Audit a website'), padding: const EdgeInsets.fromLTRB(0, 10, 0, 8)),
+        SubHead(compact: true, tr('Audit a website'), padding: const EdgeInsets.fromLTRB(0, 10, 0, 8)),
         DropdownButtonFormField<String>(
           initialValue: _pick,
           isExpanded: true,
@@ -675,7 +675,7 @@ class AuditPageScreen extends ConsumerWidget {
               if (d.l('microdata').isNotEmpty) FactRow(tr('Microdata'), Text(d.l('microdata').join(', '))),
             ],
             if (d.l('hreflang').isNotEmpty) ...[
-              const SubHead('hreflang'),
+              const SubHead(compact: true, padding: pagesHeadPad, 'hreflang'),
               for (final h in d.ms('hreflang'))
                 FactRow(h.s('code') ?? '', Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if (h.s('url') != null) link(h.s('url')!),

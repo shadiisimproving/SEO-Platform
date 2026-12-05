@@ -14,6 +14,8 @@ import '../../i18n/words.dart';
 import '../../theme/theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/logos.dart';
+export '../../core/text.dart' show asMap;
+export '../../widgets/common.dart' show SubHead;
 
 /// Pieces AI search and Settings share. Some are missing from the toolkit (a number card, a status pill, a copy row, a list of
 /// steps, a ring of marks): they live here until they move to lib/widgets.
@@ -360,22 +362,6 @@ class StepsList extends StatelessWidget {
   }
 }
 
-/// A card's heading inside a page (smaller than the page title).
-class SubHead extends StatelessWidget {
-  const SubHead(this.text, {super.key, this.trailing, this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 8)});
-  final String text;
-  final Widget? trailing;
-  final EdgeInsets padding;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: padding,
-        child: Row(children: [
-          Expanded(child: Semantics(header: true, child: Text(text, style: Theme.of(context).textTheme.titleMedium))),
-          ?trailing,
-        ]),
-      );
-}
-
 /// The info (i) button: its sentences in a sheet (the web's UI.info, which is a hover there).
 class InfoButton extends StatelessWidget {
   const InfoButton(this.lines, {super.key, this.title});
@@ -538,9 +524,6 @@ class LabeledField extends StatelessWidget {
 
 /// Reads a GET answer once (for pages that need it inside callbacks): the cached one when it's there.
 Future<Object?> readOnce(WidgetRef ref, Req req) => ref.read(apiGet(req).future);
-
-/// A server answer (typed dynamic by Api) as a map the Json getters work on.
-Map<String, Object?> asMap(Object? v) => v.map;
 
 /// Back to where the person came from; a page opened straight from its address goes back to Settings.
 void leave(BuildContext context, [String fallback = '/more/settings']) {

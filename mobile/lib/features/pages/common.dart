@@ -16,6 +16,9 @@ import '../../widgets/lists.dart';
 import '../../widgets/logos.dart';
 import '../../widgets/sheets.dart';
 import '../common/note_sheet.dart';
+import '../../core/text.dart' show asMap, asList, asNum, asStr;
+export '../../core/text.dart' show asMap, asList, asNum, asStr;
+export '../../widgets/common.dart' show SubHead;
 
 /// Pieces shared by the Pages area's screens (Pages, Content, Site map, Site health). Some could move to the toolkit:
 /// [StatusTag], [Kpi]/[KpiGrid], [NoteBox], [NotesList], [RelatedTasks], [PageThumb], [SubTabs].
@@ -219,22 +222,6 @@ class NoteBox extends StatelessWidget {
       ]),
     );
   }
-}
-
-/// A small heading inside a card ("Searches that bring it").
-class SubHead extends StatelessWidget {
-  const SubHead(this.text, {super.key, this.trailing, this.padding = const EdgeInsets.fromLTRB(14, 14, 14, 6)});
-  final String text;
-  final Widget? trailing;
-  final EdgeInsets padding;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: padding,
-        child: Row(children: [
-          Expanded(child: Text(text, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: C.of(context).text))),
-          ?trailing,
-        ]),
-      );
 }
 
 /// A quiet line of text inside a card.
@@ -442,7 +429,7 @@ class NotesList extends ConsumerWidget {
     final c = C.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (title != null)
-        SubHead(title!, trailing: canEdit ? TextButton.icon(
+        SubHead(compact: true, padding: pagesHeadPad, title!, trailing: canEdit ? TextButton.icon(
           icon: const Icon(LucideIcons.plus, size: 16),
           label: Text(tr('Add a note')),
           onPressed: () async {
@@ -580,11 +567,6 @@ class RelatedTasks extends ConsumerWidget {
 // The toolkit's Json extension can't be used on a Map (Map.map wins) nor on dynamic values (extensions don't apply), so
 // this area reads answers with these: r.n('clicks'), r.s('title'), r.m('summary'), r.l('pages'), asMap(x).
 
-Map<String, dynamic> asMap(Object? x) => x is Map ? x.cast<String, dynamic>() : const {};
-List<dynamic> asList(Object? x) => x is List ? x : const [];
-num? asNum(Object? x) => x is num ? x : (x is String ? num.tryParse(x) : null);
-String? asStr(Object? x) => x == null ? null : '$x';
-
 extension JsonMap on Map<String, dynamic> {
   num? n(String k) => asNum(this[k]);
   int? i(String k) => asNum(this[k])?.toInt();
@@ -594,3 +576,6 @@ extension JsonMap on Map<String, dynamic> {
   List<Map<String, dynamic>> ms(String k) => [for (final x in asList(this[k])) asMap(x)];
   bool y(String k) => this[k] == true;
 }
+
+/// Space around this area's section headings (`SubHead`), as before they moved to the toolkit.
+const pagesHeadPad = EdgeInsets.fromLTRB(14, 14, 14, 6);

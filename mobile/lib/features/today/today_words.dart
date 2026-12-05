@@ -3,15 +3,12 @@ import 'package:intl/intl.dart';
 import '../../core/format.dart';
 import '../../core/load.dart';
 import '../../i18n/words.dart';
+import '../../core/text.dart' show asMap, asList, asNum, asStr;
+export '../../core/text.dart' show asMap, asList, asNum, asStr;
 
 /// Today's words, the same rules as the web's today-live.js and today-view.js.
 
-/// Server answers are untyped: these read them safely (extensions don't reach `dynamic`).
-Map<String, dynamic> asMap(Object? x) => x.map;
-List<dynamic> asList(Object? x) => x.list;
-num? asNum(Object? x) => x.number;
 int? asInt(Object? x) => x.integer;
-String? asStr(Object? x) => x.str;
 
 /// A sentence the server sends as an English key and its values ([key, {values}]): put into the reader's language, then
 /// filled in. Without one, the stored English title goes through [oldWords] (alerts saved before the keys existed).

@@ -415,7 +415,7 @@ class _SiteMapScreenState extends ConsumerState<SiteMapScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SubHead(tr('Where the pages sit'), padding: const EdgeInsets.fromLTRB(0, 10, 0, 8)),
+                SubHead(compact: true, tr('Where the pages sit'), padding: const EdgeInsets.fromLTRB(0, 10, 0, 8)),
                 ExcludeSemantics(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(99),

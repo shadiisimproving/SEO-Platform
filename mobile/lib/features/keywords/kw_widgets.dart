@@ -11,6 +11,7 @@ import '../../theme/theme.dart';
 import '../../widgets/logos.dart';
 import '../../widgets/sheets.dart';
 import 'kw_places.dart';
+export '../../widgets/common.dart' show SubHead;
 
 /// Small pieces the Keywords screens share. Written here because the toolkit has no segmented switch, place picker,
 /// pill tag or page link yet (said in the area's report so they can move to lib/widgets).
@@ -283,21 +284,6 @@ class NoteLine extends StatelessWidget {
   }
 }
 
-/// A small section heading inside a sheet or a detail page.
-class SubHead extends StatelessWidget {
-  const SubHead(this.text, {super.key, this.trailing});
-  final String text;
-  final Widget? trailing;
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
-        child: Row(children: [
-          Expanded(child: Semantics(header: true, child: Text(text, style: Theme.of(context).textTheme.titleMedium))),
-          ?trailing,
-        ]),
-      );
-}
-
 /// A position over time, drawn as the web draws it (keywords-real.js chart / dateChart): 1 at the top, whole-number
 /// lines in even steps from 1, straight segments, a gap where a check didn't find the site (never a made-up number),
 /// and one dot per check when [dots]. The toolkit's LineArea smooths and labels decimals, which suits traffic, not ranks.
@@ -376,3 +362,6 @@ class PosChart extends StatelessWidget {
     );
   }
 }
+
+/// Space around this area's section headings (`SubHead`), as before they moved to the toolkit.
+const kwHeadPad = EdgeInsets.fromLTRB(16, 14, 8, 6);

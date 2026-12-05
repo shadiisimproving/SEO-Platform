@@ -396,7 +396,7 @@ class _ContentPieceScreenState extends ConsumerState<ContentPieceScreen> {
             Panel(
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                SubHead(tr('What you track'), padding: const EdgeInsets.fromLTRB(0, 10, 0, 8)),
+                SubHead(compact: true, tr('What you track'), padding: const EdgeInsets.fromLTRB(0, 10, 0, 8)),
                 TextField(controller: _query, decoration: InputDecoration(labelText: tr('Target query'), hintText: r['query_from'] == 'search_console' ? r.s('query') : tr('Type or pick a search'))),
                 Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr("Left empty, Search Console's top search for the page is used."), style: TextStyle(fontSize: 12.5, color: c.muted))),
                 Loaded(pieceReq, blocks: 0, data: (pr) {

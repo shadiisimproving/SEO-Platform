@@ -75,7 +75,7 @@ class SearchDetailPage extends ConsumerWidget {
                   ),
               ]),
               children: [
-                NumGrid(cards: [
+                NumWrap(cards: [
                   NumCard(label: tr('Clicks'), value: Fmt.n(t['clicks'].number)),
                   NumCard(label: tr('Impressions'), value: Fmt.n(t['impressions'].number)),
                   NumCard(label: tr('Click rate'), value: ratePct(t['click_rate'].number)),
@@ -131,7 +131,7 @@ class SearchDetailPage extends ConsumerWidget {
       sub: Text([tr(dim == 'country' ? 'Country' : 'Device'), ref.watch(periodProvider).label].join(' · ')),
       children: [
         if (dim == 'country') Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: Flag(twoLetters(value), size: 28)),
-        NumGrid(cards: [
+        NumWrap(cards: [
           NumCard(label: tr('Clicks'), value: Fmt.n(n('clicks')), change: ChangePill(now: n('clicks'), before: n('clicks_before')), sub: n('clicks_before') == null ? null : '${Fmt.n(n('clicks_before'))} → ${Fmt.n(n('clicks'))}'),
           NumCard(label: tr('Impressions'), value: Fmt.n(n('impressions')), change: ChangePill(now: n('impressions'), before: n('impressions_before'))),
           NumCard(label: tr('Click rate'), value: ratePct(n('click_rate'))),

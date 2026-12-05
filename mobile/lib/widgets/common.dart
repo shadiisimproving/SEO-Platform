@@ -40,7 +40,7 @@ class PanelHead extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 10, 6, 2),
       child: Row(children: [
         Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
-        if (trailing != null) trailing!,
+        ?trailing,
         if (action != null) TextButton(onPressed: onAction, child: Text(action!)),
       ]),
     );
@@ -253,4 +253,63 @@ class TapTip extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => Tooltip(message: message, triggerMode: TooltipTriggerMode.tap, showDuration: const Duration(seconds: 4), child: child);
+}
+
+/// A section heading inside a screen, with an optional count pill and something on the right (a button, a menu).
+/// `compact` is the smaller bold heading the Pages area uses. Screen readers hear it as a heading.
+class SubHead extends StatelessWidget {
+  const SubHead(this.text, {super.key, this.trailing, this.count, this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 8), this.compact = false});
+  final String text;
+  final Widget? trailing;
+  final num? count;
+  final EdgeInsets padding;
+  final bool compact;
+  @override
+  Widget build(BuildContext context) {
+    final c = C.of(context);
+    final style = compact ? TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.text) : Theme.of(context).textTheme.titleMedium;
+    final title = Semantics(header: true, child: Text(text, style: style));
+    return Padding(
+      padding: padding,
+      child: Row(children: [
+        Expanded(
+          child: count == null
+              ? title
+              : Row(children: [
+                  Flexible(child: title),
+                  Container(
+                    margin: const EdgeInsets.only(left: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                    decoration: BoxDecoration(color: c.track, borderRadius: BorderRadius.circular(99)),
+                    child: Text(Fmt.n(count), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.text2)),
+                  ),
+                ]),
+        ),
+        ?trailing,
+      ]),
+    );
+  }
+}
+
+/// Number cards two by two; the two cards of a row get the same height.
+class NumGrid extends StatelessWidget {
+  const NumGrid(this.cards, {super.key});
+  final List<Widget> cards;
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    for (var i = 0; i < cards.length; i += 2) {
+      rows.add(Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: cards[i]),
+            const SizedBox(width: 8),
+            Expanded(child: i + 1 < cards.length ? cards[i + 1] : const SizedBox()),
+          ]),
+        ),
+      ));
+    }
+    return Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 4), child: Column(children: rows));
+  }
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/format.dart';
 import '../../core/load.dart';
 import '../../i18n/words.dart';
+export '../../core/text.dart' show dec1;
 
 /// What every Keywords screen shares, read the same way as the web's design/mockups/keywords-real.js: the engines, a
 /// keyword row and its engine views (seo/serp/rankings.py), and the one rule for Up and Down (seo/serp/moves.py).
@@ -163,8 +164,6 @@ String pageLabel(String? url) {
   final p = shortPath(url);
   return p == '/' ? tr('Home page') : p;
 }
-
-String dec1(num? v) => v == null ? '—' : Fmt.n((v * 10).round() / 10, decimals: (v * 10).round() % 10 == 0 ? 0 : 1);
 
 /// A server sentence is English: each one is translated when known, and stays readable when not.
 String sentences(String text) => text.split(RegExp(r'(?<=\.)\s+')).map(tr).join(' ');

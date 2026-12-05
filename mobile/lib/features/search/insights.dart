@@ -159,7 +159,7 @@ class _InsightsState extends ConsumerState<InsightsScreen> with AutomaticKeepAli
       ]);
     }
     if (_status == 'open' && _gone.isNotEmpty) d = {...d, 'rows': d['rows'].list.where((r) => !_gone.contains(r.map['id'].integer)).toList()};
-    final cards = NumGrid(cards: [
+    final cards = NumWrap(cards: [
       NumCard(label: tr('To recover'), value: Fmt.n(sm['to_recover'].number), sub: tr('clicks a month, all tabs'), tip: tr('Clicks a month at stake on the open findings that lost clicks, in every tab. Drops that could be chance are left out.')),
       NumCard(label: tr('To win'), value: Fmt.n(sm['to_win'].number), sub: tr('clicks a month, all tabs'), tip: tr('Clicks a month at stake on the open chances to win, in every tab, not counting a query or page already counted as a loss.')),
       NumCard(label: tr('Fixed in 30 days'), value: Fmt.n(sm['fixed'].number), sub: tr('findings, all tabs'), tip: tr('Findings done, or gone by themselves, in the last 30 days.')),
@@ -235,11 +235,11 @@ class _InsightsState extends ConsumerState<InsightsScreen> with AutomaticKeepAli
         if (shown.length > 1) const Legend(nowLabel: 'Last 28 days', beforeLabel: '28 days before'),
         ?_weeklyBlock(context, ch),
         if (!steady && expl.isNotEmpty) ...[
-          SubHead(tr('Which pages moved')),
+          SubHead(padding: searchHeadPad, tr('Which pages moved')),
           _bars(context, [for (final p in expl) (pathOf(p['page'].str), p['change'].number ?? 0, false)], onTap: (i) => context.push(Uri(path: '/search/detail', queryParameters: {'dim': 'page', 'value': '${expl[i]['page']}'}).toString())),
         ],
         if (!steady && why.isNotEmpty) ...[
-          SubHead(tr('Why')),
+          SubHead(padding: searchHeadPad, tr('Why')),
           _bars(context, [for (final w in why) (tr(up == ((w.value.number ?? 0) > 0) ? parts[w.key]!.$1 : parts[w.key]!.$1 == parts[w.key]!.$2 ? parts[w.key]!.$1 : ((w.value.number ?? 0) > 0 ? parts[w.key]!.$1 : parts[w.key]!.$2)), w.value.number ?? 0, w.key == 'hidden' && !hiddenLeads)]),
           if (hidden.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 4), child: Text("${tr('Hidden searches')}: ${tr("Searches Google counts but doesn't name.")}", style: TextStyle(fontSize: 12, color: c.muted))),
           Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(left: 6), child: TextButton(onPressed: () => context.push('/search/insight/${ch['id']}'), child: Text(tr(up ? 'See what gained' : 'See what lost'))))),
@@ -497,7 +497,7 @@ class _InsightsState extends ConsumerState<InsightsScreen> with AutomaticKeepAli
     Widget block(String title, List<J> list, {String? note}) => list.isEmpty && note == null
         ? const SizedBox.shrink()
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (list.isNotEmpty) SubHead(tr(title), count: list.length),
+            if (list.isNotEmpty) SubHead(padding: searchHeadPad, tr(title), count: list.length),
             if (note != null) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), child: Text(note, style: TextStyle(fontSize: 12.5, color: c.muted))),
             if (list.isNotEmpty) GrowingList<J>(items: _ordered(list), row: (context, f, i) => FindingRow(f: f, many: many, changed: true)),
           ]);
@@ -813,7 +813,7 @@ class _InsightPageState extends ConsumerState<InsightPage> {
             ]),
       children: [
         if (change) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 10), child: Text(_answer(f), style: TextStyle(color: c.text2))),
-        NumGrid(cards: cards),
+        NumWrap(cards: cards),
         if (lines.isNotEmpty) SwitchChart(lines: lines),
         ..._aiSection(context, f),
         if (!change) ..._todo(context, f),
@@ -854,7 +854,7 @@ class _InsightPageState extends ConsumerState<InsightPage> {
     ];
     if (words.isEmpty) return const [];
     return [
-      SubHead(tr('What to do')),
+      SubHead(padding: searchHeadPad, tr('What to do')),
       Panel(padding: const EdgeInsets.fromLTRB(14, 12, 14, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final w in words) Padding(padding: const EdgeInsets.only(bottom: 6), child: w)])),
     ];
   }
@@ -1008,7 +1008,7 @@ class _InsightPageState extends ConsumerState<InsightPage> {
   List<Widget> _rivalsSection(BuildContext context, J f) {
     final c = C.of(context);
     final r = _rivals;
-    final head = SubHead(tr('Who passed you'));
+    final head = SubHead(padding: searchHeadPad, tr('Who passed you'));
     if (_rivalsFailed) return [head, NoteLine(tr("Couldn't load who passed you."), action: tr('Try again'), onAction: () => _loadRivals(f['rivals_from'].integer!))];
     if (r == null) return [head, const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 12), child: LinearProgressIndicator(minHeight: 2))];
     final cards = r['cards'].list.map((x) => x.map).toList();
@@ -1024,7 +1024,7 @@ class _InsightPageState extends ConsumerState<InsightPage> {
       if (cards.isNotEmpty && r['status'] == 'waiting') NoteLine(tr("Today's page reads are used up. The rest are read tomorrow.")),
       for (var i = 0; i < cards.length; i++) _rivalCard(context, cards[i], i, pos),
       if (notFollowed.isNotEmpty) ...[
-        SubHead(tr('Above you, not followed')),
+        SubHead(padding: searchHeadPad, tr('Above you, not followed')),
         Panel(
           child: Column(children: [
             for (final n in notFollowed)
@@ -1140,7 +1140,7 @@ class _InsightPageState extends ConsumerState<InsightPage> {
 
     if (kind == 'change') {
       final ps = e['parts'].map.entries.where((x) => (x.value.number ?? 0).round() != 0).toList()..sort((a, b) => b.value.number!.abs().compareTo(a.value.number!.abs()));
-      out.add(SubHead(tr('Why')));
+      out.add(SubHead(padding: searchHeadPad, tr('Why')));
       out.add(FactList([for (final p in ps) (tr((p.value.number ?? 0) > 0 ? parts[p.key]!.$1 : parts[p.key]!.$2), signed(p.value.number!))]));
       if (e['last_year'] is Map) {
         final ly = e['last_year'].map;
@@ -1148,7 +1148,7 @@ class _InsightPageState extends ConsumerState<InsightPage> {
       }
       if (e['brand'] is Map) {
         final b = e['brand'].map;
-        out.add(SubHead(tr('Brand and non-brand searches')));
+        out.add(SubHead(padding: searchHeadPad, tr('Brand and non-brand searches')));
         out.add(FactList([(tr('Brand'), '${Fmt.n(b['brand'].map['clicks_before'].number)} → ${Fmt.n(b['brand'].map['clicks'].number)}'), (tr('Non-brand'), '${Fmt.n(b['other'].map['clicks_before'].number)} → ${Fmt.n(b['other'].map['clicks'].number)}')]));
       }
       final movers = e['movers'].map.entries.where((x) => x.value.list.isNotEmpty).toList()..sort((a, b) => (e['parts'].map[b.key].number ?? 0).abs().compareTo((e['parts'].map[a.key].number ?? 0).abs()));
@@ -1167,7 +1167,7 @@ class _InsightPageState extends ConsumerState<InsightPage> {
     }
 
     if (mixKinds.contains(kind)) {
-      out.add(SubHead(tr('The facts behind it')));
+      out.add(SubHead(padding: searchHeadPad, tr('The facts behind it')));
       out.add(FactList([
         (tr(e['same_country'] == true ? 'Search Console position, same country' : 'Search Console position, all countries'), dec1(e['position'].number)),
         (tr('Last check'), e['scraped'] != null ? Fmt.n(e['scraped'].number) : e['depth'] != null ? '>${e['depth']}' : '—'),
@@ -1193,7 +1193,7 @@ class _InsightPageState extends ConsumerState<InsightPage> {
       final dt = f['detail'].map;
       final sp = e['split'].map;
       if (sp.isNotEmpty) {
-        out.add(SubHead(tr('Why')));
+        out.add(SubHead(padding: searchHeadPad, tr('Why')));
         out.add(FactList([
           (tr('Ranking'), signed(sp['ranking'].number ?? 0)),
           (tr('Click rate'), signed(sp['click_rate'].number ?? 0)),
@@ -1206,13 +1206,13 @@ class _InsightPageState extends ConsumerState<InsightPage> {
       final aio = dt['aio'].map;
       final qs = e['queries'].list.take(5).map((x) => x.map).toList();
       if (qs.isEmpty) {
-        out.add(SubHead(tr('Searches behind it')));
+        out.add(SubHead(padding: searchHeadPad, tr('Searches behind it')));
         out.add(NoteLine(tr('Google names none of its searches: they are all too rare.')));
       } else {
         list('Searches behind it', [for (final x in qs) q(x, tag: [if (x['tag'] != null) tr(qTag[x['tag']] ?? '${x['tag']}'), if (aio[x['query']] != null) tr('AI Overview')].join(' · '))]);
       }
       final g = dt['google'] is Map ? dt['google'].map : e['google'].map;
-      out.add(SubHead(tr('Google index')));
+      out.add(SubHead(padding: searchHeadPad, tr('Google index')));
       if (g.isEmpty) {
         out.add(NoteLine(tr("Not asked yet: Google's answer comes with the next index check.")));
       } else {
@@ -1227,7 +1227,7 @@ class _InsightPageState extends ConsumerState<InsightPage> {
       }
       final ed = dt['edit'].map;
       if (ed.isNotEmpty) {
-        out.add(SubHead(tr('Did my page change?')));
+        out.add(SubHead(padding: searchHeadPad, tr('Did my page change?')));
         final since = '${ed['since'] ?? ''}'.split('T').first;
         if (ed['read'] != true) {
           out.add(NoteLine(tr("The page reader hasn't read this page yet, so its edits can't be seen.")));
@@ -1240,7 +1240,7 @@ class _InsightPageState extends ConsumerState<InsightPage> {
       }
       if (e['last_year'] is Map) {
         final ly = e['last_year'].map;
-        out.add(SubHead(tr('Same weeks last year')));
+        out.add(SubHead(padding: searchHeadPad, tr('Same weeks last year')));
         out.add(FactList([(tr('Clicks'), '${Fmt.n(ly['clicks_before'].number)} → ${Fmt.n(ly['clicks'].number)} (${signed(ly['percent'].number ?? 0)}%)')]));
         if (e['seasonal'] == true) out.add(NoteLine('${tr('Seasonal')}: ${tr('So it counts half.')}'));
       }
@@ -1264,7 +1264,7 @@ class _InsightPageState extends ConsumerState<InsightPage> {
       if (Day.valid(e['last_seen'].str)) (tr('Last seen on Google'), Fmt.day(e['last_seen'].str!)),
     ];
     if (rows.isNotEmpty) {
-      out.add(SubHead(tr('The facts behind it')));
+      out.add(SubHead(padding: searchHeadPad, tr('The facts behind it')));
       out.add(FactList(rows));
     }
     if (e['last_year'] is Map) {
@@ -1299,7 +1299,7 @@ class _InsightPageState extends ConsumerState<InsightPage> {
     if (e['before'] is Map && e['after'] is Map) {
       final b = e['before'].map, a = e['after'].map;
       final doneDay = '${e['done'] ?? ''}'.split('T').first;
-      out.add(SubHead(trf('28 days before {d} vs 28 days from a week after', {'d': Day.valid(doneDay) ? Fmt.dayShort(doneDay) : ''})));
+      out.add(SubHead(padding: searchHeadPad, trf('28 days before {d} vs 28 days from a week after', {'d': Day.valid(doneDay) ? Fmt.dayShort(doneDay) : ''})));
       out.add(FactList([
         (tr('Clicks'), '${Fmt.n(b['clicks'].number)} → ${Fmt.n(a['clicks'].number)}'),
         (tr('Impressions'), '${Fmt.n(b['impressions'].number)} → ${Fmt.n(a['impressions'].number)}'),

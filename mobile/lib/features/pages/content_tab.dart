@@ -441,9 +441,9 @@ class _ContentScreenState extends ConsumerState<ContentScreen> {
         final errs = r.m('js_errors');
         body = Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SubHead(tr('What visitors ran into')),
+            SubHead(compact: true, padding: pagesHeadPad, tr('What visitors ran into')),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: BarRows(rows: [for (final p in probs) BarRow(tr(p.$1), p.$2.n('sessions') ?? 0)])),
-            SubHead('${tr('JavaScript errors')}: ${Fmt.n(errs.n('total') ?? 0)}'),
+            SubHead(compact: true, padding: pagesHeadPad, '${tr('JavaScript errors')}: ${Fmt.n(errs.n('total') ?? 0)}'),
             if (errs.l('top').isEmpty) Quiet(tr('None.'))
             else
               for (final x in errs.ms('top')) RowTile(title: Text(x.s('message') ?? '', style: const TextStyle(fontSize: 13)), trailing: Text(Fmt.n(x.n('sessions')))),
@@ -452,7 +452,7 @@ class _ContentScreenState extends ConsumerState<ContentScreen> {
       case 'visitors':
         body = Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            SubHead(tr('Browsers')),
+            SubHead(compact: true, padding: pagesHeadPad, tr('Browsers')),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: BarRows(rows: [for (final b in r.ms('browsers').take(8)) BarRow(b.s('name') ?? '', b.n('sessions') ?? 0)])),
             const SizedBox(height: 6),
             FactRow(tr('Unique visitors'), Text(Fmt.n(r.n('unique_users')))),

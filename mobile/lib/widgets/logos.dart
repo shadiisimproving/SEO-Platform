@@ -60,7 +60,7 @@ Future<Set<String>> _knownLogos() => _known ??= () async {
       }
     }();
 
-/// A website's own logo (the server fetches and keeps it a day: /api/logos/<domain>), or its first letter until it loads.
+/// A website's own logo (the server fetches and keeps it a day: `/api/logos/<domain>`), or its first letter until it loads.
 /// [them] colours the letter purple (a competitor), else blue (you).
 class DomainLogo extends StatelessWidget {
   const DomainLogo(this.domain, {super.key, this.size = 20, this.them = true});

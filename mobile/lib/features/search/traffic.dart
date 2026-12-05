@@ -100,7 +100,7 @@ class _ChannelsState extends ConsumerState<ChannelsScreen> with AutomaticKeepAli
         ? tr("Key event rate, at most: each key event counts as one visit, never more than the visits. Google Analytics' own rate counts visits with at least one key event, so it can be lower.")
         : null;
 
-    final cards = NumGrid(cards: [
+    final cards = NumWrap(cards: [
       NumCard(
         label: tr('Visits'), value: Fmt.n(total['sessions'].number),
         change: ChangePill(now: (compared ?? total)['sessions'].number, before: before?['sessions'].number),
@@ -168,7 +168,7 @@ class _ChannelsState extends ConsumerState<ChannelsScreen> with AutomaticKeepAli
       });
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SubHead(tr('Every channel'), count: channels.length, trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+      SubHead(padding: searchHeadPad, tr('Every channel'), count: channels.length, trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         TextButton.icon(onPressed: () => showChannelRules(context, ref, d['rules'].list, canEdit: canEdit, onChanged: () => reload(ref, req)), icon: const Icon(LucideIcons.pencil, size: 15), label: Text(tr('Channel rules'))),
       ])),
       Padding(
@@ -237,7 +237,7 @@ class _ChannelsState extends ConsumerState<ChannelsScreen> with AutomaticKeepAli
       return _refSort.descending ? y.compareTo(x) : x.compareTo(y);
     });
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SubHead(tr('Referring sites'), count: all.length),
+      SubHead(padding: searchHeadPad, tr('Referring sites'), count: all.length),
       if (all.isEmpty)
         Panel(child: Empty(tr('No referring sites in this period.'), icon: LucideIcons.link2))
       else ...[
@@ -403,7 +403,7 @@ class _LeadsState extends ConsumerState<LeadsScreen> with AutomaticKeepAliveClie
     if (!leadsOk) _metric = 'sessions';
     final leadWord = tr(ga4short('Leads', d));
     final rate = d['rate'].number;
-    final cards = NumGrid(cards: [
+    final cards = NumWrap(cards: [
       NumCard(
         label: tr('Visits'), value: Fmt.n(d['sessions'].number),
         change: ChangePill(now: compared?['sessions'].number ?? d['sessions'].number, before: was?['sessions'].number),
@@ -556,7 +556,7 @@ class DetailNumbers extends StatelessWidget {
   const DetailNumbers(this.items, {super.key});
   final List<({String label, String value, Widget? change, String? sub})> items;
   @override
-  Widget build(BuildContext context) => NumGrid(cards: [for (final n in items) NumCard(label: n.label, value: n.value, change: n.change, sub: n.sub)]);
+  Widget build(BuildContext context) => NumWrap(cards: [for (final n in items) NumCard(label: n.label, value: n.value, change: n.change, sub: n.sub)]);
 }
 
 String? _beforeNow(num? before, num? now, String Function(num) f) => before == null || now == null ? null : '${f(before)} → ${f(now)}';
@@ -654,7 +654,7 @@ class DetailList extends StatelessWidget {
     final n = total ?? rows.length;
     final shown = rows.take(limit).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SubHead(title, count: total == null && rows.isEmpty ? null : n), // no rows read at all: a blank, never 0
+      SubHead(padding: searchHeadPad, title, count: total == null && rows.isEmpty ? null : n), // no rows read at all: a blank, never 0
       Panel(
         child: shown.isEmpty
             ? Padding(padding: const EdgeInsets.all(16), child: Text(tr(empty), style: TextStyle(color: c.muted)))
@@ -816,7 +816,7 @@ class TrafficPagePage extends ConsumerWidget {
                       about: TaskAbout(main: 'page', pages: [url], source: {'type': 'other', 'label': path, 'host': pageHost, 'facts': _facts(d), 'link': '#conversions', 'key': 'page|$pageHost|$path'})),
                   note: () => showAddNote(context, ref, NoteAbout('page', siteId: ref.read(siteProvider), pageUrl: url, label: path))),
               children: [
-                NumGrid(cards: [
+                NumWrap(cards: [
                   NumCard(label: tr('Visits'), value: Fmt.n(t['sessions'].number), change: ChangePill(now: t['sessions'].number, before: b['sessions'].number),
                       sub: d['ga4'].map['state'] == 'not_connected' ? tr('Google Analytics not connected') : _beforeNow(b['sessions'].number, t['sessions'].number, (v) => Fmt.n(v))),
                   NumCard(label: tr(ga4short('Leads', d)), value: Fmt.n(t['leads'].number), change: ChangePill(now: t['leads'].number, before: b['leads'].number)),

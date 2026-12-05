@@ -331,7 +331,7 @@ class _OverviewState extends ConsumerState<OverviewScreen> with AutomaticKeepAli
   Widget _cards(J d) {
     final series = d['series'].list, was = d['compare_series'].list;
     final t = d['totals'].map, b = d['before'].map;
-    return NumGrid(cards: [
+    return NumWrap(cards: [
       for (final m in _metrics)
         NumCard(
           label: tr(m.$2),

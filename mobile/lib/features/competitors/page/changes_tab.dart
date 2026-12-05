@@ -250,8 +250,8 @@ class _ChangePage extends ConsumerWidget {
             ],
           ]),
         ),
-        if (move) ...[SubHead(tr('Details')), Panel(child: Column(children: moveFactRows(context, e)))],
-        if (!move && page.isNotEmpty) ...[SubHead(tr('Details')), Panel(child: Column(children: pageFactRows(context, page)))],
+        if (move) ...[SubHead(padding: compHeadPad, tr('Details')), Panel(child: Column(children: moveFactRows(context, e)))],
+        if (!move && page.isNotEmpty) ...[SubHead(padding: compHeadPad, tr('Details')), Panel(child: Column(children: pageFactRows(context, page)))],
       ],
     );
   }

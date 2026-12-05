@@ -9,6 +9,7 @@ import '../../i18n/words.dart';
 import '../../theme/theme.dart';
 import '../../widgets/common.dart';
 import '../../widgets/sheets.dart';
+export '../../widgets/common.dart' show NumGrid;
 
 /// Pieces the Competitors area shares between its screens (list, find, a competitor's page and its tabs).
 /// The web keeps these in design/mockups/competitors.js (COMP.*), comp-tracking.js and comp-list.js.
@@ -165,29 +166,6 @@ class NumCard extends StatelessWidget {
           ? box
           : Material(color: Colors.transparent, child: InkWell(borderRadius: BorderRadius.circular(14), onTap: onTap, child: box)),
     );
-  }
-}
-
-/// Number cards two by two.
-class NumGrid extends StatelessWidget {
-  const NumGrid(this.cards, {super.key});
-  final List<Widget> cards;
-  @override
-  Widget build(BuildContext context) {
-    final rows = <Widget>[];
-    for (var i = 0; i < cards.length; i += 2) {
-      rows.add(Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: cards[i]),
-            const SizedBox(width: 8),
-            Expanded(child: i + 1 < cards.length ? cards[i + 1] : const SizedBox()),
-          ]),
-        ),
-      ));
-    }
-    return Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 4), child: Column(children: rows));
   }
 }
 

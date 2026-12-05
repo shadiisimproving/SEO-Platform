@@ -345,7 +345,7 @@ class _UptimeViewState extends ConsumerState<UptimeView> {
         domain(),
         if (days.isNotEmpty) _strip(context, s, days),
         if (s.l('incidents').isNotEmpty) ...[
-          SubHead(tr('Outages')),
+          SubHead(compact: true, padding: pagesHeadPad, tr('Outages')),
           for (final i in s.ms('incidents'))
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 2, 14, 6),

@@ -8,6 +8,7 @@ import '../../i18n/words.dart';
 import '../../theme/theme.dart';
 import '../../widgets/logos.dart';
 import 'links_data.dart';
+export '../../widgets/common.dart' show NumGrid;
 
 /// Pieces this area draws in many places. Candidates for the shared toolkit (said in the report).
 
@@ -74,29 +75,6 @@ List<Widget> verdictTags(Backlink b) {
   if (b.disavow) out.add(Pill(tr('Spam'), tone: Tone.bad, tip: tr('In the disavow file.')));
   if (b.status == 'live' && (b.check['misses'].number ?? 0) > 0) out.add(Pill(tr('Missed once'), tone: Tone.warn, tip: tr('Rechecked tomorrow before it counts as lost.')));
   return out;
-}
-
-/// The six (or more) number cards in two columns, as the approved mockup's .nums.
-class NumGrid extends StatelessWidget {
-  const NumGrid(this.cards, {super.key});
-  final List<NumCard> cards;
-  @override
-  Widget build(BuildContext context) {
-    final rows = <Widget>[];
-    for (var i = 0; i < cards.length; i += 2) {
-      rows.add(Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: cards[i]),
-            const SizedBox(width: 8),
-            Expanded(child: i + 1 < cards.length ? cards[i + 1] : const SizedBox()),
-          ]),
-        ),
-      ));
-    }
-    return Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 4), child: Column(children: rows));
-  }
 }
 
 class NumCard extends StatelessWidget {

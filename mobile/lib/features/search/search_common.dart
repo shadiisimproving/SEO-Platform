@@ -18,6 +18,9 @@ import '../../widgets/logos.dart';
 import '../../widgets/sheets.dart';
 import '../common/task_sheet.dart';
 import 'countries.dart';
+import '../../core/text.dart' show dec1;
+export '../../core/text.dart' show dec1;
+export '../../widgets/common.dart' show SubHead;
 
 /// Pieces shared by Traffic (Channels, Leads) and Search (Overview, Insights). Things the toolkit doesn't have yet live here:
 /// the number card that switches a chart (NumCard), the notes under it (NoteLine), Export, Refresh data, Track, country names.
@@ -35,13 +38,6 @@ String pathOf(String? url) {
   final u = Uri.tryParse(s);
   if (u == null || !u.hasScheme) return s.isEmpty ? '/' : s;
   return u.path.isEmpty ? '/' : u.path;
-}
-
-/// One decimal at most ("8.5", "8").
-String dec1(num? v) {
-  if (v == null) return '—';
-  final r = (v * 10).round() / 10;
-  return Fmt.n(r, decimals: r == r.roundToDouble() ? 0 : 1);
 }
 
 /// A rate the server sends as a percent (5.0 → "5%"), one decimal at most.
@@ -241,8 +237,8 @@ class NumCard extends StatelessWidget {
 }
 
 /// Number cards two by two.
-class NumGrid extends StatelessWidget {
-  const NumGrid({super.key, required this.cards});
+class NumWrap extends StatelessWidget {
+  const NumWrap({super.key, required this.cards});
   final List<Widget> cards;
   @override
   Widget build(BuildContext context) {
@@ -291,33 +287,6 @@ class Seg extends StatelessWidget {
       items: [for (final i in items) ChipItem(i.$1, i.$2)],
       selected: selected,
       onSelect: onSelect,
-    );
-  }
-}
-
-/// A small heading inside a detail page or card ("Sources", "Countries").
-class SubHead extends StatelessWidget {
-  const SubHead(this.title, {super.key, this.count, this.trailing});
-  final String title;
-  final num? count;
-  final Widget? trailing;
-  @override
-  Widget build(BuildContext context) {
-    final c = C.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
-      child: Row(children: [
-        Flexible(child: Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleMedium))),
-        if (count != null)
-          Container(
-            margin: const EdgeInsets.only(left: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-            decoration: BoxDecoration(color: c.track, borderRadius: BorderRadius.circular(99)),
-            child: Text(Fmt.n(count), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.text2)),
-          ),
-        const Spacer(),
-        ?trailing,
-      ]),
     );
   }
 }
@@ -828,3 +797,6 @@ Future<bool> showNewTaskSimple(BuildContext context, WidgetRef ref, {required St
       description: description,
       about: TaskAbout(pages: pages, keywords: keywords, main: keywords.isNotEmpty ? 'keyword' : (pages.isNotEmpty ? 'page' : 'general'), source: source));
 }
+
+/// Space around this area's section headings (`SubHead`), as before they moved to the toolkit.
+const searchHeadPad = EdgeInsets.fromLTRB(16, 8, 10, 8);

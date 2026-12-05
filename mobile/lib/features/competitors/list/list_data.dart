@@ -1,9 +1,10 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import '../../../core/format.dart';
 import '../../../core/load.dart';
 import '../../../i18n/words.dart';
+import '../../../core/text.dart' show shortUrl, readable, engineName, textItems, wordsOf;
+export '../../../core/text.dart' show asMap, shortUrl, readable, engineNames, engineName, textItems, wordsOf;
 
 /// The Competitors list's rules, ported from the web (design/mockups/comp-summary.js, comp-list.js, comp-reading.js):
 /// what a blank means, how changes group into one row per competitor page, the words for each kind of change.
@@ -15,8 +16,6 @@ extension JsonTyped on Object? {
   List<Object?> get l => this is List ? (this as List).cast<Object?>() : const [];
 }
 
-Map<String, Object?> asMap(Object? x) => x.m;
-
 /// A competitor's name to show: its home-page name when the server has one, else its host (COMP display || host).
 String nameOf(Map<String, Object?> c) {
   final d = c['display'].str;
@@ -25,9 +24,6 @@ String nameOf(Map<String, Object?> c) {
 
 /// "{n} page" / "{n} pages", French singular for 0 and 1 as the web's many().
 String plural(num n, String one, String many) => trf((Words.lang == 'fr' ? n < 2 : n == 1) ? one : many, {'n': Fmt.n(n)});
-
-const engineNames = {'google': 'Google', 'duckduckgo': 'DuckDuckGo', 'bing': 'Bing', 'yandex': 'Yandex'};
-String engineName(String? id) => engineNames[id] ?? (id ?? '');
 
 /// How long ago, as the web's COMP.ago ("3 h ago", "2 d ago", "il y a 3 h").
 String agoShort(String? iso) {
@@ -66,18 +62,6 @@ String pathOf(String? url) {
   return p.isEmpty ? '/' : p;
 }
 
-String shortUrl(String? url) {
-  final s = (url ?? '').replaceFirst(RegExp(r'^https?://(www\.)?'), '').replaceFirst(RegExp(r'/$'), '');
-  return s.isEmpty ? '/' : s;
-}
-
-/// A title saved as question marks says nothing (COMP.readable).
-String readable(String? text) {
-  final s = text ?? '';
-  if (RegExp(r'\?{2,}').hasMatch(s) && '?'.allMatches(s).length > s.replaceAll(RegExp(r'[\s?]'), '').length) return '';
-  return s;
-}
-
 /// A position, or ">depth" when not in the results checked.
 String posText(num? n, [num? depth]) => n == null ? '>${Fmt.n(depth ?? 10)}' : '#${Fmt.n(n)}';
 
@@ -111,27 +95,6 @@ const benchDays = <(int, String)>[(7, '7 days'), (30, '30 days'), (90, '3 months
 
 bool isMoveKind(String k) => k.startsWith('rank_') || k.startsWith('ai_');
 
-List<String>? asList(Object? value) {
-  if (value is List) return [for (final x in value) _item(x)].where((s) => s.isNotEmpty).toList();
-  if (value is! String || !RegExp(r'^\s*\[').hasMatch(value)) return null;
-  try {
-    final parsed = jsonDecode(value);
-    return parsed is List ? [for (final x in parsed) _item(x)].where((s) => s.isNotEmpty).toList() : null;
-  } catch (_) {
-    return null;
-  }
-}
-
-String _item(Object? x) {
-  final v = x is List && x.isNotEmpty ? x.last : x;
-  return v is String ? v : jsonEncode(v);
-}
-
-int? wordsOf(Object? v) {
-  final m = RegExp(r'^(\d+) words$').firstMatch('${v ?? ''}');
-  return m == null ? null : int.parse(m.group(1)!);
-}
-
 String _signed(int n) => '${n > 0 ? '+' : n < 0 ? '−' : '±'}${Fmt.n(n.abs())}';
 
 /// One short "what changed" (comp-list.js shortChange).
@@ -146,7 +109,7 @@ String shortChange(Map<String, Object?> e) {
     return tr('Content changed');
   }
   if (kind == 'headings' || kind == 'h1' || kind == 'schema') {
-    final was = asList(e['before']) ?? const [], now = asList(e['after']) ?? const [];
+    final was = textItems(e['before']) ?? const [], now = textItems(e['after']) ?? const [];
     final added = now.where((x) => !was.contains(x)).length, gone = was.where((x) => !now.contains(x)).length;
     final noun = kind == 'schema' ? ('{n} structured data type', '{n} structured data types') : ('{n} heading', '{n} headings');
     final bits = [if (added > 0) '+${plural(added, noun.$1, noun.$2)}', if (gone > 0) '−${plural(gone, noun.$1, noun.$2)}'];
@@ -178,7 +141,7 @@ List<(String label, String text)> changeLines(Map<String, Object?> e) {
       return [('', trf('{from} → {to} words', {'from': Fmt.n(a), 'to': Fmt.n(b)}) + touched)];
     }
   }
-  final was = asList(e['before']), now = asList(e['after']);
+  final was = textItems(e['before']), now = textItems(e['after']);
   if (was != null || now != null) {
     final before = was ?? const [], after = now ?? const [];
     final added = after.where((x) => !before.contains(x)).toList(), gone = before.where((x) => !after.contains(x)).toList();

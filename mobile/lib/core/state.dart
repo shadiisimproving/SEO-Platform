@@ -177,7 +177,7 @@ final langProvider = NotifierProvider<LangChoice, String>(LangChoice.new);
 /// Query parts every site-scoped call adds: site_id when one site is picked.
 Map<String, Object?> siteQuery(Ref ref) {
   final id = ref.watch(siteProvider);
-  return {if (id != null) 'site_id': id};
+  return {'site_id': ?id};
 }
 
 /// The app's one choice of ranking (the web's rank-trends.js RankSource, kept in seocc2-kwb-source): Search Console's

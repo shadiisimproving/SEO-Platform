@@ -265,9 +265,9 @@ class _PageViewScreenState extends ConsumerState<PageViewScreen> with TickerProv
       if (search) {
         final q = m.ms('queries');
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SubHead(tr('Google clicks per day')),
+          SubHead(compact: true, padding: pagesHeadPad, tr('Google clicks per day')),
           chart,
-          SubHead(tr('Searches that bring it'), trailing: Text(m.n('queries_total') == null ? '—' : Fmt.n(m.n('queries_total')), style: TextStyle(color: c.muted, fontWeight: FontWeight.w700))),
+          SubHead(compact: true, padding: pagesHeadPad, tr('Searches that bring it'), trailing: Text(m.n('queries_total') == null ? '—' : Fmt.n(m.n('queries_total')), style: TextStyle(color: c.muted, fontWeight: FontWeight.w700))),
           if (q.isEmpty) Quiet(tr('No searches recorded for this page.'))
           else
             for (final r in q)
@@ -280,9 +280,9 @@ class _PageViewScreenState extends ConsumerState<PageViewScreen> with TickerProv
       }
       final ai = m.ms('ai_sources');
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SubHead(tr('Visits per day')),
+        SubHead(compact: true, padding: pagesHeadPad, tr('Visits per day')),
         chart,
-        SubHead(tr('AI assistants')),
+        SubHead(compact: true, padding: pagesHeadPad, tr('AI assistants')),
         if (ai.isEmpty) Quiet(tr('No visits from AI assistants in this period.'))
         else
           for (final a in ai)
@@ -464,10 +464,10 @@ class _PageViewScreenState extends ConsumerState<PageViewScreen> with TickerProv
       if (r.l('schema_types').isNotEmpty) FactRow(tr('Structured data'), Text(r.l('schema_types').join(', '))),
       if (r['noindex'] == true) FactRow(tr('Robots'), Text('noindex', style: TextStyle(color: c.down, fontWeight: FontWeight.w700))),
       FactRow(tr('Read on'), Text(dayWord(r.s('last_checked_at')))),
-      SubHead(tr('Outline')),
+      SubHead(compact: true, padding: pagesHeadPad, tr('Outline')),
       OutlineList(outline),
       if (edits.isNotEmpty) ...[
-        SubHead(tr('Changes seen')),
+        SubHead(compact: true, padding: pagesHeadPad, tr('Changes seen')),
         for (final e in edits)
           FactRow(dayWord(e.s('at')), Text('${tr(e.s('kind') ?? '')}${e.n('words') != null ? ' · ${Fmt.n(e.n('words'))} ${tr('words')}' : ''}')),
       ],

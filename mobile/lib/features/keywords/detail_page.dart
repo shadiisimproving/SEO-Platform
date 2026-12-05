@@ -102,11 +102,11 @@ class _KeywordDetailPageState extends ConsumerState<KeywordDetailPage> {
         ),
         _timeline(context, row, view, d),
         ..._otherPages(context, row),
-        SubHead('${tr('Results')} · $place'),
+        SubHead(padding: kwHeadPad, '${tr('Results')} · $place'),
         _results(context, row, e, view, d, access),
         if (view.notRanked && access.canSpend())
           Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(icon: const Icon(LucideIcons.searchCode, size: 16), onPressed: () => _deeper(row, e, view, d), label: Text(tr('Check deeper'))))),
-        SubHead('${tr('Other locations')}${view.away.isNotEmpty ? ' · ${tr('not compared with')} $place' : ''}'),
+        SubHead(padding: kwHeadPad, '${tr('Other locations')}${view.away.isNotEmpty ? ' · ${tr('not compared with')} $place' : ''}'),
         if (view.away.isEmpty)
           Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(tr('None yet'), style: TextStyle(color: c.muted)))
         else
@@ -121,13 +121,13 @@ class _KeywordDetailPageState extends ConsumerState<KeywordDetailPage> {
             ]),
           ),
         ..._history(context, d),
-        SubHead(tr('Competitors on this page')),
+        SubHead(padding: kwHeadPad, tr('Competitors on this page')),
         _competitors(context, d, rivalIds),
         if (e == 'google') ...[
-          SubHead(tr('AI Overview')),
+          SubHead(padding: kwHeadPad, tr('AI Overview')),
           Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Align(alignment: Alignment.centerLeft, child: AioTag(row.aiState, full: true))),
         ],
-        SubHead(tr('All results')),
+        SubHead(padding: kwHeadPad, tr('All results')),
         _checks(context, d),
       ],
     );
@@ -157,7 +157,7 @@ class _KeywordDetailPageState extends ConsumerState<KeywordDetailPage> {
     final pages = [?row.page, ?view.main?['url'].str];
     final req = Req('rankings/${widget.keywordId}/timeline', {'site_id': widget.siteId, 'from': from, 'to': to, if (pages.isNotEmpty) 'page': pages});
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SubHead(tr('Position over time')),
+      SubHead(padding: kwHeadPad, tr('Position over time')),
       Seg<String>(items: [('gsc', tr('Search Console')), ('checks', tr('Our checks'))], value: src, onChanged: (v) => ref.read(rankSourceProvider.notifier).set(v)),
       Seg<int>(items: [(90, tr('3 months')), (180, tr('6 months')), (365, tr('12 months'))], value: _span, onChanged: (v) => setState(() => _span = v)),
       Loaded(req, blocks: 1, data: (t) {
@@ -224,7 +224,7 @@ class _KeywordDetailPageState extends ConsumerState<KeywordDetailPage> {
                   FactRow(pageLabel(l['url'].str), Text(l['impressions'] != null ? '${Fmt.n(l['impressions'].number)} ${tr('impr.')}' : '')),
               ]),
             ),
-          SubHead(tr('What we did')),
+          SubHead(padding: kwHeadPad, tr('What we did')),
           if (kinds.isNotEmpty)
             ChipRow(
               items: [for (final k in kinds) ChipItem(k, tr(_kinds[k]!), leading: Icon(_hidden.contains(k) ? LucideIcons.eyeOff : LucideIcons.eye, size: 15))],
@@ -277,7 +277,7 @@ class _KeywordDetailPageState extends ConsumerState<KeywordDetailPage> {
     if (!row.twoPages || others.isEmpty) return const [];
     final c = C.of(context);
     return [
-      SubHead('${tr('Other pages ranking')} · ${Fmt.n(others.length)}'),
+      SubHead(padding: kwHeadPad, '${tr('Other pages ranking')} · ${Fmt.n(others.length)}'),
       Panel(
         child: Column(children: [
           for (final p in others)
@@ -450,7 +450,7 @@ class _KeywordDetailPageState extends ConsumerState<KeywordDetailPage> {
     final shown = _shownLine(d);
     String key(Map<String, Object?> x) => '${x['tool']}|${x['location']}|${x['depth']}';
     return [
-      SubHead(tr('Position history')),
+      SubHead(padding: kwHeadPad, tr('Position history')),
       Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 6), child: Text(tr('1 = top. One row per check, newest first.'), style: TextStyle(fontSize: 12, color: c.muted))), // a list here, not the web's dotted chart
       if (shown == null)
         Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(tr('None yet'), style: TextStyle(color: c.muted)))

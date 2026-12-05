@@ -183,7 +183,7 @@ class _PagesTabState extends ConsumerState<PagesTab> {
                     ]),
             ),
           ])),
-          if (facts != null) ...[SubHead(tr('Details')), Panel(child: Column(children: pageFactRows(ctx, facts)))],
+          if (facts != null) ...[SubHead(padding: compHeadPad, tr('Details')), Panel(child: Column(children: pageFactRows(ctx, facts)))],
         ],
       );
     }));

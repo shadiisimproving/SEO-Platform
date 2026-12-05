@@ -35,10 +35,12 @@ class _PushScreenState extends ConsumerState<PushScreen> {
   Future<void> _look() async {
     final s = await phone.pushState();
     final e = s == 'granted' ? await phone.pushEndpoint() : '';
-    if (mounted) setState(() {
-      _state = s;
-      _endpoint = e;
-    });
+    if (mounted) {
+      setState(() {
+        _state = s;
+        _endpoint = e;
+      });
+    }
   }
 
   Future<void> _turnOn(String? key) async {
