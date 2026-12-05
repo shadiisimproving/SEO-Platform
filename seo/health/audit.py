@@ -38,6 +38,9 @@ CHECKS: dict[str, tuple[str, int, str]] = {
     "almost_no_text": ("Almost no text", 5, WARN),
     "redirect_chains": ("More than 2 redirects", 3, INFO),
     "slow_pages": ("Slower than 5 seconds", 6, WARN),
+    # From Search Console's URL inspection, not from the crawl (SEO-expert test 2026-12-05): a site scored 95 with 17% of its
+    # pages "crawled, not indexed". Pages Google left out on purpose of the owner (noindex, redirect) are not counted.
+    "not_indexed": ("Not indexed by Google", 20, WARN),
     # Listed so a page hidden by a wrong Disallow line shows somewhere, but never scored: blocking /admin is often meant.
     "robots_blocked": ("Blocked by robots.txt", 0, INFO),
 }

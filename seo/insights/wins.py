@@ -124,6 +124,49 @@ def _compete(ctx: Ctx, rows: list[dict], pages: dict[str, list[dict]]) -> list[F
     return _keep(out)
 
 
+def group_compete(result: Result) -> None:
+    """The same pages competing on several searches are one problem, said once (SEO-expert test 2026-12-05).
+
+    Alone, each "Two pages compete" is worth a click or two a month and never reached To do first; together, 9 searches
+    split between the home page and a guide were the site's biggest cannibalisation. Searches whose two main pages are the
+    same pair become one `compete_pages` finding, worth their clicks at stake together, naming the page that ranks best on
+    most of them (the one to keep). Runs after AI Overviews lowered each search's stake, so the sum is of lowered stakes.
+    A search with a pair of its own stays a "Two pages compete" finding."""
+    if "compete" not in result.ran:
+        return
+    result.ran.add("compete_pages")
+    groups: dict[tuple[str, str], list[Finding]] = {}
+    for f in result.findings:
+        if f.kind == "compete" and len(f.evidence.get("pages", [])) >= 2:
+            pair = tuple(sorted(p["page"] for p in f.evidence["pages"][:2]))
+            groups.setdefault(pair, []).append(f)
+    merged = []
+    for pair, members in groups.items():
+        if len(members) < rules.COMPETE_GROUP_MIN:
+            continue
+        wins_by_page: dict[str, int] = {}
+        for f in members:
+            ranked = [p for p in f.evidence["pages"][:2] if p.get("position") is not None]
+            if ranked:
+                best = min(ranked, key=lambda p: p["position"])["page"]
+                wins_by_page[best] = wins_by_page.get(best, 0) + 1
+        keep = max(pair, key=lambda page: (wins_by_page.get(page, 0), -pair.index(page)))
+        members.sort(key=lambda f: -f.at_stake)
+        merged.append(Finding(
+            "compete_pages", "wins", " + ".join(pair), page=keep, at_stake=sum(f.at_stake for f in members),
+            evidence={
+                "pages": [{"page": page, "best_on": wins_by_page.get(page, 0)} for page in sorted(pair, key=lambda p: p != keep)],
+                "keep": keep, "count": len(members), "impressions": sum(f.evidence.get("impressions", 0) for f in members),
+                "clicks": sum(f.evidence.get("clicks", 0) for f in members),
+                "queries": [{"query": f.query, "impressions": f.evidence.get("impressions"), "clicks": f.evidence.get("clicks"), "position": f.evidence.get("position"),
+                             "at_stake": round(f.at_stake, 1)} for f in members[: rules.COMPETE_GROUP_LISTED]],
+            },
+        ).settle())
+        gone = {id(f) for f in members}
+        result.findings = [f for f in result.findings if id(f) not in gone]
+    result.findings += merged
+
+
 # ---- C6. A page close to page 1 on many queries --------------------------------------------------
 
 

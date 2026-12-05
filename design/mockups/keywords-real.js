@@ -12,7 +12,7 @@
     "No free tools left for Google.": "Plus d'outil gratuit pour Google.", "No free tools left for DuckDuckGo.": "Plus d'outil gratuit pour DuckDuckGo.", "No free tools left for Bing.": "Plus d'outil gratuit pour Bing.", "No free tools left for Yandex.": "Plus d'outil gratuit pour Yandex.",
     "Bright Data has no free checks left.": "Bright Data n'a plus de contrôles gratuits.", "SerpApi has no free checks left.": "SerpApi n'a plus de contrôles gratuits.", "HasData has no free checks left.": "HasData n'a plus de contrôles gratuits.", "Searlo has no free checks left.": "Searlo n'a plus de contrôles gratuits.",
     "A captcha didn't clear, so the browser backup stopped.": "Un captcha n'a pas disparu : la sauvegarde par navigateur s'est arrêtée.", "The app won't bypass captchas.": "L'application ne contourne pas les captchas.",
-    "DuckDuckGo stopped at a bot check.": "DuckDuckGo a demandé une vérification anti-robot : cet outil s'est arrêté.", "The app won't bypass it.": "L'application ne cherche pas à la contourner.", "Not in top": "Hors du top", "just now": "à l'instant", "today": "aujourd'hui", "Search Console impressions, last 28 days. Exact volume isn't available for free.": "Impressions Search Console, 28 derniers jours. Le volume exact n'est pas disponible gratuitement.",
+    "DuckDuckGo stopped at a bot check.": "DuckDuckGo a demandé une vérification anti-robot : cet outil s'est arrêté.", "The app won't bypass it.": "L'application ne cherche pas à la contourner.", "Not in top": "Hors du top", "just now": "à l'instant", "today": "aujourd'hui", "Search Console impressions, last 28 days. Exact volume isn't available for free.": "Impressions Search Console, 28 derniers jours. Le volume exact n'est pas disponible gratuitement.", "No search volume yet, so impressions show here. Add a file or get Bing's in Volumes.": "Pas encore de volume de recherche : les impressions s'affichent ici. Ajoutez un fichier ou récupérez celui de Bing dans Volumes.",
     "Not connected for this site, or no data for this keyword.": "Non connecté pour ce site, ou pas de donnée pour ce mot-clé.",
     "Needs 2 checks, same tool": "Il faut 2 contrôles avec le même outil", "Tools disagree": "Les outils ne sont pas d'accord", "{tool} sides with the one shown.": "{tool} va dans le sens de celui affiché.", "No third tool to settle it: both answers shown.": "Aucun troisième outil pour trancher : les deux réponses sont affichées.", "Suspect result": "Résultat suspect",
     "Other tools saw other sites: fewer than {n} of its top 10 in common with {tool} ({day}).": "Les autres outils ont vu d'autres sites : moins de {n} de son top 10 en commun avec {tool} ({day}).",
@@ -539,6 +539,11 @@
   const hasImpressions = (e) => Boolean(OWN_TOOL[e]);
   const googleOnly = (e) => e === "google";
   const showCol = (key, e) => state.cols[key] && (key === "vol" ? hasImpressions(e) : key === "ai" ? googleOnly(e) : true);
+  /* While no keyword has a search volume (no Bing key, no file), an all-dash Volume column says nothing: the Impressions column
+     stands in its place, under its own name, so the table still shows demand (SEO-expert test 2026-12-05). Volume is still
+     never filled with impressions. K.noVol is set in filtered(). */
+  const colSv = () => state.cols.sv && !K.noVol;
+  const colVol = (e) => showCol("vol", e) || Boolean(state.cols.sv && K.noVol && hasImpressions(e));
   /* The page that ranked: this engine's newest check. On Google, Search Console's most-shown page is said apart when it differs. */
   function pageCell(row, e) {
     const view = row.engines[e], url = view.main?.url || null;
@@ -602,6 +607,7 @@
     const e = engineOf();
     K.worldCol = state.engine !== "all" && e === "google" && allRows().some((row) => localOf(row, e)); // read by ownCell, rowHtml and table
     K.showWorld = K.worldCol && state.cols.world !== false; // the All countries column, a Columns choice since Track C
+    K.noVol = !allRows().some((row) => row.search_volume);
     const value = (row) => { const v = row.engines[e]; return { k: row.keyword, own: K.worldCol ? localOf(row, e)?.position ?? null : v.own, world: v.own, pos: v.main?.status === "ok" ? v.main.p : null, chg: v.move === "lost" ? -1000 : v.move === "new" ? 1000 : v.change, vol: impressionsOf(row, e), sv: row.search_volume?.searches ?? null }[state.sort.key]; };
     const sign = state.sort.dir === "ascending" ? 1 : -1;
     return searched(allRows()).filter((row) => passes(row, e)).sort((a, b) => {
@@ -628,8 +634,8 @@
          ${K.showWorld ? `<td class="c" data-label="${t("All countries")}">${worldCell(view)}</td>` : ""}
          <td data-label="${t("Our check")}">${scrapedCell(row, e)}</td>
          <td class="c" data-label="${t("Change")}">${changeCell(view)}</td>
-         ${showCol("vol", e) ? `<td class="c" data-label="${t("Impressions (28 days)")}">${impressionsOf(row, e) === null ? '<span class="muted dash">—</span>' : e === "google" && row.other_spellings ? `<span class="tabular" data-tip="${esc(t("Includes other spellings of it, such as without accents."))}">${num(impressionsOf(row, e))}<sup class="kw-spell" aria-hidden="true">*</sup><span class="sr"> (${esc(t("Includes other spellings of it, such as without accents."))})</span></span>` : num(impressionsOf(row, e))}</td>` : ""}
-         ${state.cols.sv ? `<td class="c" data-label="${t("Volume")}">${volCell(row)}</td>` : ""}
+         ${colVol(e) ? `<td class="c" data-label="${t("Impressions (28 days)")}">${impressionsOf(row, e) === null ? '<span class="muted dash">—</span>' : e === "google" && row.other_spellings ? `<span class="tabular" data-tip="${esc(t("Includes other spellings of it, such as without accents."))}">${num(impressionsOf(row, e))}<sup class="kw-spell" aria-hidden="true">*</sup><span class="sr"> (${esc(t("Includes other spellings of it, such as without accents."))})</span></span>` : num(impressionsOf(row, e))}</td>` : ""}
+         ${colSv() ? `<td class="c" data-label="${t("Volume")}">${volCell(row)}</td>` : ""}
          ${state.cols.trend ? `<td data-label="${t("Trend")}">${trend}</td>` : ""}
          ${state.cols.page ? pageCell(row, e) : ""}
          ${showCol("ai", e) ? `<td data-label="${t("AI")}">${aiCell(row)}</td>` : ""}`;
@@ -660,8 +666,8 @@
       : `${OWN_TOOL[e] ? sortHeader("own", OWN_TOOL[e], "c", t(K.worldCol ? "in its country" : "avg position"), K.worldCol ? t("Search Console's average position in the keyword's own country.") : "", true) : ""}
          ${K.showWorld ? sortHeader("world", t("All countries"), "c", t("avg position"), t("Search Console's average position across every country.")) : ""}
          ${sortHeader("pos", t("Our check"), "", "", UI.def?.(UI.defKey?.("Scraped results")) || "")}${sortHeader("chg", t("Change"), "c", t("vs last check"))}
-         ${showCol("vol", e) ? sortHeader("vol", t("Impressions"), "c", e === "google" ? t("28 days") : t(OWN_TOOL[e]), e === "google" ? t("Search Console impressions, last 28 days. Exact volume isn't available for free.") : "") : ""}
-         ${state.cols.sv ? sortHeader("sv", t("Volume"), "c", t("a month"), t("Searches a month, with where the number comes from: Bing (Bing's own searches) or a file you added. Never Search Console's impressions, and never Google's volume unless the file is.")) : ""}
+         ${colVol(e) ? sortHeader("vol", t("Impressions"), "c", e === "google" ? t("28 days") : t(OWN_TOOL[e]), e === "google" ? `${t("Search Console impressions, last 28 days. Exact volume isn't available for free.")}${K.noVol && !state.cols.vol ? ` ${t("No search volume yet, so impressions show here. Add a file or get Bing's in Volumes.")}` : ""}` : "") : ""}
+         ${colSv() ? sortHeader("sv", t("Volume"), "c", t("a month"), t("Searches a month, with where the number comes from: Bing (Bing's own searches) or a file you added. Never Search Console's impressions, and never Google's volume unless the file is.")) : ""}
          ${state.cols.trend ? `<th scope="col">${t("Trend")}</th>` : ""}${state.cols.page ? `<th scope="col"><span data-tip="${esc(t("The page our check found. Search Console's most-shown page over 28 days is another one."))}">${t("Page")}</span></th>` : ""}${showCol("ai", e) ? `<th scope="col">${t("AI")}</th>` : ""}`;
     const every = rows.length > 0 && rows.every((row) => K.selected.has(row.id));
     K.shownList = { total: view.total, pageFull: every };

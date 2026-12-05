@@ -220,6 +220,8 @@ def test_link_gaps_app_flagged_and_the_cap_count_current_rows_and_the_export_mat
     current = [d for d in order if d != "old.example"]
     assert [d for d in sent if d != "old.example"] == current[:3]
     assert ("old.example" in sent) == (order.index("old.example") < 3)
+    # App-flagged rows sort below clean ones since 2026-12-05 (gap_relevance tiers), so the export is checked uncapped.
+    monkeypatch.setattr(gaps, "MAX_LISTED", 2000)
     report = registry.build(cworld.engine, "link-gaps", {"site_id": str(cworld.own)})
     tiles = {tile.label: tile.value for tile in report.tiles}
     assert tiles["Worth a look"] == 4 and tiles["App flagged"] == 1 and tiles["Old links, left out"] == 1

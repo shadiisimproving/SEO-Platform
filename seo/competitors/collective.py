@@ -12,7 +12,7 @@ import json
 from sqlalchemy import Engine, text
 
 from seo.accounts import access
-from seo.competitors import change_facts, gaps, profile, quality
+from seo.competitors import change_facts, gap_relevance, gaps, profile, quality
 from seo.competitors import pairs as pairs_mod
 from seo.crawl.store import SMALL_EDIT_WORDS
 from seo.competitors.keywords import _iso, require_own
@@ -396,7 +396,7 @@ def links(engine: Engine, site_id: int | None = None) -> dict:
             entry = merged.setdefault(gap["domain"], {
                 "domain": gap["domain"], "display": gap["display"], "title": gap["title"], "sample_url": gap["sample_url"], "rivals": {}, "sites": [],
                 "authority": None, "authority_label": None, "top_percent": gap["top_percent"], "cc_rank": gap["cc_rank"], "sources": set(), "is_competitor": False,
-                "auto_authority": gap["auto_authority"], "auto_authority_label": gap["auto_authority_label"], "authority_by_hand": gap["authority_by_hand"], "edit": gap["edit"],
+                "app_flag": None, "auto_authority": gap["auto_authority"], "auto_authority_label": gap["auto_authority_label"], "authority_by_hand": gap["authority_by_hand"], "edit": gap["edit"],
             })
             for competitor in gap["competitors"]:
                 entry["rivals"][competitor["id"]] = {"id": competitor["id"], "host": competitor["host"]}
@@ -405,6 +405,7 @@ def links(engine: Engine, site_id: int | None = None) -> dict:
             entry.setdefault("follows", []).append(gap["followed"])
             entry["sources"].update(gap["sources"])
             entry["is_competitor"] = entry["is_competitor"] or gap["is_competitor"]
+            entry["app_flag"] = entry["app_flag"] or gap.get("app_flag")
             entry["sites"].append({
                 "id": site["id"], "host": site["host"], "quality": gap["quality"], "reason_words": gap["reason_words"], "flagged_by": gap["flagged_by"],
                 "in_consideration": gap["in_consideration"], "lost_link": gap["lost_link"], "kept": gap["kept"], "old_link": gap["old_link"],
@@ -416,6 +417,8 @@ def links(engine: Engine, site_id: int | None = None) -> dict:
         {**entry, "rivals": sorted(entry["rivals"].values(), key=lambda r: r["host"]), "rival_count": len(entry["rivals"]), "sources": sorted(entry["sources"])}
         for entry in merged.values()
     ]
+    with engine.connect() as conn:
+        gap_relevance.mark(everything, gap_relevance.topic_words(conn, [s["id"] for s in sites]))
     scale = gaps.order_by_scale(everything, "rival_count")
     has = lambda gap, state: any(s["quality"] == state for s in gap["sites"])  # noqa: E731
     # A domain good for a site only through links last seen 6+ months before their file (gaps.old_link) is probably gone: it

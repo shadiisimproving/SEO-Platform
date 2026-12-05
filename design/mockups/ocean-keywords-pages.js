@@ -120,6 +120,7 @@
     return card("okp-ladder", t("Keyword positions"), body, more);
   }
 
+  const MIN_IMPRESSIONS = 20; // a Search Console move on fewer impressions in 28 days is noise, not news
   function movesCard(c, r) {
     let body;
     if (r.state === "loading") body = `<p class="cb-s">${t("Loading…")}</p>`;
@@ -128,13 +129,17 @@
       const place = (p) => (p === Infinity ? `&gt;${num(10)}` : r.source === "ours" ? num(p) : dec(Math.round(p * 10) / 10));
       const moved = r.list.filter((x) => known(x.now) && known(x.was) && !(x.now === Infinity && x.was === Infinity))
         .map((x) => ({ ...x, by: (x.was === Infinity ? 101 : x.was) - (x.now === Infinity ? 101 : x.now) }))
-        .filter((x) => Math.abs(x.by) >= (r.source === "ours" ? 1 : 0.5));
+        .filter((x) => Math.abs(x.by) >= (r.source === "ours" ? 1 : 0.5))
+        // Search Console's average position jumps around on a keyword seen a few times (23 → 1 on 4 impressions): only keywords
+        // seen at least MIN_IMPRESSIONS times in 28 days can lead Biggest moves (SEO-expert test 2026-12-05).
+        .filter((x) => r.source === "ours" || (x.row.impressions ?? 0) >= MIN_IMPRESSIONS);
       const ups = moved.filter((x) => x.by > 0).sort((a, b) => b.by - a.by).slice(0, 4);
       const downs = moved.filter((x) => x.by < 0).sort((a, b) => a.by - b.by).slice(0, 3);
       const row = (x) => {
         const p = x.now === Infinity || x.was === Infinity ? `<span class="cb-d ${x.by > 0 ? "cb-up" : "cb-down"}">${icon(x.by > 0 ? "arrow-up" : "arrow-down")}${t(x.by > 0 ? "New" : "Lost")}</span>` : pill(x.by, r.source === "ours" ? "" : "pos");
         const host = UI().state.site === "all" ? `<span class="okp-host" dir="auto">${esc(x.row.site)}</span>` : "";
-        return `<li><span class="cb-pg"><button type="button" class="kw okp-kw" data-kwr-open="${esc(x.row.id)}" dir="auto">${esc(x.row.keyword)}</button>${host}</span><span class="cb-pp">${place(x.was)} → <b>${place(x.now)}</b></span>${p}</li>`;
+        const seen = r.source !== "ours" && known(x.row.impressions) ? `<span class="okp-host" data-tip="${esc(t("Search Console impressions, last 28 days. Exact volume isn't available for free."))}">${num(x.row.impressions)} ${t("impr.")}</span>` : "";
+        return `<li><span class="cb-pg"><button type="button" class="kw okp-kw" data-kwr-open="${esc(x.row.id)}" dir="auto">${esc(x.row.keyword)}</button>${host}${seen}</span><span class="cb-pp">${place(x.was)} → <b>${place(x.now)}</b></span>${p}</li>`;
       };
       const list = (xs) => `<ul class="cb-pages okp-moves">${xs.map(row).join("")}</ul>`;
       body = !ups.length && !downs.length ? `<p class="cb-s">${t("No keyword moved since the period before.")}</p>`

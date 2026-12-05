@@ -14,7 +14,7 @@ from sqlalchemy import Engine, bindparam, text
 from seo.accounts import access
 from seo.backlinks import cleaner, logos
 from seo.backlinks import service as backlinks
-from seo.competitors import pairs, quality
+from seo.competitors import gap_relevance, pairs, quality
 from seo.competitors.keywords import _iso, require_own
 from seo.competitors.suggest import domain_of, my_domains, tracked_competitors
 from seo.core.errors import NotFound, Refused
@@ -359,6 +359,8 @@ def _all_gaps(engine: Engine, site_id: int) -> dict:
                     "followed": merge_followed(entry.pop("follows")), **_link_fields(links.get(entry["domain"], []))}, edits.get(entry["domain"]), removed.get(entry["domain"], []))
         for entry in by_domain.values()
     ]
+    with engine.connect() as conn:
+        gap_relevance.mark(everything, gap_relevance.topic_words(conn, [site_id]))
     scale = order_by_scale(everything, "competitor_count")
     return {
         "competitors": [
@@ -396,7 +398,8 @@ def pick_scores(rows) -> None:
 
 
 def order_by_scale(rows: list[dict], count_key: str) -> str | None:
-    """Most competitors first, then the score, but only scores of one tool against each other (SEO review 2026-11-17, #7).
+    """Best match first (gap_relevance tiers: on topic, clean, app flagged, automatic SEO site; SEO-expert test 2026-12-05),
+    then most competitors, then the score, but only scores of one tool against each other (SEO review 2026-11-17, #7).
 
     The tool most rows are scored with leads. Rows scored by another tool follow, still on their own scale, grouped by tool.
     Common Crawl's rank only orders rows with no score at all. Each row gets `scale_rank` (0 the leading tool, None no score),
@@ -408,7 +411,7 @@ def order_by_scale(rows: list[dict], count_key: str) -> str | None:
     for row in rows:
         row["scale_rank"] = ranks[cleaner.scale_of(row["authority_label"])] if row["authority"] is not None else None
     rows.sort(key=lambda g: (
-        -g[count_key], g["scale_rank"] if g["scale_rank"] is not None else 10**6, -(g["authority"] if g["authority"] is not None else -1), g["cc_rank"] or 10**12, g["domain"],
+        g.get("tier", gap_relevance.CLEAN), -g[count_key], g["scale_rank"] if g["scale_rank"] is not None else 10**6, -(g["authority"] if g["authority"] is not None else -1), g["cc_rank"] or 10**12, g["domain"],
     ))
     return lead
 
@@ -445,6 +448,9 @@ def link_gaps(engine: Engine, site_id: int, competitor_id: int | None = None) ->
                    "not_followed": sum(1 for g in good if g["followed"] is False), "follow_unknown": sum(1 for g in good if g["followed"] is None),
                    "app_flagged": sum(1 for g in good if g["app_flag"]), "app_flagged_weak": sum(1 for g in good if g["app_flag"] and g["app_flag"]["weak"]),
                    "old": sum(1 for g in good if g["old_link"]),
+                   # Automatic SEO-tool sites: kept in Good ones (the file decides spam), sorted last, left out of Add all.
+                   "auto_sites": sum(1 for g in good if g.get("auto_site") and not g["old_link"]),
+                   "on_topic": sum(1 for g in good if g.get("on_topic") and not g["old_link"]),
                    # The same, among the good ones the screen shows while old links are left out: the header and the export say these.
                    "current": sum(1 for g in good if not g["old_link"]), "app_flagged_current": sum(1 for g in good if g["app_flag"] and not g["old_link"])},
     }

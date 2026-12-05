@@ -17,6 +17,8 @@
     low_ctr: { name: "Low click rate", title: "{query}" },
     no_click: { name: "Seen, never clicked", title: "{query}" },
     compete: { name: "Two pages compete", title: "{query}" },
+    // The same two pages on several searches, said once (wins.group_compete, SEO-expert test 2026-12-05).
+    compete_pages: { name: "Pages compete", title: "{n} searches split between two of your pages" },
     query_down: { name: "Query losing places", title: "{query}" },
     ctr_drop: { name: "Fewer clicks at the same position", title: "{query}" },
     segment: { name: "One device or country", title: "{segment}: {sign}{percent}% clicks" },
@@ -29,6 +31,7 @@
     topic: { name: "Topic without a strong page", title: "Searches with “{word}”" },
     track: { name: "Worth tracking", title: "{query}" },
     lead_page: { name: "Page that brings leads", title: "{path} brings leads and is losing clicks" },
+    lead_low: { name: "Lead page ranks low", title: "{path} brings leads but ranks at {pos}" },
     no_leads: { name: "Clicks but no leads", title: "{path}" },
     duplicate: { name: "One page, several addresses", title: "{path}" },
     shown_broken: { name: "Shown but broken", title: "{path}" },
@@ -120,7 +123,7 @@
     const kind = KIND[f.kind] || { title: "{path}" };
     return fill(kind.fresh && (e.percent === null || e.percent === undefined) ? kind.fresh : kind.title, {
       path: e.path || pathOf(f.page), percent: num(Math.abs(e.percent || 0)), query: f.query || "", day: dayLabel(e.day, true), clicks: num(e.clicks ?? 0), usual: num(Math.round(e.usual ?? 0)),
-      segment: segmentName(e), sign: e.down ? "−" : "+", word: e.label || e.word || "", title: e.title || "",
+      segment: segmentName(e), sign: e.down ? "−" : "+", word: e.label || e.word || "", title: e.title || "", n: num(e.count ?? 0), pos: dec1(e.position),
     });
   }
   /* One line under the title: the numbers that make it a finding. */
@@ -140,6 +143,8 @@
       case "no_click": return e.clicks ? fill("{i} impressions at position {p}, {c} clicks; usual {u}%", { i: num(e.impressions), p: dec1(e.position), c: num(e.clicks), u: UI.dec(e.expected_rate ?? 0) }) : fill("{i} impressions at position {p}, 0 clicks", { i: num(e.impressions), p: dec1(e.position) });
       case "ctr_drop": return fill("Click rate {a}% → {b}% at position {p}", { a: UI.dec(e.click_rate_before ?? 0), b: UI.dec(e.click_rate ?? 0), p: dec1(e.position) });
       case "compete": return (e.pages || []).slice(0, 2).map((p) => `${pathOf(p.page)} ${p.share}% (${t("pos.")} ${dec1(p.position)})`).join(" · ");
+      case "compete_pages": return fill("{a} and {b} · {i} impressions", { a: pathOf(e.pages?.[0]?.page), b: pathOf(e.pages?.[1]?.page), i: num(e.impressions) });
+      case "lead_low": return e.share !== null && e.share !== undefined ? fill("{s}% of your leads · position {p} · {i} impressions", { s: num(e.share), p: dec1(e.position), i: num(e.impressions) }) : fill("{n} leads · position {p} · {i} impressions", { n: UI.dec(e.leads), p: dec1(e.position), i: num(e.impressions) });
       case "query_down": return fill("Position {a} → {b} · {i} impressions", { a: dec1(e.position_before), b: dec1(e.position), i: num(e.impressions) });
       case "segment": return fill("{a} → {b} clicks; rest of site {c}", { a: num(e.clicks_before), b: num(e.clicks), c: signed(e.others_change) });
       case "unstable": return fill("Half its days between position {a} and {b}, usually {p}", { a: dec1(e.better), b: dec1(e.worse), p: dec1(e.position) });
@@ -207,7 +212,7 @@
     if (f.kind === "odd_day") return esc(dayLabel(e.day, true));
     if (f.kind === "segment") return esc(segmentName(e));
     if (f.kind === "brand_split") return esc(t("Non-brand searches"));
-    if (["topic", "data_gaps", "task_result", "note_result"].includes(f.kind)) return esc(titleOf(f));
+    if (["topic", "data_gaps", "task_result", "note_result", "compete_pages"].includes(f.kind)) return esc(titleOf(f));
     if (f.query) return KeywordLink.html(f.query, { id: e.keyword_id, host: f.host });
     return f.page ? pageLink(f.page, { text: e.path || pathOf(f.page), host: f.host }) : esc(titleOf(f));
   }
@@ -225,6 +230,8 @@
       case "questions": return fill("{n} questions", { n: num(e.queries_count) });
       case "topic": return fill("{n} searches", { n: num(e.queries_count) });
       case "duplicate": return fill("{n} addresses", { n: num(e.count) });
+      case "compete_pages": return fill("Keep {page}", { page: pathOf(e.keep) });
+      case "lead_low": return e.share !== null && e.share !== undefined ? fill("{s}% of your leads", { s: num(e.share) }) : "";
       case "shown_broken": return `${t("This week")} · ${e.causes.map(cause).join(", ")}`;
       case "segment": return fill("Rest of site: {c}", { c: signed(e.others_change) });
       case "slide": return t("Over 8 weeks");
@@ -241,7 +248,7 @@
     // Unstable ranking is a chance to win (Quick wins, "To win"), so blue like the other chances since 2026-11-17.
     loss: ["page_down", "dropped_out", "decay", "query_down", "ctr_drop", "brand_split", "slide", "lead_page", "rank_drop", "rival_passed"],
     gain: ["page_up", "rank_rise", "task_result", "note_result"],
-    tech: ["duplicate", "shown_broken", "data_gaps", "compete", "page_switch"],
+    tech: ["duplicate", "shown_broken", "data_gaps", "compete", "compete_pages", "page_switch"],
     info: ["no_demand"],
   };
   const FAMILY_OF = Object.fromEntries(Object.entries(FAMILY).flatMap(([fam, kinds]) => kinds.map((k) => [k, fam])));
@@ -253,7 +260,7 @@
   }
   IN.parts = { subjectOf: (f) => subjectOf(f), kindName: (f) => kindName(f), kindFamily: (f) => kindFamily(f) }; // the Search Dashboard's To do first
   // Kinds about a page: the page is named on top already, so "Page that ranks" would say it twice.
-  const PAGE_IS_SUBJECT = ["dropped_out", "page_down", "page_up", "decay", "lead_page", "no_leads", "duplicate", "shown_broken", "questions", "page_near", "task_result"];
+  const PAGE_IS_SUBJECT = ["dropped_out", "page_down", "page_up", "decay", "lead_page", "lead_low", "compete_pages", "no_leads", "duplicate", "shown_broken", "questions", "page_near", "task_result"];
 
   // Hidden searches are more than half of the change: no listed part is named as its cause (findings stored before 18 Nov).
   const hiddenMost = (e) => Math.abs(e.parts?.hidden || 0) > Math.abs(e.change || 0) / 2;
@@ -334,6 +341,7 @@
     low_ctr: "Rewrite the title and description to answer this search plainly.",
     no_click: "Rewrite the title and description to match what searchers want.",
     compete: "Pick one page for this search, improve it, and link the other to it, or merge them.",
+    compete_pages: "Keep one page for these searches: improve it, link the other to it with the search as link text, or merge them with a redirect.",
     query_down: "Compare with the pages that passed yours, and add what they cover.",
     ctr_drop: "Look at its results page for an AI Overview or new boxes, then give the title and description a reason to click.",
     segment: "Open that country or device in Overview to see which pages fell.",
@@ -346,6 +354,7 @@
     topic: "Write one strong page on this topic and link to it from the others.",
     track: "Add it to Keywords to follow its rank.",
     lead_page: "Fix this page first, it brings leads: see what changed and which searches it lost.",
+    lead_low: "Lift this page: link to it from your strongest pages with the search as link text, and cover what the pages above it cover.",
     no_leads: "Make the next step clear: a form, a phone number, one plain call to action.",
     duplicate: "Point the other addresses to one with a redirect or a canonical tag.",
     shown_broken: "Fix the page: Google keeps showing it, so visitors land on an error.",
@@ -1035,7 +1044,7 @@
     const queryRow = (q) => q.clicks_before !== undefined
       ? `<li><div class="what"><div class="t">${KeywordLink.html(q.query, { host: f.host })}</div><div class="s muted">${t("pos.")} ${dec1(q.position_before)} → ${dec1(q.position)}</div></div><span>${num(q.clicks_before)} → ${num(q.clicks)}</span></li>`
       : `<li><div class="what"><div class="t">${KeywordLink.html(q.query, { host: f.host })}</div><div class="s muted">${t("pos.")} ${dec1(q.position)} · ${num(q.impressions)} ${t("impressions")}</div></div><span>${num(q.clicks)} ${t("clicks")}</span></li>`;
-    const queriesTitle = { questions: "Questions", topic: "Its biggest searches", page_near: "Searches just past page 1" }[f.kind] || "Queries behind it";
+    const queriesTitle = { questions: "Questions", topic: "Its biggest searches", page_near: "Searches just past page 1", compete_pages: "Searches they split" }[f.kind] || "Queries behind it";
     const queries = e.queries?.length ? `<h3 class="ov-h3">${t(queriesTitle)}</h3><ul class="rows ov-split">${e.queries.map(queryRow).join("")}</ul>` : "";
     const variants = e.variants?.length ? `<h3 class="ov-h3">${t("Its addresses on Google")}</h3><ul class="rows ov-split">${e.variants.map((v) => `<li><div class="what"><div class="t" dir="auto">${pageLink(v.page, { text: v.page })}</div><div class="s muted">${t("pos.")} ${dec1(v.position)} · ${num(v.clicks)} ${t("clicks")}</div></div><span>${num(v.impressions)}</span></li>`).join("")}</ul>
       <p class="small muted">${t("Google adds them up once they point to one.")}${e.kinds?.length ? ` ${t("They differ by")}: ${e.kinds.map((k) => t({ query: "a query string", scheme: "http or https", www: "www", slash: "trailing slash", case: "capital letters" }[k] || k)).join(", ")}.` : ""}</p>` : "";
@@ -1048,7 +1057,9 @@
     const season = e.last_year ? `<p class="small ${e.seasonal ? "" : "muted"}">${e.seasonal ? `<b>${t("Seasonal")}</b>: ` : ""}${fill("Same weeks last year: {a} → {b} clicks ({p}%).", { a: num(e.last_year.clicks_before), b: num(e.last_year.clicks), p: signed(e.last_year.percent) })}${e.seasonal ? ` ${t("So it counts half.")}` : ""}</p>` : "";
     const leads = leadsLine(e) ? `<p class="small">${esc(leadsLine(e))} ${t("at stake")} <span class="muted">(${fill(e.lead_rate?.basis === "page" ? "this page converts {r}% of visits" : "the site converts {r}% of visits", { r: UI.dec(e.lead_rate?.rate ?? 0) })})</span></p>` : "";
     const gaps = f.kind === "data_gaps" ? `<p class="small">${e.partial?.length ? `${t("Days partly read")}: ${e.partial.map((d) => esc(dayLabel(d))).join(", ")}. ` : ""}${e.verify ? fill("The last “Matches Search Console” check found {n} days that differ.", { n: num(e.verify.days) }) : ""}</p>` : "";
-    const pages = e.pages?.length ? `<h3 class="ov-h3">${t("Pages sharing it")}</h3><ul class="rows ov-split">${e.pages.map((p) => `<li><div class="what"><div class="t" dir="auto">${pageLink(p.page, { text: pathOf(p.page) })}</div><div class="s muted">${t("pos.")} ${dec1(p.position)} · ${num(p.clicks)} ${t("clicks")}</div></div><span>${p.share}%</span></li>`).join("")}</ul>` : "";
+    // Pages compete: the two pages, the one to keep first, with how many of the searches each ranks best on.
+    const pages = f.kind === "compete_pages" && e.pages?.length ? `<h3 class="ov-h3">${t("The two pages")}</h3><ul class="rows ov-split">${e.pages.map((p) => `<li><div class="what"><div class="t" dir="auto">${pageLink(p.page, { text: pathOf(p.page) })}</div><div class="s muted">${fill("Best on {n} of them", { n: num(p.best_on) })}</div></div><span>${p.page === e.keep ? `<span class="tag">${t("Keep this one")}</span>` : ""}</span></li>`).join("")}</ul>`
+      : e.pages?.length ? `<h3 class="ov-h3">${t("Pages sharing it")}</h3><ul class="rows ov-split">${e.pages.map((p) => `<li><div class="what"><div class="t" dir="auto">${pageLink(p.page, { text: pathOf(p.page) })}</div><div class="s muted">${t("pos.")} ${dec1(p.position)} · ${num(p.clicks)} ${t("clicks")}</div></div><span>${p.share}%</span></li>`).join("")}</ul>` : "";
     const causes = e.causes?.length ? `<p class="small">${t("The last health test or Links Checker saw")}: ${e.causes.map((c) => esc(cause(c))).join(", ")}.</p>` : f.kind === "dropped_out" ? `<p class="small muted">${t("The last health test found nothing wrong. Check Search Console's page indexing report.")}</p>` : "";
     const page = f.page && !PAGE_IS_SUBJECT.includes(f.kind) ? `<p class="small muted">${t("Page that ranks")}: ${pageLink(f.page, { text: pathOf(f.page) })}</p>` : "";
     return `${list}${season}${leads}${page}${queries}${variants}${pages}${results}${gaps}${causes}`;
@@ -1069,6 +1080,8 @@
       low_ctr: "Impressions × (usual click rate at its position − its own), per month.",
       no_click: "Impressions × your usual click rate at its position, per month.",
       compete: "Clicks if the best of these pages took all its impressions, per month.",
+      compete_pages: "The clicks at stake of each search the two pages split, added up.",
+      lead_low: "Its impressions × your usual click rate at position {p}, minus its clicks, per month; leads = those clicks × its lead rate.",
       change: "Site clicks lost vs the 28 days before, per month.",
       query_down: "Impressions now × (your usual click rate at the old position − at the new), per month.",
       ctr_drop: "Impressions now × (its click rate before − now), per month.",
@@ -1423,7 +1436,8 @@
     "Clicks but no leads": "Des clics mais pas de leads", "One page, several addresses": "Une page, plusieurs adresses", "Shown but broken": "Affichée mais cassée", "Data gaps": "Trous dans les données",
     "Task result": "Résultat d'une tâche", "Note result": "Résultat d'une note",
     "{segment}: {sign}{percent}% clicks": "{segment} : {sign}{percent} % de clics", "Non-brand clicks fell {percent}%": "Les clics hors marque ont baissé de {percent} %",
-    "Searches with “{word}”": "Recherches avec « {word} »", "{path} brings leads and is losing clicks": "{path} apporte des leads et perd des clics", "Search Console data has gaps": "Les données de la Search Console ont des trous",
+    "Searches with “{word}”": "Recherches avec « {word} »",
+    "Pages compete": "Pages en concurrence", "{n} searches split between two of your pages": "{n} recherches partagées entre deux de vos pages", "Lead page ranks low": "Page à leads mal classée", "{path} brings leads but ranks at {pos}": "{path} apporte des leads mais est en position {pos}", "{a} and {b} · {i} impressions": "{a} et {b} · {i} impressions", "{s}% of your leads · position {p} · {i} impressions": "{s} % de vos leads · position {p} · {i} impressions", "{n} leads · position {p} · {i} impressions": "{n} leads · position {p} · {i} impressions", "Keep {page}": "Garder {page}", "{s}% of your leads": "{s} % de vos leads", "Best on {n} of them": "Meilleure sur {n} d'entre elles", "Keep this one": "Garder celle-ci", "The two pages": "Les deux pages", "Searches they split": "Recherches partagées", "Keep one page for these searches: improve it, link the other to it with the search as link text, or merge them with a redirect.": "Gardez une seule page pour ces recherches : améliorez-la, faites un lien vers elle depuis l'autre avec la recherche comme texte de lien, ou fusionnez-les avec une redirection.", "Lift this page: link to it from your strongest pages with the search as link text, and cover what the pages above it cover.": "Faites monter cette page : faites des liens vers elle depuis vos pages les plus fortes avec la recherche comme texte de lien, et traitez ce que traitent les pages au-dessus.", "The clicks at stake of each search the two pages split, added up.": "Les clics en jeu de chaque recherche que les deux pages se partagent, additionnés.", "Its impressions × your usual click rate at position {p}, minus its clicks, per month; leads = those clicks × its lead rate.": "Ses impressions × votre taux de clic habituel en position {p}, moins ses clics, ramené au mois ; leads = ces clics × son taux de leads.", "{path} brings leads and is losing clicks": "{path} apporte des leads et perd des clics", "Search Console data has gaps": "Les données de la Search Console ont des trous",
     "Mobile": "Mobile", "Desktop": "Ordinateur", "Tablet": "Tablette", "Better": "Mieux", "Worse": "Moins bien", "About the same": "À peu près pareil",
     "≈ {n} leads a month": "≈ {n} leads par mois", "Position {a} → {b} · {i} impressions": "Position {a} → {b} · {i} impressions",
     "{a} → {b} clicks; rest of site {c}": "{a} → {b} clics ; reste du site {c}",

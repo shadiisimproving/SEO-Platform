@@ -68,6 +68,8 @@ def detect(ctx: data.Ctx) -> Result:
     take(technical.data_gaps(ctx))
     # Where Google shows an AI Overview, the click-rate curve's clicks are fewer: lowered here, before leads copy them.
     aio.lower_stakes(ctx.engine, ctx.site_id, total.findings)
+    # The same two pages competing on several searches become one finding, from the lowered stakes.
+    wins.group_compete(total)
     # B3 labels the drops found above, before D copies their numbers.
     take(decline.seasonal(ctx, total.findings))
     # D. Leads, from the findings so far

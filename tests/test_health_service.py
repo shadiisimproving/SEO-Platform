@@ -248,7 +248,8 @@ def test_a_slow_page_is_found(world):
 
 
 def test_no_check_is_left_untested():
-    assert {case[0] for case in EVERY_CHECK} | {"slow_pages"} == set(audit.CHECKS)
+    # not_indexed comes from Search Console, not the crawl: its own test is at the end of this file.
+    assert {case[0] for case in EVERY_CHECK} | {"slow_pages", "not_indexed"} == set(audit.CHECKS)
 
 
 def test_a_page_with_many_problems_counts_each_kind_once(world):
@@ -1654,3 +1655,31 @@ def test_important_pages_with_few_links_in_are_named(world, monkeypatch):
     report = world.run_test()["internal_links"]
     assert [r["url"] for r in report["few_links"]] == [f"{HOME}a", f"{HOME}b"] and report["few_links"][0]["clicks"] == 120
     assert report["has_search_data"]
+
+
+# ---- Not indexed by Google (SEO-expert test 2026-12-05) -----------------------------------------------------------------
+
+def _inspected(world, path, verdict, coverage, days_ago=1):
+    with world.engine.begin() as conn:
+        conn.execute(
+            text("INSERT INTO gsc_inspections (site_id, url_hash, url, verdict, coverage, inspected_at) VALUES (:s, :h, :u, :v, :c, UTC_TIMESTAMP(3) - INTERVAL :d DAY)"),
+            {"s": world.own, "h": path, "u": HOME + path, "v": verdict, "c": coverage, "d": days_ago},
+        )
+
+
+def test_pages_google_left_out_are_a_scored_check_but_noindex_redirects_and_old_answers_are_not(world):
+    _inspected(world, "a", "NEUTRAL", "Crawled - currently not indexed")
+    _inspected(world, "b", "NEUTRAL", "Discovered - currently not indexed")
+    _inspected(world, "c", "PASS", "Submitted and indexed")
+    _inspected(world, "d", "NEUTRAL", "Excluded by ‘noindex’ tag")  # the site's own choice
+    _inspected(world, "e", "NEUTRAL", "Page with redirect")
+    _inspected(world, "f", "NEUTRAL", "Crawled - currently not indexed", days_ago=120)  # too old to trust
+    result = world.run_test()["audit"]
+    assert result["counts"].get("not_indexed") == 2
+    assert result["score"] < 100
+    assert health.not_indexed_pages(world.engine, world.own) == [HOME + "a", HOME + "b"]
+
+
+def test_a_site_google_fully_indexed_keeps_its_100(world):
+    _inspected(world, "a", "PASS", "Submitted and indexed")
+    assert world.run_test()["audit"]["score"] == 100

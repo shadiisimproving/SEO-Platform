@@ -940,7 +940,7 @@
   }
 
   const linkRow = (g, inFold = false) => `<tr>
-      <td class="head-cell"><span class="with-logo">${UI.siteLogo(g.domain)}<span class="logo-text"><span class="kw mono" dir="auto">${esc(g.display || g.domain)}</span>${g.title ? `<span class="second cg-title" dir="auto">${esc(g.title)}</span>` : ""}${g.is_competitor ? `<span class="tag">${t("Competitor")}</span>` : ""}</span></span></td>
+      <td class="head-cell"><span class="with-logo">${UI.siteLogo(g.domain)}<span class="logo-text"><span class="kw mono" dir="auto">${esc(g.display || g.domain)}</span>${g.title ? `<span class="second cg-title" dir="auto">${esc(g.title)}</span>` : ""}${g.is_competitor ? `<span class="tag">${t("Competitor")}</span>` : ""}${g.auto_site ? `<span class="tag cg-auto" tabindex="0" data-tip="${attr("Links to almost every site: an automatic SEO-tool, directory or link-selling site. A link from it is worth little. Its file score keeps it in Good ones; Add all leaves it out.")}">${UI.icon("shield-question")}${t("Automatic SEO site")}</span>` : ""}</span></span></td>
       <td data-label="${attr("Links to")}"><span class="cp-tags cg-rivals">${g.rivals.map((r) => `<span class="tag" dir="auto">${esc(r.host)}</span>`).join(" ")}</span></td>
       <td class="c" data-label="${attr("How many")}">${UI.num(g.rival_count)}</td>
       <td class="c" data-label="${attr("Authority")}">${COMP.gapAuthority(g)}</td>
@@ -982,7 +982,7 @@
       f.old ? `${UI.num(f.old)} ${t(S.lnOld ? "Old links, included" : "Old links, left out").toLowerCase()}` : "",
       f.checking ? plural(f.checking, "{n} domain still being checked", "{n} domains still being checked") : "",
     ].filter(Boolean).join(" · ");
-    const capped = (sent, total) => (total > sent ? fill("{sent} of {total}, most competitors first", { sent: UI.num(sent), total: UI.num(total) }) : null);
+    const capped = (sent, total) => (total > sent ? fill("{sent} of {total}, best matches first", { sent: UI.num(sent), total: UI.num(total) }) : null);
     const flaggedBody = flaggedRows.length ? linkTable("cs-flagged-table", PAGES.flagged, flaggedPage, t("domains"), capped(d.flagged.length, f.flagged), true) : `<p class="small sec cs-find-count">${esc(fill("No domain matches “{text}”.", { text: q }))}</p>`;
     const flagged = d.flagged.length ? `<div class="cs-flagged-wrap"><details class="fold cs-flagged" ${S.flaggedOpen ? "open" : ""}><summary>${UI.icon("chevron-right")}${esc(plural(f.flagged, "{n} flagged as spam", "{n} flagged as spam"))}</summary>${flaggedBody}</details></div>` : "";
     const good = goodRows.length ? linkTable("cs-links-table", PAGES.links, page, t("domains"), capped(d.gaps.length + oldRows.length, f.good + (S.lnOld ? f.old || 0 : 0)))
@@ -1421,7 +1421,8 @@
     "{checked} of {total} keywords checked, with {tools}": "{checked} mots-clés vérifiés sur {total}, avec {tools}",
     "Positions are only compared inside one check.": "Les positions ne sont comparées qu'au sein d'une même vérification.",
     "{shown} of {total}": "{shown} sur {total}",
-    "{sent} of {total}, most competitors first": "{sent} sur {total}, par nombre de concurrents",
+    "{sent} of {total}, best matches first": "{sent} sur {total}, les plus pertinents d'abord", "Automatic SEO site": "Site SEO automatique",
+    "Links to almost every site: an automatic SEO-tool, directory or link-selling site. A link from it is worth little. Its file score keeps it in Good ones; Add all leaves it out.": "Fait des liens vers presque tous les sites : outil SEO automatique, annuaire ou vente de liens. Un lien de ce site vaut peu. Son score du fichier le garde dans les bons ; Ajouter tous le laisse de côté.",
     "{sent} of {total}, most competitors ahead first": "{sent} sur {total}, par nombre de concurrents devant vous",
     "{sent} of {total}, newest first": "{sent} sur {total}, les plus récents d'abord",
     "ahead of {site}, {position}": "devant {site}, {position}",

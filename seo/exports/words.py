@@ -31,7 +31,7 @@ FR: dict[str, str] = {
     "Clicks before": "Clics avant", "Google numbers": "Chiffres Google", "Jump-link impressions": "Impressions des liens vers une section", "Position": "Position", "Position before": "Position avant", "Brand": "Marque", "Brand only": "Marque seulement", "Without brand": "Hors marque",
     "Gaining": "En hausse", "Losing": "En baisse", "New": "Nouveau", "Lost": "Perdu", "Top 3": "Top 3", "Positions 4–10": "Positions 4–10", "Positions 11–20": "Positions 11–20",
     "Positions 21+": "Positions 21+", "Min clicks": "Clics minimum", "Min impressions": "Impressions minimum", "Position from": "Position à partir de", "Position to": "Position jusqu'à",
-    "Opportunities": "Opportunités", "Almost on page 1": "Presque en page 1", "Low click rate": "Taux de clic faible", "Two pages compete": "Deux pages en concurrence", "Lost queries": "Requêtes perdues",
+    "Opportunities": "Opportunités", "Almost on page 1": "Presque en page 1", "Low click rate": "Taux de clic faible", "Two pages compete": "Deux pages en concurrence", "Pages compete": "Pages en concurrence", "Not indexed by Google": "Pas indexées par Google", "Lead page ranks low": "Page à leads mal classée", "Lost queries": "Requêtes perdues",
     "Usual rate": "Taux habituel", "Pages sharing it": "Pages qui la partagent", "Impressions before": "Impressions avant",
     # Insights
     "Search insights": "Analyses de recherche", "Open findings": "Constats ouverts", "Clicks at stake": "Clics en jeu", "Fixed in 30 days": "Réglés en 30 jours", "Finding": "Constat", "Findings": "Constats",

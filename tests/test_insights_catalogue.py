@@ -392,3 +392,56 @@ def test_technical_says_what_it_leaves_out_on_pages_google_did_not_show(engine, 
         conn.execute(text("INSERT INTO gsc_inspections (site_id, url_hash, url, verdict) VALUES (:s, 'z', :u, 'NEUTRAL')"), {"s": site, "u": HOME + "subscription"})
     # 3 flagged pages and 1 not indexed, none shown this week: 4 pages, each once (code review 2026-11-17)
     assert service.summary(engine, [site])["technical_elsewhere"] == {"pages": 4, "critical": 2, "not_indexed": 1}
+
+
+# ---- 2026-12-05: pages competing on several searches, and a lead page ranking low (SEO-expert test) ---------------------
+
+def _competing(query, a, b, a_pos, b_pos, stake):
+    from seo.insights.finding import Finding
+    return Finding("compete", "wins", query, query=query, page=a, at_stake=stake, evidence={
+        "impressions": 100, "clicks": 2,
+        "pages": [{"page": a, "share": 60, "clicks": 1, "position": a_pos}, {"page": b, "share": 40, "clicks": 1, "position": b_pos}],
+    })
+
+
+def test_the_same_two_pages_on_several_searches_are_one_finding_worth_them_all():
+    from seo.insights.finding import Result
+    guide, home, other = HOME + "guide/", HOME, HOME + "other/"
+    result = Result(findings=[
+        _competing("open a shop", home, guide, 8, 12, 2.0),
+        _competing("open shop seville", guide, home, 6, 9, 1.5),  # the pair the other way round is the same pair
+        _competing("shop prices", guide, home, 5, 7, 0.5),
+        _competing("shop hours", home, other, 4, 30, 3.0),  # a pair of its own stays as it is
+    ], ran={"compete"})
+    wins.group_compete(result)
+    [group] = _kinds(result, "compete_pages")
+    assert group.evidence["count"] == 3 and group.at_stake == pytest.approx(4.0)
+    assert group.evidence["keep"] == guide and group.page == guide  # it ranks best on 2 of the 3
+    assert [p["page"] for p in group.evidence["pages"]] == [guide, home] and group.evidence["pages"][0]["best_on"] == 2
+    assert [q["query"] for q in group.evidence["queries"]] == ["open a shop", "open shop seville", "shop prices"]
+    assert [f.query for f in _kinds(result, "compete")] == ["shop hours"]
+    assert "compete_pages" in result.ran
+
+
+def test_grouping_waits_for_the_compete_detector_to_have_run():
+    from seo.insights.finding import Result
+    result = Result(findings=[_competing("a", HOME, HOME + "b/", 3, 4, 1), _competing("b", HOME, HOME + "b/", 3, 4, 1)])
+    wins.group_compete(result)
+    assert len(_kinds(result, "compete")) == 2 and "compete_pages" not in result.ran
+
+
+def test_a_page_that_brings_leads_but_ranks_past_page_2_is_said(engine, site):
+    w = World(engine, site)
+    w.spread(*NOW, "book a visit", HOME + "book/", 0, 10, 35)  # 280 impressions at 35, no clicks
+    w.spread(*NOW, "quote form", HOME + "quote/", 4, 100, 5)  # brings leads, already on page 1
+    w.spread(*NOW, "old news", HOME + "news/", 0, 10, 40)  # ranks low, brings nothing
+    w.save()
+    _ga4(engine, site, "/book/", 10, 1)
+    _ga4(engine, site, "/quote/", 10, 1)
+    _ga4(engine, site, "/news/", 10, 0)
+    result = value.leads(data.load(engine, site), [])
+    low = _kinds(result, "lead_low")
+    assert [f.page for f in low] == [HOME + "book/"] and low[0].grp == "leads" and "lead_low" in result.ran
+    e = low[0].evidence
+    assert e["position"] == 35 and e["impressions"] == 280 and e["share"] == 50 and e["target"] == rules.LEAD_LOW_TARGET
+    assert low[0].at_stake == pytest.approx(280 * data.default_rate(rules.LEAD_LOW_TARGET) * rules.MONTH, abs=0.5)

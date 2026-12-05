@@ -16,7 +16,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from seo.insights import rules
-from seo.insights.data import Ctx
+from seo.insights.data import Ctx, rnd, split
 from seo.insights.finding import Finding, Result
 from seo.insights.movement import _path as short_path
 from seo.metrics import ga4_checks
@@ -65,7 +65,7 @@ def leads(ctx: Ctx, findings: list[Finding]) -> Result:
     if not site["leads"]:
         out.needs.update(lead_page="key_events", no_leads="key_events")
         return out
-    out.ran.update({"lead_page", "no_leads"})
+    out.ran.update({"lead_page", "no_leads", "lead_low"})
     # D3: leads a month at stake, beside the clicks.
     for f in findings:
         url = f.page or f.evidence.get("page")
@@ -112,4 +112,31 @@ def leads(ctx: Ctx, findings: list[Finding]) -> Result:
             },
         ))
     out.findings += sorted(quiet, key=lambda f: -f.evidence["clicks"])[: rules.NO_LEADS_KEPT]
+    out.findings += _low_lead_pages(ctx, by_path, site)
     return out
+
+
+def _low_lead_pages(ctx: Ctx, by_path: dict[str, dict], site: dict) -> list[Finding]:
+    """D4: a page that brings leads but ranks past page 2 (SEO-expert test 2026-12-05: the site's best lead page, 16 of 36
+    key events, sat at position 36 and nothing said so). Clicks at stake: its impressions at page 1's click rate, less the
+    clicks it has; the leads beside them at its own rate."""
+    target = ctx.curve.rate(rules.LEAD_LOW_TARGET)
+    found = []
+    for r in split(ctx, "page", ctx.start, ctx.end):
+        page = by_path.get(_path(r["page"]))
+        if not page or page["leads"] < rules.LEAD_LOW_MIN_LEADS or r["position"] is None:
+            continue
+        if r["position"] <= rules.LEAD_LOW_FROM or r["impressions"] < rules.LEAD_LOW_MIN_IMPRESSIONS:
+            continue
+        stake = max(0.0, r["impressions"] * target - r["clicks"]) * rules.MONTH
+        rate, basis = _rate(page, site)
+        found.append(Finding(
+            "lead_low", "leads", r["page"], page=r["page"], at_stake=stake, severity="big" if stake * rate >= rules.LEAD_BIG else "normal",
+            evidence={
+                "path": short_path(r["page"]), "leads": round(page["leads"], 1), "sessions": page["sessions"], "days": (ctx.end - date.fromisoformat(site["since"])).days + 1,
+                "share": round(page["leads"] / site["leads"] * 100) if site["leads"] else None, "position": rnd(r["position"]), "impressions": r["impressions"], "clicks": r["clicks"],
+                "target": rules.LEAD_LOW_TARGET, "target_rate": round(target * 100, 2), "leads_at_stake": round(stake * rate, 2),
+                "lead_rate": {"rate": round(rate * 100, 2), "basis": basis, "kind": site["kind"]}, "lead_kind": site["kind"],
+            },
+        ).settle())
+    return sorted(found, key=lambda f: -f.at_stake)[: rules.LEAD_LOW_KEPT]

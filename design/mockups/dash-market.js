@@ -148,10 +148,11 @@
     return D.card({ title: "They beat you on", meta, body }).replace(/(<div class="cb-ch">[\s\S]*?)(<\/div>\s*<div class="cb-body">)/, `$1${compMore("keywords")}$2`);
   }
 
-  /* Shared links: the domains that link to the most competitors, not to you. */
+  /* Shared links: the best-matching domains that link to competitors, not to you. Automatic SEO-tool sites never make the top 5
+     (they link to everyone: SEO-expert test 2026-12-05); the server's order (gap_relevance tiers) comes first. */
   function sharedTop(entry) {
     const body = D.wait(entry, { what: "Shared links" }) || (() => {
-      const list = (entry.data.gaps || []).filter((g) => g.quality !== "spam" && !g.old_link).slice().sort((a, b) => (b.rival_count || 0) - (a.rival_count || 0) || (b.authority || 0) - (a.authority || 0));
+      const list = (entry.data.gaps || []).filter((g) => g.quality !== "spam" && !g.old_link && !g.auto_site).slice().sort((a, b) => (a.tier ?? 1) - (b.tier ?? 1) || (b.rival_count || 0) - (a.rival_count || 0) || (b.authority || 0) - (a.authority || 0));
       const rows = list.map((g) => ({
         label: who(g.domain, g.display || g.domain),
         sub: `${esc(plural(g.rival_count || 0, "links to {n} competitor", "links to {n} competitors"))}${g.authority !== null && g.authority !== undefined ? ` · <span title="${esc(g.authority_label || "")}">${esc(t("Authority"))} ${num(g.authority)}</span>` : ""}`,

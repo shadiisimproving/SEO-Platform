@@ -260,6 +260,24 @@ def _stop_from_saved(engine: Engine, row) -> None:
     _finish(engine, row["id"], "stopped", "user")
 
 
+INSPECTION_MAX_AGE_DAYS = 90  # an older answer from Search Console may no longer be true
+
+
+def not_indexed_pages(engine: Engine, site_id: int) -> list[str]:
+    """My pages Search Console's URL inspection says are not on Google, as Insights reads them (movement.NOT_ON_GOOGLE), less
+    the noindex ones: hiding a page is the site's own choice, and the noindex check already counts what the crawl sees."""
+    from seo.insights.movement import NOT_ON_GOOGLE  # here, so the health test doesn't load Insights until it ends
+
+    with engine.connect() as conn:
+        return [url for (url,) in conn.execute(
+            text(
+                f"SELECT url FROM gsc_inspections WHERE site_id = :s AND {NOT_ON_GOOGLE} AND COALESCE(coverage, '') NOT LIKE '%noindex%' "
+                f"AND inspected_at >= UTC_TIMESTAMP(3) - INTERVAL {INSPECTION_MAX_AGE_DAYS} DAY ORDER BY url"
+            ),
+            {"s": site_id},
+        )]
+
+
 LINKS_IN_CODE = "links_in"  # a health_issues row that holds the internal links report, not a check: page_count stays 0
 
 
@@ -276,6 +294,10 @@ def _end_with_results(
     issues = audit.finish(found)
     if sitemap_report and not scan.stopped:  # its problems are kept as the other checks are, for Pages, tasks and the history
         issues.update(sitemaps.issue_pages(sitemap_report))
+    if not scan.stopped:
+        missing = not_indexed_pages(engine, row["site_id"])
+        if missing:
+            issues["not_indexed"] = missing
     site_codes = list(dict.fromkeys(found.site_codes))
     scored = bool(found.pages_seen or site_codes)
     if scored and not scan.stopped:  # a test that stops says what it found by then: it doesn't start asking the website while someone waits

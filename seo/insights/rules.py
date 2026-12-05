@@ -54,6 +54,7 @@ TOP3_BAND, TOP3_MIN_IMPRESSIONS, TOP3_TARGET = (4, 10), 100, 3
 LOW_CTR_MIN_IMPRESSIONS, LOW_CTR_SHARE = 100, 0.5
 NO_CLICK_MIN_IMPRESSIONS, NO_CLICK_TOP = 200, 20
 COMPETE_MIN_IMPRESSIONS, COMPETE_SHARE, COMPETE_TOP = 50, 0.2, 20
+COMPETE_GROUP_MIN, COMPETE_GROUP_LISTED = 2, 20  # the same two pages on 2+ searches are one finding (2026-12-05)
 WINS_KEPT = 100  # per kind, the biggest first
 WINS_RECENT_DAYS = 7  # a query with no impressions in the last week isn't a win to chase: it's gone
 
@@ -138,6 +139,12 @@ LEAD_MIN_SESSIONS = 30  # a page's own lead rate needs this many sessions; below
 NO_LEADS_MIN_CLICKS = 100  # search clicks in 90 days, with 0 leads
 NO_LEADS_KEPT = 30
 LEAD_BIG = 1.0  # leads a month at stake that make a lead page's loss big
+# D4 (2026-12-05): a page that brings leads but sits past page 2 on Google. Lifting it to page 1 is worth more than most wins.
+LEAD_LOW_MIN_LEADS = 3  # leads in LEAD_DAYS
+LEAD_LOW_FROM = 20  # average position past this
+LEAD_LOW_MIN_IMPRESSIONS = 50  # in the period: Google does show it, just low
+LEAD_LOW_TARGET = 10  # what "at stake" is worked out against: page 1
+LEAD_LOW_KEPT = 10
 
 # E, technical.
 DUPLICATE_MIN_IMPRESSIONS = 10  # each address

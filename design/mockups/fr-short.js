@@ -789,6 +789,7 @@ Object.assign(window.FR, {
  "They appear once your keywords are checked.": "Elles apparaissent une fois vos mots-clés vérifiés.",
  "{n} competitor, paused: set it to On to compare keywords.": "{n} concurrent, en pause : passez-le sur Activé pour comparer les mots-clés.",
  "{sent} of {total}, most competitors first": "{sent} sur {total}, par nombre de concurrents",
+ "{sent} of {total}, best matches first": "{sent} sur {total}, les plus pertinents d'abord",
  "Changes and moves show here as found.": "Les changements et mouvements s'affichent ici dès qu'ils sont repérés.",
  "Reads competitor sites the app can't read": "Lit les sites concurrents que l'appli ne lit pas",
  "Timing only, not proof the link caused it.": "Simple coïncidence de dates, pas une preuve que le lien en est la cause.",

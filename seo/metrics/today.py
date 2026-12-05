@@ -524,6 +524,7 @@ _FINDING_TITLES = {
     "low_ctr": "“{query}” is clicked less than usual",
     "no_click": "“{query}” is seen but never clicked",
     "compete": "Two of your pages compete for “{query}”",
+    "compete_pages": "Two of your pages split {n} searches",
     "odd_day": "Google clicks fell on {day}",
     "query_down": "“{query}” lost places on Google",
     "segment": "{segment} carries most of the drop in clicks",
@@ -534,6 +535,7 @@ _FINDING_TITLES = {
     "no_page": "“{query}” has no page of its own",
     "topic": "Searches with “{word}” have no strong page",
     "lead_page": "{path} brings leads and is losing clicks",
+    "lead_low": "{path} brings leads but ranks at {pos}",
     "shown_broken": "Google shows {path}, but it's broken",
 }
 
@@ -544,6 +546,7 @@ def _finding_row(f: dict) -> dict:
     values = {
         "path": evidence.get("path") or _path(f["page"] or "/"), "percent": abs(evidence.get("percent") or 0), "query": f["query"] or "", "day": evidence.get("day") or "",
         "word": evidence.get("label") or evidence.get("word") or "", "segment": segment.capitalize() if evidence.get("dim") == "device" else segment.upper(),
+        "n": evidence.get("count") or 0, "pos": evidence.get("position") if evidence.get("position") is not None else "",
     }
     return _with_cause({
         "id": f"finding-{f['key']}", "seen_key": f["key"], "kind": "search_finding", "finding": f["kind"], "finding_id": f["id"], "severity": "warn", "stake": round(f["at_stake"]),
