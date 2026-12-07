@@ -282,6 +282,7 @@ ENDPOINTS: dict[str, tuple[str, str, str]] = {
     "competitors_api.firecrawl_start": ("competitors", "gspend", ""),
     "competitors_api.firecrawl_weekly": ("competitors", "gspend", ""),
     "competitors_api.competitor_insights": ("competitors", "read", ""),
+    "competitors_api.competitor_all_pages": ("competitors", "read", ""),
     "competitors_api.competitor_profile": ("competitors", "read", ""),
     "competitors_api.competitor_reading": ("competitors", "read", ""),
     "competitors_api.set_tracking": ("competitors", "write", ""),
