@@ -48,7 +48,7 @@
     "DuckDuckGo has no tool for site owners, so the app checks its positions by itself every day, oldest first, on free searches only. Refresh and Refresh data check them now.": "DuckDuckGo n'a pas d'outil pour les propriétaires de sites : l'app vérifie ses positions toute seule chaque jour, les plus anciennes d'abord, avec des recherches gratuites uniquement. Actualiser et Actualiser les données les vérifient tout de suite.",
     "Automatic DuckDuckGo check": "Contrôle DuckDuckGo automatique", "automatic check": "contrôle automatique",
     "Clicks": "Clics", "Click rate": "Taux de clic", "selected": "sélectionnés", "Clear selection": "Effacer la sélection", "{n} selected on this page": "{n} sélectionnés sur cette page", "Select all {n} keywords": "Sélectionner les {n} mots-clés", "All {n} keywords selected": "Les {n} mots-clés sont sélectionnés", "Create task": "Créer une tâche", "Export CSV": "Exporter en CSV", "Export ready": "Export prêt",
-    "Up": "En hausse", "Down": "En baisse", "Top 3": "Top 3", "Top 10": "Top 10", "All": "Tous", "Not ranked": "Non classés", "Cited by AI": "Cités par l'IA", "Two pages compete": "Deux pages en concurrence", "Also ranks": "Classées aussi", "Also": "Aussi", "impr.": "impr.", "Main tool": "Outil principal", "None: the order below": "Aucun : l'ordre ci-dessous", "{tool} is the main tool": "{tool} est l'outil principal", "No main tool": "Pas d'outil principal", "Every ranking in the app comes from this tool. If it hasn't checked a keyword yet, the next tool in the order is shown, with its name. The other tools' results are in each keyword's details.": "Toutes les positions de l'app viennent de cet outil. S'il n'a pas encore vérifié un mot-clé, l'outil suivant de l'ordre est affiché, avec son nom. Les résultats des autres outils sont dans le détail de chaque mot-clé.", "+{n} more": "+{n} de plus", "Show fewer": "Afficher moins", "Two of your pages rank for it.": "Deux de vos pages se classent dessus.", "{n} more of your pages rank for it.": "{n} autres de vos pages se classent dessus.",
+    "Up": "En hausse", "Down": "En baisse", "Top 3": "Top 3", "Top 10": "Top 10", "All": "Tous", "Not ranked": "Non classés", "Cited by AI": "Cités par l'IA", "Two pages compete": "Deux pages en concurrence", "Also ranks": "Classées aussi", "Also": "Aussi", "impr.": "impr.", "Main tool": "Outil principal", "Automatic check": "Vérification automatique", "Off": "Désactivée", "Daily": "Chaque jour", "Weekly": "Chaque semaine", "Auto off": "Auto désactivée", "Choose a main tool first: automatic checks use it.": "Choisissez d'abord un outil principal : les vérifications automatiques l'utilisent.", "with {tool}": "avec {tool}", "1 keyword has its own choice": "1 mot-clé a son propre réglage", "{n} keywords have their own choice": "{n} mots-clés ont leur propre réglage", "{spent} of {limit} spent this month": "{spent} sur {limit} dépensés ce mois-ci", "free searches only": "recherches gratuites seulement", "last run {when}": "dernière le {when}", "Daily or Weekly: the main tool checks this site's keywords again by itself, once a day at most. A keyword can have its own choice: select it, then Automatic check. Free searches go first; paid ones only within the monthly limit set beside Main tool.": "Chaque jour ou chaque semaine : l'outil principal revérifie seul les mots-clés de ce site, une fois par jour au plus. Un mot-clé peut avoir son propre réglage : sélectionnez-le, puis Vérification automatique. Les recherches gratuites passent d'abord ; les payantes seulement dans la limite mensuelle réglée à côté d'Outil principal.", "Its own automatic check, over the site's": "Son propre réglage automatique, prioritaire sur celui du site", "Automatic check…": "Vérification automatique…", "Follow the site": "Suivre le site", "Automatic checks: monthly limit": "Vérifications automatiques : limite mensuelle", "What the automatic Daily and Weekly checks may spend in paid searches each month, for all sites together. Free searches always go first. 0: free searches only.": "Ce que les vérifications automatiques peuvent dépenser en recherches payantes chaque mois, pour tous les sites ensemble. Les recherches gratuites passent toujours d'abord. 0 : recherches gratuites seulement.", "Automatic checks may spend up to ${n} a month": "Les vérifications automatiques peuvent dépenser jusqu'à {n} $ par mois", "Automatic checks: free searches only": "Vérifications automatiques : recherches gratuites seulement", "{n} keywords follow the site again": "{n} mots-clés suivent à nouveau le site", "{n} keywords: {every}": "{n} mots-clés : {every}", "1 keyword: {every}": "1 mot-clé : {every}", "1 keyword follows the site again": "1 mot-clé suit à nouveau le site", "Automatic check off": "Vérification automatique désactivée", "Automatic check: {every}": "Vérification automatique : {every}", "None: the order below": "Aucun : l'ordre ci-dessous", "{tool} is the main tool": "{tool} est l'outil principal", "No main tool": "Pas d'outil principal", "Every ranking in the app comes from this tool. If it hasn't checked a keyword yet, the next tool in the order is shown, with its name. The other tools' results are in each keyword's details.": "Toutes les positions de l'app viennent de cet outil. S'il n'a pas encore vérifié un mot-clé, l'outil suivant de l'ordre est affiché, avec son nom. Les résultats des autres outils sont dans le détail de chaque mot-clé.", "+{n} more": "+{n} de plus", "Show fewer": "Afficher moins", "Two of your pages rank for it.": "Deux de vos pages se classent dessus.", "{n} more of your pages rank for it.": "{n} autres de vos pages se classent dessus.",
     "Tracked": "Suivis", "Ranked": "Classés", "compared": "comparés", "Positions": "Positions", "By bucket": "Par tranche", "Queries": "Requêtes", "All engines": "Tous les moteurs", "Volume": "Volume", "Trend": "Tendance", "AI": "IA", "avg position": "position moy.",
     "No keyword matches": "Aucun mot-clé ne correspond", "Try another filter.": "Essayez un autre filtre.", "Show all": "Tout afficher", "Data through": "Données jusqu'au", "Refreshed": "Actualisé le", "Rankings from engines' own tools and scraped results": "Positions venant de l'outil de chaque moteur et de résultats scrapés",
     "in its country": "dans son pays", "No Search Console data in the keyword's country.": "Pas de données Search Console dans le pays du mot-clé.", "Search Console's average position in the keyword's own country.": "Position moyenne Search Console dans le pays du mot-clé.", "Search Console's average position across every country.": "Position moyenne Search Console dans tous les pays.", "Order for": "Ordre pour", "This tool doesn't search this engine.": "Cet outil ne couvre pas ce moteur.", "Order saved": "Ordre enregistré",
@@ -353,7 +353,10 @@
     const tip = UI.tip(t("Every ranking in the app comes from this tool. If it hasn't checked a keyword yet, the next tool in the order is shown, with its name. The other tools' results are in each keyword's details."));
     const chosen = (K.tools || []).find((tool) => tool.name === main);
     const off = chosen?.always_paid && !chosen.paid_on ? `<span class="small sec" id="kwr-main-paid-off">${icon("triangle-alert", "warn")} ${esc(t("{tool}'s paid use is off, so the next tool in the order checks instead.").replace("{tool}", main))} <button type="button" class="link-btn" id="kwr-main-paid-on" data-tool="${esc(main)}">${t("Switch it on")}</button></span>` : "";
-    return `<label class="kwr-main-tool small" style="flex-basis:100%;display:flex;align-items:center;gap:8px;margin:8px 0 4px;flex-wrap:wrap"><b>${t("Main tool")}</b><select id="kwr-main-tool" class="select" style="width:auto">${opts.join("")}</select>${tip}</label>${off ? `<p style="flex-basis:100%;margin:0 0 4px">${off}</p>` : ""}`;
+    const cap = K.settings?.auto_check_limit ?? "0";
+    const capTip = UI.tip(t("What the automatic Daily and Weekly checks may spend in paid searches each month, for all sites together. Free searches always go first. 0: free searches only."));
+    const capField = `<label class="kwr-auto-cap small" style="flex-basis:100%;display:flex;align-items:center;gap:8px;margin:0 0 4px;flex-wrap:wrap"><b>${t("Automatic checks: monthly limit")}</b><span>$</span><input id="kwr-auto-cap" class="input" type="number" min="0" max="1000" step="0.5" inputmode="decimal" value="${esc(String(Number(cap)))}" style="width:90px">${capTip}</label>`;
+    return `<label class="kwr-main-tool small" style="flex-basis:100%;display:flex;align-items:center;gap:8px;margin:8px 0 4px;flex-wrap:wrap"><b>${t("Main tool")}</b><select id="kwr-main-tool" class="select" style="width:auto">${opts.join("")}</select>${tip}</label>${off ? `<p style="flex-basis:100%;margin:0 0 4px">${off}</p>` : ""}${capField}`;
   };
 
   /* Settings draws the search tools from window.TOOLS and window.CONNECTIONS, so the real numbers go there. */
@@ -388,6 +391,7 @@
         : await Promise.all([api("GET", "rankings"), loadTools()]);
       K.loadedOnce = true;
       K.data = data; K.error = ""; K.stale = false;
+      loadAuto();
       // New keywords wait for their first free check: ask again every few seconds until each has a result.
       clearTimeout(K.checkingPoll);
       if (data.rows.some((row) => row.checking)) K.checkingPoll = setTimeout(() => { K.stale = true; if (state.route === "keywords" && !K.loading) load(); }, 4000);
@@ -398,6 +402,44 @@
     if (state.route === "keywords" || state.route === "settings") UI.render({ keepScroll: true });
     openWanted();
     if ($("#cmdk")?.open) $("#cmd-input")?.dispatchEvent(new Event("input", { bubbles: true })); // ⌘K opened before the keywords came
+  }
+
+  /* ---- Automatic checks with the main tool (owner, 2026-12-07) ---------------------------------------------------------
+     A site's keywords checked Daily or Weekly by the main tool, a keyword's own choice over its site's, and a monthly dollar
+     limit for paid searches (seo/serp/auto_main.py). Only for one site at a time: at All sites the line isn't shown. */
+  const AUTO_WORD = { off: "Off", daily: "Daily", weekly: "Weekly" };
+  async function loadAuto() {
+    const siteId = UI.siteIdPicked?.() || null;
+    K.autoAsked = siteId; // asked once per site picked: the line comes back after a site change, and a failure doesn't loop
+    if (!siteId || !(await window.COMP?.isServer?.())) { K.auto = null; return; }
+    try { K.auto = { siteId, ...(await api("GET", `keywords/auto?site_id=${siteId}`)) }; } catch { K.auto = null; }
+    if (state.route === "keywords" && (UI.siteIdPicked?.() || null) === siteId) UI.render({ keepScroll: true });
+  }
+  const autoFor = (row) => (K.auto && K.auto.siteId === (UI.siteIdPicked?.() || null) ? K.auto.choices?.[String(row.keyword_id)] : undefined);
+  function autoLine() {
+    const picked = UI.siteIdPicked?.() || null;
+    if (picked && K.autoAsked !== picked) queueMicrotask(loadAuto); // another site picked in the menu
+    const a = K.auto;
+    if (!a || a.siteId !== (UI.siteIdPicked?.() || null)) return "";
+    const seg = `<span class="seg kw-auto-seg" role="group" aria-label="${esc(t("Automatic check"))}">${["off", "daily", "weekly"].map((id) => `<button type="button" data-kw-auto="${id}" aria-pressed="${a.site === id}">${t(AUTO_WORD[id])}</button>`).join("")}</span>`;
+    const bits = [];
+    if (!a.main_tool) bits.push(`<span>${icon("triangle-alert", "warn")} ${esc(t("Choose a main tool first: automatic checks use it."))}</span>`);
+    else {
+      bits.push(esc(t("with {tool}").replace("{tool}", a.main_tool)));
+      if (a.own_choice) bits.push(esc(t(a.own_choice === 1 ? "1 keyword has its own choice" : "{n} keywords have their own choice").replace("{n}", num(a.own_choice))));
+      bits.push(a.limit > 0 ? esc(t("{spent} of {limit} spent this month").replace("{spent}", `$${a.spent.toFixed(2)}`).replace("{limit}", `$${a.limit.toFixed(2)}`)) : esc(t("free searches only")));
+      if (a.last_run?.at) bits.push(esc(t("last run {when}").replace("{when}", UI.fmtDateOnly(a.last_run.at))));
+    }
+    const tip = UI.tip(t("Daily or Weekly: the main tool checks this site's keywords again by itself, once a day at most. A keyword can have its own choice: select it, then Automatic check. Free searches go first; paid ones only within the monthly limit set beside Main tool."));
+    return `<div class="kw-auto-line small"><b>${t("Automatic check")}</b>${seg}${tip}<span class="sec">${bits.join(" · ")}</span></div>`;
+  }
+  async function setAuto(body, path = "keywords/auto") {
+    const siteId = K.auto?.siteId;
+    if (!siteId) return null;
+    const answer = await api("PUT", `${path}?site_id=${siteId}`, body);
+    const status = answer.status || answer;
+    K.auto = { ...K.auto, ...status, siteId, choices: answer.choices || K.auto.choices };
+    return answer;
   }
 
   // ---- table cells ----------------------------------------------------------------------------
@@ -700,7 +742,7 @@
     const kwName = `<button type="button" class="kw${simple() ? " kw-plain" : ""}" data-kwr-open="${esc(row.id)}" dir="auto" style="text-align:start">${esc(row.keyword)}</button>`;
     return `<tr data-kwr-row="${esc(row.id)}" class="${K.selected.has(row.id) ? "sel" : ""} ${K.panel?.id === row.id && $("#panel") ? "open" : ""}">
       <td class="chk-cell"><input type="checkbox" class="chk" data-kwr-select="${esc(row.id)}" ${K.selected.has(row.id) ? "checked" : ""} aria-label="${t("selected")}: ${esc(row.keyword)}"></td>
-      <td class="head-cell">${kwName}${state.site === "all" ? `<span class="second mono" dir="auto">${esc(row.site)}</span>` : ""}</td>
+      <td class="head-cell">${kwName}${autoFor(row) ? ` <span class="tag kw-auto-tag" data-tip="${esc(t("Its own automatic check, over the site's"))}">${icon("clock")}${t(autoFor(row) === "off" ? "Auto off" : AUTO_WORD[autoFor(row)])}</span>` : ""}${state.site === "all" ? `<span class="second mono" dir="auto">${esc(row.site)}</span>` : ""}</td>
       ${cells}</tr>`;
   }
 
@@ -754,6 +796,7 @@
     return `<div class="selbar" id="kwr-selbar" role="region" aria-label="${t("selected")}"><b>${words}</b>${offer ? `<button class="link-btn kwr-sel-all" id="kwr-sel-all">${fill("Select all {n} keywords", num(list.total))}</button>` : ""}
       <button class="btn btn-main btn-small" id="kwr-sel-refresh">${icon("refresh-cw")}${t("Refresh")}</button>
       <button class="btn btn-small" id="kwr-sel-task">${t("Create task")}</button>
+      ${K.auto && K.auto.siteId === (UI.siteIdPicked?.() || null) ? `<label class="kw-auto-pick"><span class="sr">${t("Automatic check")}</span><select class="select" id="kwr-sel-auto" style="width:auto"><option value="">${t("Automatic check…")}</option><option value="site">${t("Follow the site")}</option><option value="daily">${t("Daily")}</option><option value="weekly">${t("Weekly")}</option><option value="off">${t("Off")}</option></select></label>` : ""}
       <button class="icon-btn" id="kwr-sel-clear" aria-label="${t("Clear selection")}" data-tip="${t("Clear selection")}">${icon("x")}</button></div>`;
   }
 
@@ -1152,7 +1195,7 @@
           </div>
           <span class="seg" role="group" aria-label="${t("Positions")}">${[["positions", "Positions"], ["bucket", "By bucket"], ["queries", "Queries"]].map(([id, label]) => `<button data-view="${id}" aria-pressed="${state.view === id}">${t(label)}</button>`).join("")}</span>
         </div>
-        ${body}
+        ${autoLine()}${body}
         ${ideasCard()}
       </div>`;
   }
@@ -1222,7 +1265,7 @@
           ${googleOnly(state.engine) || state.engine === "all" ? UI.card({ id: "kw-cited", label: `${t("Cited by AI")}${state.engine === "all" ? ` <span class="muted kw-google-only">· ${t("Google only")}</span>` : ""}`, value: cited, sub: `${t("of")} ${num(all.length)}`, cls: "tile" }) : ""}
         </section>`}
         ${window.RankTrends && (googleOnly(state.engine) || state.engine === "all") ? window.RankTrends.card("keywords") : ""}${/* the card ranks Google only: on Bing it listed Google #1s beside "Ranked 0" (test walk 2026-11-23) */ ""}
-        ${body}
+        ${autoLine()}${body}
       </div>`;
   }
 
@@ -2323,6 +2366,14 @@
         TP.reset(Q_PAGES); UI.render({ keepScroll: true }); $(`[data-kwq-sort="${id}"]`)?.focus({ preventScroll: true });
         return;
       }
+      if ((el = hit("[data-kw-auto]"))) {
+        const every = el.dataset.kwAuto;
+        if (K.auto?.site === every) return;
+        setAuto({ every })
+          .then(() => { UI.render({ keepScroll: true }); UI.toast(t(every === "off" ? "Automatic check off" : "Automatic check: {every}").replace("{every}", t(AUTO_WORD[every]))); $(`[data-kw-auto="${every}"]`)?.focus({ preventScroll: true }); })
+          .catch((err) => UI.toast(t(err.message), { kind: "crit" }));
+        return;
+      }
       if (hit("#kwr-refresh, #kwr-refresh-phone")) { openRefresh(K.selected.size ? idsOfSelected() : filtered().map((row) => row.keyword_id)); return; }
       if (hit("#kwr-sel-refresh")) { openRefresh(idsOfSelected()); return; }
       if (hit("#kwr-sel-clear")) { K.selected.clear(); K.allPages = false; UI.render({ keepScroll: true }); return; }
@@ -2396,6 +2447,19 @@
 
     document.addEventListener("change", (e) => {
       const el = e.target;
+      if (el.id === "kwr-auto-cap") {
+        api("PATCH", "tools/settings", { auto_check_limit: el.value || "0" })
+          .then(async () => { await loadTools(); loadAuto(); UI.toast(Number(el.value) > 0 ? t("Automatic checks may spend up to ${n} a month").replace("{n}", Number(el.value).toFixed(2)) : t("Automatic checks: free searches only")); })
+          .catch((err) => UI.toast(t(err.message), { kind: "crit" }));
+        return;
+      }
+      if (el.id === "kwr-sel-auto" && el.value) {
+        const every = el.value, ids = idsOfSelected();
+        setAuto({ keyword_ids: ids, every }, "keywords/auto/keywords")
+          .then(() => { UI.render({ keepScroll: true }); UI.toast(t(every === "site" ? (ids.length === 1 ? "1 keyword follows the site again" : "{n} keywords follow the site again") : (ids.length === 1 ? "1 keyword: {every}" : "{n} keywords: {every}")).replace("{n}", num(ids.length)).replace("{every}", t(AUTO_WORD[every] || every))); $("#kwr-sel-auto")?.focus({ preventScroll: true }); })
+          .catch((err) => { el.value = ""; UI.toast(t(err.message), { kind: "crit" }); });
+        return;
+      }
       if (el.id === "kwr-main-tool") {
         const value = el.value;
         api("PATCH", "tools/settings", { main_tool: value })

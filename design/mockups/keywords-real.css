@@ -283,3 +283,9 @@ html[data-simple="1"] .kw-bar-end .tt-count, .table-tools #kw-aio-all .tt-count 
 .kw-same-search .link-btn { font-weight: 600; }
 /* The Change column with nothing to compare on most rows: one line above the table says why (changeHint). */
 .kw-change-hint { margin: 0 0 8px; }
+
+/* Automatic check (2026-12-07): the site's Off / Daily / Weekly on one line above the table, what it uses and spends after it. */
+.kw-auto-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 12px; }
+.kw-auto-line .seg button { min-height: 28px; }
+.kw-auto-tag { margin-inline-start: 6px; font-size: 11px; vertical-align: 1px; }
+.kw-auto-tag svg { width: 12px; height: 12px; }

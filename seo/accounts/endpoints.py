@@ -258,7 +258,9 @@ ENDPOINTS: dict[str, tuple[str, str, str]] = {
     "keywords_api.volume_file": ("keywords", "global", "free"),
     "keywords_api.volume_file_remove": ("keywords", "global", "free"),
     "keywords_api.volume_bing": ("keywords", "write", ""),
-    "keywords_api.restore": ("keywords", "write", ""),  # its keyword_id is checked through site_id (see OWNER_OVERRIDES)
+    "keywords_api.restore": ("keywords", "write", ""),
+    # Automatic checks (2026-12-07): a site's or some keywords' Daily/Weekly. What they may spend is the admin's monthly limit.
+    "keywords_api.auto_status": ("keywords", "read", ""), "keywords_api.auto_site": ("keywords", "write", ""), "keywords_api.auto_keywords": ("keywords", "write", ""),  # its keyword_id is checked through site_id (see OWNER_OVERRIDES)
     "keywords_api.preview": ("keywords competitors ai", "read", ""),
     "keywords_api.start": ("keywords competitors ai", "paid?", ""),
     "keywords_api.active": ("keywords competitors ai", "read", "all"),

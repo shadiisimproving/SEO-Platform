@@ -70,6 +70,10 @@ def main(argv: list[str] | None = None) -> int:
         collector_jobs.enqueue_authority(engine)
         ddg = auto_ddg.enqueue_due(engine)  # DuckDuckGo positions once a day, with its free tool only (owner, 2026-11-11)
         ddg_words = f", DuckDuckGo positions for {len(ddg)} site{'' if len(ddg) == 1 else 's'}" if ddg else ""
+        from seo.serp import auto_main  # keywords on Daily or Weekly, with the main tool (owner, 2026-12-07)
+
+        scheduled = auto_main.enqueue_due(engine)
+        ddg_words += f", scheduled checks for {len(scheduled)} site{'' if len(scheduled) == 1 else 's'}" if scheduled else ""
         from seo.metrics import google_updates  # Google's list of updates, read at most twice a day, and the bell when one starts or ends
 
         google_updates.daily(engine)

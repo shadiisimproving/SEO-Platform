@@ -73,6 +73,7 @@ class Site(Base):
     links_weekly: Mapped[bool] = mapped_column(Boolean, server_default=text("1"))
     links_check_external: Mapped[bool] = mapped_column(Boolean, server_default=text("1"))
     health_monthly: Mapped[bool] = mapped_column(Boolean, server_default=text("1"))
+    keyword_auto: Mapped[str] = mapped_column(String(10), server_default="off")  # off, daily, weekly: its keywords checked with the main tool (seo/serp/auto_main.py)
     setup_not_used: Mapped[list | None] = mapped_column(JSON, nullable=True)  # steps of the setup checklist this site doesn't use
     created_at: Mapped[datetime] = mapped_column(Stamp, server_default=NOW3)
 
@@ -272,6 +273,7 @@ class SiteKeyword(Base):
     site_id: Mapped[int] = mapped_column(ForeignKey("sites.id", ondelete="CASCADE"), primary_key=True)
     keyword_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("keywords.id", ondelete="CASCADE"), primary_key=True)
     upload_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    auto_check: Mapped[str | None] = mapped_column(String(10), nullable=True)  # NULL follows the site's keyword_auto, else off, daily, weekly
     created_at: Mapped[datetime] = mapped_column(Stamp, server_default=NOW3)
 
 

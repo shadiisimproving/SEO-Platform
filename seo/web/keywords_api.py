@@ -4,7 +4,7 @@ from __future__ import annotations
 from flask import Blueprint, current_app, g, jsonify, request
 
 from seo.core.errors import Refused
-from seo.serp import connections, rankings, refresh
+from seo.serp import auto_main, connections, rankings, refresh
 from seo.web.auth import require_admin
 
 keywords_api = Blueprint("keywords_api", __name__, url_prefix="/api")
@@ -126,6 +126,29 @@ def run(run_id: int):
 @keywords_api.post("/refresh/runs/<int:run_id>/cancel")
 def cancel(run_id: int):
     return jsonify(refresh.cancel(_engine(), run_id))
+
+
+# ---- automatic checks with the main tool (seo/serp/auto_main.py) ---------------------------------------------
+
+@keywords_api.get("/keywords/auto")
+def auto_status():
+    site_id = _site_arg(required=True)
+    return jsonify({**auto_main.status(_engine(), site_id), "choices": {str(k): v for k, v in auto_main.choices(_engine(), site_id).items()}})
+
+
+@keywords_api.put("/keywords/auto")
+def auto_site():
+    site_id = _site_arg(required=True)
+    auto_main.set_site(_engine(), site_id, _body().get("every"))
+    return jsonify(auto_main.status(_engine(), site_id))
+
+
+@keywords_api.put("/keywords/auto/keywords")
+def auto_keywords():
+    """Some keywords' own choice on this site: daily, weekly, off, or "site" to follow the site again."""
+    site_id, body = _site_arg(required=True), _body()
+    changed = auto_main.set_keywords(_engine(), site_id, body.get("keyword_ids"), body.get("every"))
+    return jsonify(changed=changed, choices={str(k): v for k, v in auto_main.choices(_engine(), site_id).items()}, status=auto_main.status(_engine(), site_id))
 
 
 # ---- tools --------------------------------------------------------------------------------------------

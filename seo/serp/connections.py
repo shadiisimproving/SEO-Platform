@@ -54,7 +54,8 @@ DEFAULT_ORDER = {
     "bing": [BRIGHT, SERPAPI, HASDATA, SEARX, BROWSER],
     "yandex": [BRIGHT, SERPAPI, SEARX, BROWSER],
 }
-SETTINGS = {"disagree_gap": "3", "just_checked_hours": "12", "mac_country": "", "ai_first": "1", "main_tool": ""}
+SETTINGS = {"disagree_gap": "3", "just_checked_hours": "12", "mac_country": "", "ai_first": "1", "main_tool": "", "auto_check_limit": "0"}
+# auto_check_limit (owner, 2026-12-07): dollars a month the automatic Daily/Weekly checks may spend (seo/serp/auto_main.py). 0: free searches only.
 # The main tool (owner's ask, 2026-11-13): every ranking in the app is this tool's, on each engine it searches. It goes
 # first in every order, ahead of "ai_first" too. When it has no result for a keyword yet, the next tool's is shown, with
 # that tool's name. The other tools' results stay in a keyword's details. "" = none: the saved orders alone decide.
@@ -345,6 +346,14 @@ def save_setting(engine: Engine, name: str, value) -> str:
             raise Refused("The country must be a two-letter code, such as AE.")
     if name == "main_tool" and text_value and text_value not in TOOLS:
         raise Refused("That tool doesn't exist.")
+    if name == "auto_check_limit":
+        try:
+            amount = Decimal(text_value or "0")
+        except ArithmeticError:
+            raise Refused("Enter an amount in dollars, such as 5.") from None
+        if not amount.is_finite() or amount < 0 or amount > 1000:
+            raise Refused("Enter an amount in dollars, from 0 to 1000.")
+        text_value = str(amount.quantize(Decimal("0.01")))
     if name == "ai_first" and text_value not in ("0", "1"):
         raise Refused("This one is on (1) or off (0).")
     with engine.begin() as conn:
