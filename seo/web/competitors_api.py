@@ -182,6 +182,12 @@ def competitor_insights(competitor_id: int):
     return jsonify(answer)
 
 
+@competitors_api.get("/competitors/<int:competitor_id>/all-pages")
+def competitor_all_pages(competitor_id: int):
+    """Every page of theirs that was read, for the profile's Pages tab: asked only when that tab opens."""
+    return jsonify(insights.all_pages(_engine(), _site_arg(), competitor_id))
+
+
 @competitors_api.post("/competitors/<int:competitor_id>/crawl")
 def crawl_now(competitor_id: int):
     with _engine().connect() as conn:

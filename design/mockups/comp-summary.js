@@ -963,7 +963,7 @@
   }
 
   const linkRow = (g, inFold = false) => `<tr>
-      <td class="head-cell"><span class="with-logo">${UI.siteLogo(g.domain)}<span class="logo-text"><span class="kw mono" dir="auto">${esc(g.display || g.domain)}</span>${g.title ? `<span class="second cg-title" dir="auto">${esc(g.title)}</span>` : ""}${g.is_competitor ? `<span class="tag">${t("Competitor")}</span>` : ""}${g.auto_site ? `<span class="tag cg-auto" tabindex="0" data-tip="${attr("Links to almost every site: an automatic SEO-tool, directory or link-selling site. A link from it is worth little. Its file score keeps it in Good ones; Add all leaves it out.")}">${UI.icon("shield-question")}${t("Automatic SEO site")}</span>` : ""}</span></span></td>
+      <td class="head-cell"><span class="with-logo">${UI.siteLogo(g.domain)}<span class="logo-text"><a class="kw mono kw-link" dir="auto" href="https://${esc(g.domain)}" target="_blank" rel="noopener noreferrer nofollow" data-tip="${attr("Open the site")}">${esc(g.display || g.domain)}</a>${g.title ? `<span class="second cg-title" dir="auto">${esc(g.title)}</span>` : ""}${g.is_competitor ? `<span class="tag">${t("Competitor")}</span>` : ""}${g.auto_site ? `<span class="tag cg-auto" tabindex="0" data-tip="${attr("Links to almost every site: an automatic SEO-tool, directory or link-selling site. A link from it is worth little. Its file score keeps it in Good ones; Add all leaves it out.")}">${UI.icon("shield-question")}${t("Automatic SEO site")}</span>` : ""}</span></span></td>
       <td data-label="${attr("Links to")}"><span class="cp-tags cg-rivals">${g.rivals.map((r) => `<span class="tag" dir="auto">${esc(r.host)}</span>`).join(" ")}</span></td>
       <td class="c" data-label="${attr("How many")}">${UI.num(g.rival_count)}</td>
       <td class="c" data-label="${attr("Authority")}">${COMP.gapAuthority(g)}</td>
@@ -1373,7 +1373,7 @@
     "Know one already?": "Vous en connaissez déjà un ?",
     "competitors": "concurrents", "keywords": "mots-clés", "domains": "domaines",
     "Search keywords": "Chercher un mot-clé", "Search domains": "Chercher un domaine",
-    "Competitor": "Concurrent", "All competitors": "Tous les concurrents",
+    "Competitor": "Concurrent", "All competitors": "Tous les concurrents", "Open the site": "Ouvrir le site",
     "No keyword matches.": "Aucun mot-clé ne correspond.",
     "No domain matches “{text}”.": "Aucun domaine ne correspond à « {text} ».",
     "Nothing matches these filters": "Rien ne correspond à ces filtres",

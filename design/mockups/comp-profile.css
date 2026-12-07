@@ -269,3 +269,8 @@ html[data-simple="1"] .pt-strip.pt-cards.tiles { margin-bottom: 0; }
 }
 .cl-head .pt-answer-text.pt-answer-verdict { display: flex; }
 .cl-head .pt-answer-verdict > .status { margin: 0; vertical-align: 0; }
+
+/* All their pages (2026-12-07): the search and the kind filter on one line, an article told apart by its tag. */
+.pt-all-tools .pt-all-chips { margin: 0; }
+.pt-all-table .tag.pt-kind-article { color: var(--accent-text); background: color-mix(in oklab, var(--pt-them, var(--accent-1)) 12%, transparent); }
+.pt-all-table td.head-cell .comp-url { overflow-wrap: anywhere; }

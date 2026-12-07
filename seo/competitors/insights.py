@@ -655,6 +655,43 @@ def _build(theirs: list[dict], mine: list[dict]) -> list[dict]:
     return out
 
 
+# ---- every page of theirs (2026-12-07, the owner: "I need here all their pages and their articles") ------------------------
+ALL_PAGES = 5000  # as the site map (seo/pages/sitemap_tree.py): beyond that the list says it's cut
+_ARTICLE_TYPES = {"Article", "BlogPosting", "NewsArticle", "TechArticle", "Report"}  # the same test as the site map's By category
+
+
+def page_kind(page: dict) -> str:
+    """article: the page says it's one (its structured data, or a publish date). listing: a category, tag, author or date page,
+    whose content is other posts' titles. page: everything else (home, services, contact...)."""
+    url = page.get("url") or ""
+    if _is_listing(url) and not topic_words.is_home(url):  # _is_listing counts the home page too (its headings are teasers)
+        return "listing"
+    kinds = {k for k in (page.get("schema_types") or []) if isinstance(k, str)}
+    return "article" if _ARTICLE_TYPES & kinds or (page.get("extras") or {}).get("published") else "page"
+
+
+def page_list(pages: list[dict]) -> list[dict]:
+    """One row per page read, the newest first (by the day it appeared); pages with no known day after, by address."""
+    rows = [{
+        "url": p["url"], "title": p.get("title") or None, "kind": page_kind(p), "words": p.get("word_count"),
+        "appeared": _date_iso(p.get("appeared")), "reported": bool(p.get("reported")), "updated": _date_iso(p.get("updated")),
+    } for p in pages]
+    rows.sort(key=lambda r: r["url"])
+    rows.sort(key=lambda r: r["appeared"] or "", reverse=True)
+    return rows
+
+
+def all_pages(engine: Engine, site_id: int, competitor_id: int) -> dict:
+    """The Pages tab's "All their pages": every page of theirs the reader has read, with what kind of page it is."""
+    with engine.connect() as conn:
+        require_own(conn, site_id)
+        competitor = pairs._competitor(conn, site_id, competitor_id)
+        rows = page_list(_pages(conn, competitor["host"]))
+    counts = Counter(r["kind"] for r in rows)
+    return {"pages": rows[:ALL_PAGES], "total": len(rows), "capped": len(rows) > ALL_PAGES,
+            "counts": {"article": counts["article"], "page": counts["page"], "listing": counts["listing"]}}
+
+
 # ---- all of it ------------------------------------------------------------------------------------
 
 def insights(engine: Engine, site_id: int, competitor_id: int) -> dict:

@@ -180,10 +180,13 @@ button.cl-name:hover { color: var(--accent-text); }
 .cl-head-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
 .cl-head-meta .cl-head-watch { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .cl-head-meta .cl-head-watch .second { margin: 0; }
-.cl-kw-table th.c button { justify-content: center; }
+/* 2026-12-07, the owner ("alignment is missing"): You and Them are plain columns read from the left (no "c": the ocean look
+   pushes every .c column to the right), header and cell on the same edge, and a long address stays on one line (cut with …,
+   the whole address on hover) instead of wrapping over three lines. */
 .cl-kw-foot { margin: 8px 0 0; }
-.cl-kw-table td.c .cl-cell { text-align: center; }
-@media (max-width: 640px) { .cl-kw-table td.c .cl-cell { text-align: right; } }
+.cl-kw-table td.cl-vs .cl-url { max-width: 34ch; }
+.cl-kw-table td.cl-vs .cl-url .comp-url { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .cl-kw-table td.cl-vs .cl-cell { text-align: right; } .cl-kw-table td.cl-vs .cl-url { max-width: none; } }
 /* Find competitors: the suggestion's icon beside its name. */
 .cl-sug-name > .site-logo { margin-right: 8px; vertical-align: -4px; }
 

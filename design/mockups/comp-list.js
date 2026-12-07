@@ -820,7 +820,7 @@
     const emptyWords = { shared: "No shared keywords yet.", theirs_only: "No keyword only they rank on.", mine_only: "No keyword only you rank on.", past: "None yet: keywords they've lost show here." };
     if (!rows.length && q) return `${seg}${search}<p class="cl-none small sec">${esc(t("No keyword matches."))} <button type="button" class="link-btn" data-tp-clear data-tp-key="${PAGES.keywords}">${t("Clear search")}</button></p>`;
     if (!rows.length) return `${seg}${search}<p class="cl-none small sec">${t(emptyWords[view.kw])}${view.kw === "past" ? UI.tip("A keyword lands here when they used to rank for it and the latest check no longer shows them.") : ""}</p>`;
-    const place = (n, url, depth) => `<span class="cl-cell">${COMP.pos(n, depth)}${url ? `<span class="cl-url">${COMP.link(url)}</span>` : ""}</span>`;
+    const place = (n, url, depth) => `<span class="cl-cell">${COMP.pos(n, depth)}${url ? `<span class="cl-url" title="${esc(url)}">${COMP.link(url)}</span>` : ""}</span>`;
     const table = view.kw === "past"
       ? `<table class="data cl-table"><thead><tr>${head("keyword", "Keyword")}${head("last_position", "Last position", "pt-col-them", UI.siteLogo(p.host, 16))}${head("last_seen", "Last seen")}<th scope="col">${t("Tool")}</th></tr></thead><tbody>${sorted.map((k) => `<tr>
           <td class="head-cell"><span class="kw">${KeywordLink.html(k.keyword, { id: k.keyword_id, host: COMP.site?.()?.host || p.site?.host })}</span></td>
@@ -900,11 +900,11 @@
     const logo = (host) => (host ? UI.siteLogo(host, 16) : ""); // You and Them carry their site's logo and colour, as on every table of the profile
     view.kwPicked ||= new Set();
     const allPicked = sorted.length > 0 && sorted.every((k) => view.kwPicked.has(kwKey(k)));
-    return `<table class="data cl-table cl-kw-table"><thead><tr><th scope="col" class="chk-cell"><input type="checkbox" class="chk" data-cl-kw-all aria-label="${attr("Select all shown")}" ${allPicked ? "checked" : ""}></th>${head("keyword", "Keyword")}${head("my_position", "You", "c pt-col-you", logo(COMP.site?.()?.host || view.data?.site?.host))}${head("their_position", "Them", "c pt-col-them", logo(view.data?.host))}${once ? "" : head("checked_at", "Checked")}<th scope="col"><span class="sr">${t("Action")}</span></th></tr></thead><tbody>${sorted.map((k) => `<tr data-cl-kw-row="${esc(kwKey(k))}">
+    return `<table class="data cl-table cl-kw-table"><thead><tr><th scope="col" class="chk-cell"><input type="checkbox" class="chk" data-cl-kw-all aria-label="${attr("Select all shown")}" ${allPicked ? "checked" : ""}></th>${head("keyword", "Keyword")}${head("my_position", "You", "pt-col-you", logo(COMP.site?.()?.host || view.data?.site?.host))}${head("their_position", "Them", "pt-col-them", logo(view.data?.host))}${once ? "" : head("checked_at", "Checked")}<th scope="col"><span class="sr">${t("Action")}</span></th></tr></thead><tbody>${sorted.map((k) => `<tr data-cl-kw-row="${esc(kwKey(k))}">
           <td class="chk-cell"><input type="checkbox" class="chk" data-cl-kw-pick="${esc(kwKey(k))}" aria-label="${esc(fill("Select {keyword}", { keyword: k.keyword }))}" ${view.kwPicked.has(kwKey(k)) ? "checked" : ""}></td>
           <td class="head-cell"><span class="kw">${KeywordLink.html(k.keyword, { id: k.keyword_id, host: COMP.site?.()?.host || view.data?.site?.host })}</span>${COMP.profileTabs?.keywordMarks?.(k) ?? ""}</td>
-          <td class="c" data-label="${attr("You")}">${place(k.my_position, k.my_url, k.depth)}</td>
-          <td class="c" data-label="${attr("Them")}">${place(k.their_position, k.their_url, k.depth)}</td>
+          <td class="cl-vs" data-label="${attr("You")}">${place(k.my_position, k.my_url, k.depth)}</td>
+          <td class="cl-vs" data-label="${attr("Them")}">${place(k.their_position, k.their_url, k.depth)}</td>
           ${once ? "" : toolCell(k)}
           <td class="r nowrap" data-label=""><button type="button" class="btn btn-small row-act" data-cl-recheck="${esc(kwKey(k))}" aria-label="${esc(fill("Refresh {keyword}", { keyword: k.keyword }))}">${icon("refresh-cw")}${t("Refresh")}</button></td></tr>`).join("")}</tbody></table>${once ? `<p class="small sec cl-kw-foot">${fillHtml("All checked with {tool}, {when}.", { tool: COMP.toolLogos(sorted[0].engine, sorted[0].tool), when: esc(COMP.ago(sorted[0].checked_at)) })}</p>` : ""}<div id="cl-kw-selbar-box">${kwSelbar()}</div>`;
   }

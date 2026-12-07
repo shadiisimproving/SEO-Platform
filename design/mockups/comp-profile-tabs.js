@@ -20,7 +20,7 @@
   const TAB_KEY = "competitor-tab";
   const S = { tab: null, p: null, ins: null, parts: null, buildMore: false, strengthBusy: false, strengthError: "", shownId: null, bestSort: null };
   /* Long lists here have pages and a search, like every long table in the app (table-pages.js, loaded after this file). */
-  const BEST = "pt-best", QS = "pt-q", QO = "pt-q-other";
+  const BEST = "pt-best", QS = "pt-q", QO = "pt-q-other", ALL = "pt-all";
   const TP = () => window.TP;
   const UI = () => window.UI;
 
@@ -214,7 +214,58 @@
     const showMine = mineRead(ins);
     const sectionTable = sections.length ? sectionsBody(sections, showMine, p.host) : `<p class="cl-none small sec">${t("Sections appear once their pages are read.")}</p>`;
     return `<section class="card"><div class="card-head"><h2>${t("Their strongest pages")}</h2><span class="end small muted">${t("By your keywords they rank for")}</span></div><div class="cl-section-body">${bestTable}</div></section>
+      ${allPagesCard(p, best)}
       <section class="card"><div class="card-head"><h2>${t("Where their pages are")}</h2><span class="end small muted">${t("By first folder")}</span></div><div class="cl-section-body">${sectionTable}</div></section>`;
+  }
+
+  /* All their pages (2026-12-07, the owner: "I need here all their pages and their articles"). Every page of theirs the reader
+     has read, newest first, with a filter by kind: Articles (the page says it's one), Pages, and Lists (category, tag, author).
+     Asked from the server only when the Pages tab opens: a big site has thousands. Ranks on comes from Their strongest pages. */
+  const KIND_WORD = { article: "Article", page: "Page", listing: "List" };
+  async function loadAllPages(p) {
+    const site = COMP.siteId;
+    S.all = { id: p.id, loading: true };
+    const key = `competitors/${p.id}/all-pages?site_id=${site}`;
+    if (!(await COMP.isServer())) window.COMP_SAMPLE.get[key] ||= sampleAllPages();
+    try { S.all = { id: p.id, data: await COMP.api("GET", key) }; } catch { S.all = { id: p.id, failed: true }; }
+    if (S.p?.id === p.id && currentTab() === "pages") repaint();
+  }
+  function sampleAllPages() {
+    const pages = (S.ins?.best_pages || []).map((b, i) => ({ url: b.url, title: b.title, kind: i % 3 ? "article" : "page", words: 600 + i * 90, appeared: null, reported: false, updated: null }));
+    const counts = { article: 0, page: 0, listing: 0 };
+    pages.forEach((x) => { counts[x.kind] += 1; });
+    return { pages, total: pages.length, capped: false, counts };
+  }
+  function allPagesCard(p, best) {
+    if (S.all?.id !== p.id) queueMicrotask(() => { if (S.all?.id !== p.id) loadAllPages(p); });
+    const head = (extra = "") => `<div class="card-head"><h2>${t("All their pages")}</h2>${extra}<span class="end small muted">${t("Every page of theirs the app has read")}</span></div>`;
+    const a = S.all?.id === p.id ? S.all : null;
+    if (!a || a.loading) return `<section class="card" id="pt-all-card">${head()}<div class="cl-section-body">${COMP.loading ? COMP.loading() : `<p class="small sec">${t("Loading…")}</p>`}</div></section>`;
+    if (a.failed) return `<section class="card" id="pt-all-card">${head()}<div class="cl-section-body"><p class="cl-none small sec">${t("This part didn't load. The rest still works.")}</p></div></section>`;
+    const d = a.data, all = d.pages || [];
+    if (!all.length) return `<section class="card" id="pt-all-card">${head()}<div class="cl-section-body"><p class="cl-none small sec">${t("No page read yet. Their pages appear here once the app has read their site.")}</p></div></section>`;
+    const ranks = new Map(best.map((b) => [b.url, b]));
+    const kind = S.allKind || "all";
+    const chip = (id, label, n) => `<button type="button" class="chip" data-pt-all-kind="${id}" aria-pressed="${kind === id}">${t(label)} <b class="tabular">${num(n)}</b></button>`;
+    const c = d.counts || {};
+    const chips = `<div class="chips pt-all-chips" role="group" aria-label="${esc(t("Kind of page"))}">${chip("all", "All", d.total ?? all.length)}${chip("article", "Articles", c.article || 0)}${chip("page", "Pages", c.page || 0)}${c.listing ? chip("listing", "Lists", c.listing) : ""}</div>`;
+    const rows = all.filter((x) => (kind === "all" || x.kind === kind) && TP().matches(ALL, x.title, x.url));
+    const page = TP().view(ALL, rows);
+    const tools = `<div class="pt-tools pt-all-tools">${TP().search(ALL, t("Search pages"))}${chips}</div>`;
+    const day = (iso) => (iso ? `<span class="tabular nowrap">${esc(UI().fmtDateOnly(iso))}</span>` : `<span class="muted">—</span>`);
+    const capped = d.capped ? `<p class="small sec">${esc(fill("The first {n} pages are listed, of {total}.", { n: num(all.length), total: num(d.total) }))}</p>` : "";
+    const table = rows.length ? `<div class="cl-scroll"><table class="data cl-table pt-table pt-all-table" id="pt-all"><thead><tr><th scope="col" class="pt-col-them">${COMP.who("them", p.host, t("Their page"))}</th><th scope="col">${t("Kind")}</th><th scope="col" class="r">${t("Words")}</th><th scope="col">${t("Published")}</th><th scope="col">${t("Updated")}</th><th scope="col" class="c">${t("Your keywords")}</th></tr></thead><tbody>${page.rows.map((x) => {
+        const r = ranks.get(x.url);
+        return `<tr>
+          <td class="head-cell"><span class="cl-cell"><span class="t" dir="auto">${esc(x.title || COMP.shortUrl(x.url))}</span><span class="second">${COMP.link(x.url)}</span></span></td>
+          <td data-label="${esc(t("Kind"))}"><span class="tag${x.kind === "article" ? " pt-kind-article" : ""}">${t(KIND_WORD[x.kind] || "Page")}</span></td>
+          <td class="r tabular" data-label="${esc(t("Words"))}">${x.words ? num(x.words) : `<span class="muted">—</span>`}</td>
+          <td data-label="${esc(t("Published"))}">${day(x.appeared)}</td>
+          <td data-label="${esc(t("Updated"))}">${day(x.updated)}</td>
+          <td class="c" data-label="${esc(t("Your keywords"))}">${r ? `<span class="tabular">${num(r.keywords)}</span> <span class="muted small">· ${COMP.pos(r.best_position)}</span>` : `<span class="muted">—</span>`}</td>
+        </tr>`;
+      }).join("")}</tbody></table></div>${TP().footer(ALL, page, { noun: t("pages") })}` : `<p class="cl-none small sec">${t(TP().state(ALL).q ? "No page matches the search." : kind === "article" ? "No article found on their site yet." : "No page of this kind.")}</p>`;
+    return `<section class="card" id="pt-all-card">${head(`<span class="tag pt-count-tag tabular">${num(d.total ?? all.length)}</span>`)}<div class="cl-section-body">${tools}${capped}${table}</div></section>`;
   }
 
   // Questions: the questions their pages answer, one row per page of theirs, mine beside it.
@@ -702,10 +753,10 @@
   function body(p, ins, parts) {
     Object.assign(S, { p, ins, parts });
     if (S.shownId !== p.id) {
-      S.shownId = p.id; S.tab = "changes"; S.buildMore = false; S.qOpen = new Set(); S.qPicked = new Set(); S.qOthers = false; S.bestSort = null;
-      [BEST, QS, QO].forEach((key) => { TP().state(key).q = ""; TP().reset(key); }); // another competitor starts on page 1, unsearched
+      S.shownId = p.id; S.tab = "changes"; S.buildMore = false; S.qOpen = new Set(); S.qPicked = new Set(); S.qOthers = false; S.bestSort = null; S.allKind = "all";
+      [BEST, QS, QO, ALL].forEach((key) => { TP().state(key).q = ""; TP().reset(key); }); // another competitor starts on page 1, unsearched
     }
-    [BEST, QS, QO].forEach((key) => TP().on(key, () => repaint()));
+    [BEST, QS, QO, ALL].forEach((key) => TP().on(key, () => repaint()));
     return `${tabBar()}<div class="pt-panel" id="pt-panel" role="tabpanel" aria-labelledby="pt-tab-${currentTab()}">${panel()}</div>`;
   }
   /* comp-list.js puts this inside the header card, under the name: the answer, then the figures. */
@@ -799,6 +850,7 @@
         repaint(() => UI().$(`[data-pt-best-sort="${id}"]`)?.focus({ preventScroll: true }));
         return;
       }
+      if ((el = hit("[data-pt-all-kind]"))) { S.allKind = el.dataset.ptAllKind; TP().reset(ALL); repaint(() => UI().$(`[data-pt-all-kind="${S.allKind}"]`)?.focus({ preventScroll: true })); return; }
       if ((el = hit("[data-pt-qpage]"))) { const url = el.dataset.ptQpage; S.qOpen ||= new Set(); S.qOpen.has(url) ? S.qOpen.delete(url) : S.qOpen.add(url); repaint(() => UI().$(`[data-pt-qpage="${CSS.escape(url)}"]`)?.focus({ preventScroll: true })); return; }
       if ((el = hit("[data-pt-q-note]"))) { openQuestionNote(el); return; }
       if ((el = hit("[data-pt-mine-pick]"))) { openMinePick(el); return; }
@@ -1017,6 +1069,7 @@
     "Section": "Rubrique", "Pages, them and you": "Pages, eux et vous", "New in 90 days": "Nouvelles en 90 jours", "Last change": "Dernier changement", "Sections appear once their pages are read.": "Les rubriques apparaissent une fois leurs pages lues.",
     "People also ask": "Autres questions posées", "In their headings": "Dans leurs titres", "Showing 30 of {n}.": "30 sur {n} affichées.",
     "None found yet. Questions come from their page headings and from Google's People also ask.": "Aucune pour l'instant. Les questions viennent de leurs titres de page et des « Autres questions posées » de Google.",
+    "All their pages": "Toutes leurs pages", "All": "Toutes", "Every page of theirs the app has read": "Chaque page lue par l'app sur leur site", "Kind of page": "Type de page", "Articles": "Articles", "Pages": "Pages", "Lists": "Listes", "Article": "Article", "Page": "Page", "List": "Liste", "Kind": "Type", "Words": "Mots", "Published": "Publiée", "Updated": "Mise à jour", "Your keywords": "Vos mots-clés", "No page read yet. Their pages appear here once the app has read their site.": "Aucune page lue pour l'instant. Leurs pages apparaissent ici une fois leur site lu par l'app.", "The first {n} pages are listed, of {total}.": "Les {n} premières pages sont listées, sur {total}.", "Loading…": "Chargement…", "No article found on their site yet.": "Aucun article trouvé sur leur site pour l'instant.", "No page of this kind.": "Aucune page de ce type.",
     "Their strongest pages": "Leurs pages les plus fortes", "By your keywords they rank for": "Selon vos mots-clés où elles se classent", "Their sections": "Leurs rubriques", "By the first folder of each address": "Selon le premier dossier de chaque adresse",
     "Questions they answer that you don't": "Questions auxquelles ils répondent et pas vous",
     "Pages updated in the last 12 months": "Pages mises à jour en 12 mois", "New pages in 30 days": "Nouvelles pages en 30 jours", "Pages removed in 30 days": "Pages retirées en 30 jours",

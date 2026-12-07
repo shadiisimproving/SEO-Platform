@@ -373,7 +373,7 @@
     const off = considered || isFlagged(gap);
     return `<tr data-cg-row="${esc(gap.domain)}" class="${picked ? "sel" : ""} ${open ? "open" : ""} ${off ? "cg-off" : ""} ${flagged ? "cg-flagged" : ""}">
       <td class="chk-cell"><input type="checkbox" class="chk" data-cg-pick="${esc(gap.domain)}" aria-label="${esc(gap.display || gap.domain)}" ${picked ? "checked" : ""} ${off ? "disabled" : ""}></td>
-      <td class="head-cell"><span class="with-logo">${UI.siteLogo(gap.domain)}<span class="logo-text"><span class="nb-inline"><span class="kw mono" dir="auto">${esc(gap.display || gap.domain)}</span>${gap.sample_url ? `<a class="icon-btn cg-example-link" href="${esc(gap.sample_url)}" target="_blank" rel="noopener noreferrer nofollow" data-tip="${esc(t("Example link"))}: ${esc(COMP.shortUrl(gap.sample_url))}" aria-label="${esc(t("Example link"))}: ${esc(COMP.shortUrl(gap.sample_url))}">${UI.icon("external-link")}</a>` : ""}${COMP.notes?.badge ? COMP.notes.badge({ scope: "domain", domain: gap.domain, siteId: COMP.siteId ?? null }, gap.display || gap.domain) : ""}</span>${gap.title ? `<span class="second cg-title" dir="auto">${esc(gap.title)}</span>` : ""}</span></span></td>
+      <td class="head-cell"><span class="with-logo">${UI.siteLogo(gap.domain)}<span class="logo-text"><span class="nb-inline"><a class="kw mono kw-link" dir="auto" href="https://${esc(gap.domain)}" target="_blank" rel="noopener noreferrer nofollow" data-tip="${esc(t("Open the site"))}">${esc(gap.display || gap.domain)}</a>${gap.sample_url ? `<a class="icon-btn cg-example-link" href="${esc(gap.sample_url)}" target="_blank" rel="noopener noreferrer nofollow" data-tip="${esc(t("Example link"))}: ${esc(COMP.shortUrl(gap.sample_url))}" aria-label="${esc(t("Example link"))}: ${esc(COMP.shortUrl(gap.sample_url))}">${UI.icon("external-link")}</a>` : ""}${COMP.notes?.badge ? COMP.notes.badge({ scope: "domain", domain: gap.domain, siteId: COMP.siteId ?? null }, gap.display || gap.domain) : ""}</span>${gap.title ? `<span class="second cg-title" dir="auto">${esc(gap.title)}</span>` : ""}</span></span></td>
       <td data-label="${t("Links to")}"><span class="cg-rivals"><b class="tabular cg-count" tabindex="0" data-tip="${t("Competitors it links to")}">${UI.num(gap.competitor_count)}</b><span class="cg-logos">${gap.competitors.map((c) => logoOnly(c.host, 20)).join("")}</span></span></td>
       <td class="c" data-label="${t("Strength")}">${strengthCell(gap)}</td>
       <td class="c" data-label="${t("Links")}">${linksCell(gap)}</td>
@@ -1464,7 +1464,7 @@
     "Strength: {tool} scores are compared first; other tools' scores come after, on their own scale.": "Force : les scores {tool} sont comparés d'abord ; ceux des autres outils viennent après, sur leur propre échelle.",
     "Sites linking to your competitors, not to you": "Sites qui font un lien vers vos concurrents, pas vers vous",
     "Why they're flagged": "Pourquoi ils sont signalés",
-    "Search domains": "Chercher un domaine", "Competitor": "Concurrent", "All competitors": "Tous les concurrents",
+    "Search domains": "Chercher un domaine", "Open the site": "Ouvrir le site", "Competitor": "Concurrent", "All competitors": "Tous les concurrents",
     "Any number": "Un ou plusieurs", "Only 1": "Un seul", "domains": "domaines",
     "Select all shown": "Tout sélectionner à l'écran",
     "Nothing matches these filters": "Rien ne correspond à ces filtres",
