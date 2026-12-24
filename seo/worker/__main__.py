@@ -15,7 +15,7 @@ from seo.insights import engine as insights_engine  # noqa: F401 - registers the
 from seo.links import service as links_service  # registers the links checker's job handler
 from seo.notifications import new_queries  # noqa: F401 - registers the new-search notification's job handler
 from seo.ai_brand import service as ai_brand  # noqa: F401 - registers the What AI says job handler (button only, never scheduled)
-from seo.serp import auto_ddg, refresh, volumes  # noqa: F401 - volumes registers Get Bing volumes' job (button only). refresh registers the Refresh button's job handler. Only collect-due starts one: auto_ddg's free DuckDuckGo check.
+from seo.serp import refresh, volumes  # noqa: F401 - volumes registers Get Bing volumes' job (button only). refresh registers the Refresh button's job handler. Only collect-due starts one: auto_main's Daily and Weekly checks.
 from seo.social import transcripts as social_transcripts  # noqa: F401 - registers the video transcript job handler
 from seo.siteaudit import service as site_audit  # noqa: F401 - registers the Site audit's job handler (button only)
 from seo.worker.runner import EXIT_CODES, tick
@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     social.add_argument("--test-db", action="store_true", help=argparse.SUPPRESS)
     pushes = commands.add_parser("push-due", help="push to phones the bell notifications and alerts made since the last run")
     pushes.add_argument("--test-db", action="store_true", help=argparse.SUPPRESS)
-    collect = commands.add_parser("collect-due", help="queue each site's data sources that are due, this month's authority scores, and today's DuckDuckGo positions")
+    collect = commands.add_parser("collect-due", help="queue each site's data sources that are due, this month's authority scores, and the keyword checks set to Daily or Weekly")
     collect.add_argument("--test-db", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
@@ -68,16 +68,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "collect-due":
         queued = collector_jobs.enqueue_due(engine)
         collector_jobs.enqueue_authority(engine)
-        ddg = auto_ddg.enqueue_due(engine)  # DuckDuckGo positions once a day, with its free tool only (owner, 2026-11-11)
-        ddg_words = f", DuckDuckGo positions for {len(ddg)} site{'' if len(ddg) == 1 else 's'}" if ddg else ""
         from seo.serp import auto_main  # keywords on Daily or Weekly, with the main tool (owner, 2026-12-07)
 
         scheduled = auto_main.enqueue_due(engine)
-        ddg_words += f", scheduled checks for {len(scheduled)} site{'' if len(scheduled) == 1 else 's'}" if scheduled else ""
+        checks_words = f", scheduled checks for {len(scheduled)} site{'' if len(scheduled) == 1 else 's'}" if scheduled else ""
         from seo.metrics import google_updates  # Google's list of updates, read at most twice a day, and the bell when one starts or ends
 
         google_updates.daily(engine)
-        print(f"collect-due: queued {len(queued)} source{'' if len(queued) == 1 else 's'}{ddg_words}")
+        print(f"collect-due: queued {len(queued)} source{'' if len(queued) == 1 else 's'}{checks_words}")
         return 0
     if args.command == "uptime-due":
         queued = uptime_service.enqueue_due(engine)

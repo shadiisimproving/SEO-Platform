@@ -63,18 +63,18 @@ const connections = <Conn>[
     GuideStep('Create your key and copy it.', title: 'Create the key', url: 'https://keywordseverywhere.com/account/openpagerank', link: 'Key page'),
     GuideStep('Paste it above and press Test.', title: 'Paste it here'),
   ]),
-  Conn(id: 'brightdata', group: 'serp', name: 'Bright Data', logo: 'Bright Data', desc: 'Checks rankings on Google, DuckDuckGo, Bing and Yandex', price: 'Free', limit: '5,000 credits a month, then \$1.50 per 1,000', auth: 'key+zone', tool: 'Bright Data', url: 'https://brightdata.com/', steps: [
+  Conn(id: 'brightdata', group: 'serp', name: 'Bright Data', logo: 'Bright Data', desc: 'Checks rankings on Google, Bing and Yandex', price: 'Free', limit: '5,000 credits a month, then \$1.50 per 1,000', auth: 'key+zone', tool: 'Bright Data', url: 'https://brightdata.com/', steps: [
     GuideStep('Create a free account. No card needed.', title: 'Create an account', url: 'https://brightdata.com/', link: 'Bright Data'),
     GuideStep('Left menu → Web Access API → Create an API. Choose SERP API, press Continue, type a name such as serp_api1 (can\'t be renamed), and press Add API.', title: 'Create the SERP API', url: 'https://brightdata.com/cp/', link: 'Console'),
     GuideStep('On its Overview tab, copy the zone name and API key. More keys: Account settings.', title: 'Copy its details'),
     GuideStep('Paste the key and zone name above and press Save. Your first Refresh shows if they work (Test would use a credit).', title: 'Paste it here'),
   ]),
-  Conn(id: 'serpapi', group: 'serp', name: 'SerpApi', logo: 'SerpApi', desc: 'Checks rankings on Google with AI Overview, DuckDuckGo, Bing and Yandex', price: 'Free', limit: '250 a month, at most 50 an hour, then \$25 a month', auth: 'key', tool: 'SerpApi', url: 'https://serpapi.com/manage-api-key', steps: [
+  Conn(id: 'serpapi', group: 'serp', name: 'SerpApi', logo: 'SerpApi', desc: 'Checks rankings on Google with AI Overview, Bing and Yandex', price: 'Free', limit: '250 a month, at most 50 an hour, then \$25 a month', auth: 'key', tool: 'SerpApi', url: 'https://serpapi.com/manage-api-key', steps: [
     GuideStep('Sign in, or create a free account.', title: 'Create an account', url: 'https://serpapi.com/users/sign_up', link: 'Open SerpApi', logo: 'SerpApi'),
     GuideStep('Copy your API key.', title: 'Copy the key', url: 'https://serpapi.com/manage-api-key', link: 'Key page'),
     GuideStep('Paste it above and press Save, then reopen this panel and press Test (free).', title: 'Paste it here'),
   ]),
-  Conn(id: 'hasdata', group: 'serp', name: 'HasData', logo: 'HasData', desc: 'Checks rankings on Google, DuckDuckGo and Bing', price: 'Free', limit: '1,000 credits a month, including 100 Google searches', auth: 'key', tool: 'HasData', url: 'https://hasdata.com/', steps: [
+  Conn(id: 'hasdata', group: 'serp', name: 'HasData', logo: 'HasData', desc: 'Checks rankings on Google and Bing', price: 'Free', limit: '1,000 credits a month, including 100 Google searches', auth: 'key', tool: 'HasData', url: 'https://hasdata.com/', steps: [
     GuideStep('Create a free account.', title: 'Create an account', url: 'https://app.hasdata.com/sign-up', link: 'Open HasData', logo: 'HasData'),
     GuideStep('Copy your API key from account settings.', title: 'Copy the key'),
     GuideStep('Paste it above and press Save. Your first Refresh shows if it works (Test would use a credit).', title: 'Paste it here'),
@@ -87,9 +87,6 @@ const connections = <Conn>[
   Conn(id: 'semscraper-serp', group: 'serp', name: 'Semscraper', logo: 'semscraper', desc: 'Checks rankings on Google with AI Overview', price: 'Paid', limit: '€0.30 per 1,000; the first 1,000 free', auth: 'app', tool: 'Semscraper', url: 'https://www.semscraper.com/en/pricing', steps: [
     GuideStep('Paste the key under Extras → Semscraper. What AI says uses the same key.', title: 'Save its key once'),
     GuideStep('Tick Allow paid use above. Every Refresh shows its price in euros before anything is spent.', title: 'Switch on paid use'),
-  ]),
-  Conn(id: 'ddg', group: 'serp', name: 'DuckDuckGo direct', logo: 'DuckDuckGo direct', desc: 'DuckDuckGo only; breaks if its page changes', price: 'Free', limit: 'No credits', auth: 'none', tool: 'DuckDuckGo direct', steps: [
-    GuideStep('Nothing to connect.'),
   ]),
   Conn(id: 'searxng', group: 'serp', name: 'SearXNG', logo: 'SearXNG', desc: 'Free backup for Bing and Yandex', price: 'Free', limit: 'No credits', auth: 'url', tool: 'SearXNG', url: 'https://docs.searxng.org/', steps: [
     GuideStep('Needs your own SearXNG server with JSON output on; the app doesn\'t install one. No server? Leave this off: Bright Data and SerpApi cover Bing and Yandex too.', title: 'Server needed'),

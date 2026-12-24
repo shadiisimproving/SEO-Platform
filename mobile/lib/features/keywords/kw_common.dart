@@ -7,9 +7,8 @@ import '../../i18n/words.dart';
 /// What every Keywords screen shares, read the same way as the web's design/mockups/keywords-real.js: the engines, a
 /// keyword row and its engine views (seo/serp/rankings.py), and the one rule for Up and Down (seo/serp/moves.py).
 
-const kwEngines = [('google', 'Google'), ('duckduckgo', 'DuckDuckGo'), ('bing', 'Bing'), ('yandex', 'Yandex')];
+const kwEngines = [('google', 'Google'), ('bing', 'Bing'), ('yandex', 'Yandex')];
 const ownTool = {'google': 'Search Console', 'bing': 'Bing Webmaster', 'yandex': 'Yandex Webmaster'};
-const autoBy = 'Automatic'; // seo/serp/auto_ddg.py: the daily DuckDuckGo check
 const oldDays = 14; // store.MAIN_MAX_AGE_DAYS
 
 String engineName(String id) => kwEngines.firstWhere((e) => e.$1 == id, orElse: () => (id, id)).$2;

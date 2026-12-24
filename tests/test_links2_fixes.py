@@ -201,9 +201,9 @@ def test_a_pair_counts_shared_keywords_the_way_its_ahead_and_behind_do(world):  
     rival = add_rival(world)
     seed(world.engine, world.own, "beans", ["https://rival.example/a", "https://me.example/a"])
     seed(world.engine, world.own, "grinder", ["https://me.example/a", "https://rival.example/a"])
-    # "spoon": Google shows only my page; DuckDuckGo shows both. One check speaks for a keyword (Google), so it isn't shared.
+    # "spoon": Google shows only my page; Bing shows both. One check speaks for a keyword (Google), so it isn't shared.
     seed(world.engine, world.own, "spoon", ["https://me.example/a"])
-    seed(world.engine, world.own, "spoon", ["https://rival.example/a", "https://me.example/a"], tool="DuckDuckGo direct", search_engine="duckduckgo")
+    seed(world.engine, world.own, "spoon", ["https://rival.example/a", "https://me.example/a"], tool="Bright Data", search_engine="bing")
     pairs.refresh_auto_pairs(world.engine, world.own)
     pair = pairs.list_pairs(world.engine, world.own, rival)[0]
     assert pair["ranking"]["shared"] == 2 and (pair["ranking"]["they_ahead"], pair["ranking"]["i_ahead"]) == (1, 1)

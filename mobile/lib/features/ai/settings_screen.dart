@@ -66,7 +66,7 @@ class ConnState {
 /// What the phone adds to the web's words for a tool that doesn't run here: the browser tool works on the owner's Mac.
 String? connWhere(Conn c) => c.id == 'browser' ? tr("Runs on the owner's Mac, where the app's server runs. Nothing runs on this phone.") : null;
 
-String connLogo(Conn c) => const {'DuckDuckGo direct': 'duckduckgo', 'Browser on this Mac': 'chrome'}[c.logo] ?? c.logo;
+String connLogo(Conn c) => const {'Browser on this Mac': 'chrome'}[c.logo] ?? c.logo;
 
 const sourceOf = {'bing': 'bing', 'yandex': 'yandex', 'pagespeed': 'pagespeed'};
 
@@ -288,7 +288,7 @@ class _ConnRow extends StatelessWidget {
 
 // ---- Rankings: the main tool and each engine's order ----------------------------------------------------------------------
 
-const rankEngines = [('google', 'Google'), ('bing', 'Bing'), ('duckduckgo', 'DuckDuckGo'), ('yandex', 'Yandex')];
+const rankEngines = [('google', 'Google'), ('bing', 'Bing'), ('yandex', 'Yandex')];
 
 class RankToolsPage extends ConsumerStatefulWidget {
   const RankToolsPage({super.key});

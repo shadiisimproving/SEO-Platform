@@ -151,8 +151,8 @@ class _AddFormState extends ConsumerState<_AddForm> {
     final fresh = (_ideas ?? const <String>[]).where((w) => !tracked.contains(w.toLowerCase()) && !inList.contains(w.toLowerCase())).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TapTip(
-        message: tr('Each new keyword gets one check with a free tool, to see who really ranks. After that, DuckDuckGo is checked by itself every day, and the other engines when you press Refresh.'),
-        child: Text(tr('One free check each; then DuckDuckGo daily, the rest on Refresh.'), style: TextStyle(color: c.text2, fontSize: 13)),
+        message: tr('Each new keyword gets one check with a free tool, to see who really ranks. After that, keywords are checked when you press Refresh, or Daily or Weekly if you set that.'),
+        child: Text(tr('One free check each, then only on Refresh.'), style: TextStyle(color: c.text2, fontSize: 13)),
       ),
       const SizedBox(height: 12),
       // Keyword ideas, at the top as on the web's simpler screens.

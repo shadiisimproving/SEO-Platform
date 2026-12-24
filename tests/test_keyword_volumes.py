@@ -104,7 +104,7 @@ def test_impressions_are_never_volume(engine, site):
     track(engine, site, "sofa repair")
     with engine.begin() as conn:
         conn.execute(text("INSERT INTO gsc_query (site_id, day, query_hash, query, clicks, impressions, position) VALUES (:s, :d, :h, 'sofa repair', 1, 500, 4)"),
-                     {"s": site, "d": date(2026, 11, 10), "h": digest("sofa repair")})
+                     {"s": site, "d": date.today() - timedelta(days=5), "h": digest("sofa repair")})  # inside the last 28 days, whenever this runs
     row = row_of(engine, site, "sofa repair")
     assert row["impressions"] == 500 and row["search_volume"] is None and "volume" not in row
 

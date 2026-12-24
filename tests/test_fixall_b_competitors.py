@@ -27,14 +27,14 @@ def _two_checks(world, keyword, engine_name, before, after, tool="Bright Data"):
 def test_ranking_moves_stay_out_of_changes_unless_a_fresh_google_check_found_them(world):
     add_rival(world)
     add_page_change(world, "rival.example")
-    _two_checks(world, "seville tapas", "duckduckgo", ["https://rival.example/a", "https://other.example/"], ["https://other.example/", "https://x.example/", "https://rival.example/a"])
+    _two_checks(world, "seville tapas", "bing", ["https://rival.example/a", "https://other.example/"], ["https://other.example/", "https://x.example/", "https://rival.example/a"])
     answer = collective.moves(world.engine)
     rank = answer["rank_moves"]
     assert rank["total"] == 1 and rank["counted"] == 0 and rank["down"] == 1
-    assert rank["engines"] == {"duckduckgo": {"up": 0, "down": 1, "ai": 0}}
+    assert rank["engines"] == {"bing": {"up": 0, "down": 1, "ai": 0}}
     assert answer["page_changes"] == 1 and answer["total"] == 1 and answer["all"] == 2  # the move is listed, not counted
     moved = next(m for m in answer["moves"] if m["kind"].startswith("rank_"))
-    assert moved["engine"] == "duckduckgo" and moved["counted"] is False
+    assert moved["engine"] == "bing" and moved["counted"] is False
 
     _two_checks(world, "seville flamenco", "google", ["https://x.example/", "https://y.example/", "https://rival.example/b"], ["https://rival.example/b"], tool="SerpApi")
     answer = collective.moves(world.engine)
@@ -53,7 +53,7 @@ def test_all_sites_counts_every_move_even_past_the_rows_sent(world, monkeypatch)
     add_rival(world, site_id=two)
     for n in range(3):
         add_page_change(world, "rival.example", kind=("title", "h1", "content")[n])
-    _two_checks(world, "seville tapas", "duckduckgo", ["https://rival.example/a"], ["https://x.example/", "https://y.example/", "https://rival.example/a"])
+    _two_checks(world, "seville tapas", "bing", ["https://rival.example/a"], ["https://x.example/", "https://y.example/", "https://rival.example/a"])
     one = collective.moves(world.engine, world.own)
     monkeypatch.setattr(collective, "MOVE_ROWS", 2)  # All sites lists far more than it can send
     every = collective.moves(world.engine)
@@ -99,9 +99,9 @@ def test_without_volume_or_impressions_most_competitors_ahead_still_leads(world)
 def test_profile_header_counts_the_same_rows_as_its_keywords_tab(world):
     rival = add_rival(world)
     seed(world.engine, world.own, "seville map", ["https://me.example/a"], search_engine="google")
-    seed(world.engine, world.own, "seville map", ["https://me.example/a"], search_engine="duckduckgo", tool="Bright Data")
+    seed(world.engine, world.own, "seville map", ["https://me.example/a"], search_engine="bing", tool="Bright Data")
     seed(world.engine, world.own, "seville bus", ["https://rival.example/a", "https://me.example/b"], search_engine="google")
-    seed(world.engine, world.own, "seville bus", ["https://me.example/b", "https://rival.example/a"], search_engine="duckduckgo", tool="Bright Data")
+    seed(world.engine, world.own, "seville bus", ["https://me.example/b", "https://rival.example/a"], search_engine="bing", tool="Bright Data")
     p = profile.profile(world.engine, world.own, rival)
     assert len(p["keywords"]) == 4  # every engine's row is still sent
     counted = [k for k in p["keywords"] if k["counted"]]

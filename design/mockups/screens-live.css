@@ -172,11 +172,11 @@ html[data-simple="1"] #panel .lv-rule { padding: 8px 0; }
 .ax-facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; padding: 14px 18px; font-size: 13px; }
 .ax-facts dt { color: var(--muted); }
 .ax-facts dd { margin: 0; overflow-wrap: anywhere; }
-.ax-pw { padding: 14px 18px 4px; border-top: 1px solid var(--line); }
+.ax-pw { padding: 14px 18px 18px; border-top: 1px solid var(--line); }
 .ax-pw h3 { font-size: 14px; font-weight: 600; margin: 0 0 10px; }
-.ax-pw .input { width: 100%; max-width: 340px; }
+.ax-pw .input, .ax-pw .key-field { width: 100%; max-width: 340px; }
 .ax-pw .error { margin: 0 0 10px; }
-.ax-account-foot { padding: 12px 18px 16px; border-top: 1px solid var(--line); margin-top: 14px; }
+.ax-account-foot { padding: 12px 18px 16px; border-top: 1px solid var(--line); }
 @media (max-width: 640px) { .ax-facts { grid-template-columns: 1fr; gap: 2px; } .ax-facts dd { margin-bottom: 8px; } }
 
 /* Settings → Sites: which Google Analytics key events are leads (SEO review 2026-11-17, W1) */

@@ -124,7 +124,7 @@ def choose_engine(engine: Engine, wanted: str | None = None) -> str:
     if wanted:
         return wanted
     for name in connections.ENGINE_ORDER:
-        if connections.tools_for(engine, name):
+        if connections.tools_for_checks(engine, name):
             return name
     return connections.ENGINE_ORDER[0]
 
@@ -212,7 +212,7 @@ def _tool_line(engine: Engine, run) -> list[tuple[str, object]]:
     if run["kind"] != "refresh":
         names += [name for name in connections.ENGINE_ORDER if name != run["engine"]]
     return [
-        (name, tool) for name in names for tool in connections.not_blocked(engine, connections.tools_for(engine, name))  # not one resting after a bot check
+        (name, tool) for name in names for tool in connections.not_blocked(engine, connections.tools_for_checks(engine, name))  # not one resting after a bot check
         if not connections.always_paid(tool) or connections.paid_ready(engine, tool)  # a paid one only with its switch on
     ]
 

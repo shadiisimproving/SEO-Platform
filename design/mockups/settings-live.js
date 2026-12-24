@@ -501,7 +501,7 @@
         <td data-label="${t("Access")}"><span class="ax-sum"><span class="ax-sum-t ${u.access && u.role !== "admin" ? "chosen" : ""}" data-ax-summary="${u.id}">${esc(accessSummary(u))}</span>${ownerLocked(u, me) ? "" : `<button class="btn btn-small" data-lv-user-access="${u.id}" aria-label="${t("Edit access")}: ${esc(u.name)}">${t("Edit access")}</button>`}</span></td>
         <td data-label="${t("Status")}">${u.disabled ? `<span class="status sec">${t("Disabled")}</span>` : u.locked ? status("warn", t("Locked for now")) : u.must_change_password ? `<span class="status sec">${t("Waiting for first login")}</span>` : status("good", t("Active"))}</td>
         <td data-label="" class="r" style="white-space:nowrap">${ownerLocked(u, me) ? `<span class="small muted">${t("Only the owner changes this account")}</span>` : `<button class="btn btn-small" data-lv-user-reset="${u.id}">${t("Reset password")}</button> <button class="btn btn-small btn-ghost" data-lv-user-disable="${u.id}" data-now="${u.disabled ? 1 : 0}">${t(u.disabled ? "Enable" : "Disable")}</button>`}</td></tr>`).join("")}
-      </tbody></table></div></section>`;
+      </tbody></table></div></section>${window.BOOT.user ? accountPage() : ""}`;
   }
   // The role and access choice, the same in Add a person and Edit access. Chosen access opens below its radio.
   function accessFields(u) {
@@ -579,10 +579,17 @@
       <form class="ax-pw" id="ax-password" novalidate>
         <h3>${t("Change password")}</h3>
         <input class="sr" type="text" name="f_user" autocomplete="username" value="${esc(u.email || "")}" readonly tabindex="-1" aria-hidden="true">
-        <label class="field"><span>${t("Current password")}</span><input class="input" name="f_current" type="password" autocomplete="current-password"></label>
-        <label class="field"><span>${t("New password")}</span><input class="input" name="f_new" type="password" autocomplete="new-password" aria-describedby="ax-pw-help"><span class="help" id="ax-pw-help">${t("At least 10 characters. Your other sessions are signed out.")}</span></label>
+        <label class="field"><span>${t("Current password")}</span><span class="key-field"><input class="input" name="f_current" type="password" autocomplete="current-password"><button type="button" class="icon-btn" data-key-show aria-label="${t("Show password")}">${icon("eye")}</button></span></label>
+        <label class="field"><span>${t("New password")}</span><span class="key-field"><input class="input" name="f_new" type="password" autocomplete="new-password" aria-describedby="ax-pw-help"><button type="button" class="icon-btn" data-key-show aria-label="${t("Show password")}">${icon("eye")}</button></span><span class="help" id="ax-pw-help">${t("At least 10 characters. Your other sessions are signed out.")}</span></label>
         <div class="error" data-ax-pw-error role="alert" hidden></div>
         <button class="btn btn-main" type="submit">${t("Change password")}</button>
+      </form>
+      <form class="ax-pw" id="ax-recovery" novalidate>
+        <h3>${t("Recovery email")}</h3>
+        <label class="field"><span>${t("Email")}</span><input class="input" name="f_recovery" type="email" autocomplete="email" value="${esc(u.recovery_email || "")}" aria-describedby="ax-re-help"><span class="help" id="ax-re-help">${t("A forgotten-password link is sent here.")}</span></label>
+        <label class="field"><span>${t("Current password")}</span><span class="key-field"><input class="input" name="f_current" type="password" autocomplete="current-password"><button type="button" class="icon-btn" data-key-show aria-label="${t("Show password")}">${icon("eye")}</button></span></label>
+        <div class="error" data-ax-pw-error role="alert" hidden></div>
+        <button class="btn" type="submit">${t("Save")}</button>
       </form>
       <div class="ax-account-foot"><button class="btn" data-lv-signout title="${t("Signs you out on every device")}">${icon("log-out")}${t("Sign out everywhere")}</button></div></section>`;
   }
@@ -749,6 +756,18 @@
     document.addEventListener("submit", async (e) => {
       const form = e.target;
       const box = form.querySelector?.("[data-lv-rule-error]");
+      if (form.id === "ax-recovery") {
+        e.preventDefault();
+        const err = form.querySelector("[data-ax-pw-error]"), button = form.querySelector('button[type="submit"]'), email = form.elements.f_recovery.value.trim();
+        err.hidden = true; button.disabled = true;
+        try {
+          const saved = await api("POST", "auth/recovery-email", { email, current: form.elements.f_current.value });
+          window.BOOT.user = { ...window.BOOT.user, recovery_email: saved.user.recovery_email };
+          form.elements.f_current.value = ""; UI.toast(t(email ? "Recovery email saved" : "Recovery email removed"));
+        } catch (x) { err.textContent = t(x.message); err.hidden = false; }
+        button.disabled = false;
+        return;
+      }
       if (form.id === "ax-password") {
         e.preventDefault();
         const err = form.querySelector("[data-ax-pw-error]"), button = form.querySelector('button[type="submit"]');
@@ -880,6 +899,7 @@
     "Shown once. Copy it and hand it over in person or privately. They change it at first login.": "Affiché une seule fois. Copiez-le et transmettez-le en personne ou en privé. La personne le change à sa première connexion.", "Done": "Terminé", "Reset this person's password? They'll be signed out.": "Réinitialiser le mot de passe de cette personne ? Elle sera déconnectée.", "Saved": "Enregistré",
     "Only an admin can do that.": "Seul un admin peut faire cela.", "Enter a username of at least 3 letters or numbers, or an email address.": "Saisissez un nom d'utilisateur d'au moins 3 lettres ou chiffres, ou une adresse e-mail.", "Username or email": "Nom d'utilisateur ou e-mail", "Enter a name.": "Saisissez un nom.", "There is already an account with that username or email.": "Il existe déjà un compte avec cet identifiant ou cet e-mail.", "This is the only admin. Make someone else admin first.": "C'est le seul admin. Nommez d'abord quelqu'un d'autre admin.",
     "A GA4 property is its number, such as 123456789. It isn't the G-XXXX measurement ID.": "Une propriété GA4 est son numéro, par exemple 123456789. Ce n'est pas l'ID de mesure G-XXXX.", "A Search Console property looks like sc-domain:example.com or https://example.com/.": "Une propriété Search Console ressemble à sc-domain:example.com ou https://example.com/.",
+    "Recovery email": "E-mail de récupération", "A forgotten-password link is sent here.": "Le lien de mot de passe oublié est envoyé ici.", "Recovery email saved": "E-mail de récupération enregistré", "Recovery email removed": "E-mail de récupération supprimé", "Enter a full email address.": "Saisissez une adresse e-mail complète.", "Show password": "Afficher le mot de passe", "Hide password": "Masquer le mot de passe",
     "My account": "Mon compte", "Your account": "Votre compte", "Change password": "Changer le mot de passe", "Current password": "Mot de passe actuel", "New password": "Nouveau mot de passe",
     "At least 10 characters. Your other sessions are signed out.": "Au moins 10 caractères. Vos autres sessions sont déconnectées.", "Password changed": "Mot de passe changé",
     "Wrong current password.": "Mot de passe actuel incorrect.", "Choose a different password.": "Choisissez un autre mot de passe.", "That didn't work. Try again.": "Cela n'a pas marché. Réessayez.",

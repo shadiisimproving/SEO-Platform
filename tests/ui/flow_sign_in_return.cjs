@@ -26,7 +26,7 @@ const signIn = async (page, email = "admin@example.com", password = "demo-passwo
   await step("a link opened while signed out", async () => {
     await page.goto(`${BASE}#keywords?q=lyon`); await page.waitForTimeout(1200);
     check(page.url().includes("/login"), "signed out, the app sends you to the sign-in page");
-    check((await page.textContent("#forgot")).includes("admin"), "the page says what to do about a forgotten password");
+    check((await page.textContent("#forgot")).includes("Forgot password?"), "the page offers a new password by email");
     await signIn(page);
     check(page.url().includes("#keywords") && page.url().includes("q=lyon"), `after sign-in you land where the link pointed (${page.url().replace(BASE, "/")})`);
   });

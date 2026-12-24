@@ -98,12 +98,18 @@ def depth_read(asked: int, read: int) -> int:
     return steps[-1] if steps else int(asked)
 
 
+def deepest(tool, depth: int) -> int:
+    """The depth this tool really reads when asked for one: a tool with a page limit (max_pages) stops there."""
+    limit = getattr(tool, "max_pages", None)
+    return min(int(depth), limit * 10) if limit else int(depth)
+
+
 def most_cost(tool, depth: int = 10) -> int:
     """The most credits one search at this depth can use. A tool with no credits to run out of costs nothing."""
     if getattr(tool, "free_monthly", None) is None and getattr(tool, "free_once", None) is None and getattr(tool, "paid_per", None) is None:
         return 0
     per_page = getattr(tool, "credits_per_page", 1)
-    return pages_for(depth) * per_page + max(0, getattr(tool, "most_per_search", per_page) - per_page)
+    return pages_for(deepest(tool, depth)) * per_page + max(0, getattr(tool, "most_per_search", per_page) - per_page)
 
 
 def same_place(country: str, real_location: str, language: str = "") -> bool:
@@ -1059,6 +1065,7 @@ class Semscraper:
     free_monthly = None
     paid_per = 0.0003  # euros for the first page; each more page is €0.0002 (price_of)
     currency = "EUR"
+    max_pages = 3  # never past page 3 (owner, 2026-12-24): a deeper check reads, pays for and saves the Top 30
     free_serps = 1000  # the account's first 1,000 SERPs are free; the app counts what it has sent against them
     poll_seconds = 3.0
     # Semscraper's docs (checked 2026-12-04): a search goes pending → processing → awaiting_goto → done. At awaiting_goto
@@ -1100,7 +1107,8 @@ class Semscraper:
     def search(self, keyword: str, engine: str, country: str, language: str, device: str, depth: int) -> Answer:
         if engine != "google":
             raise SearchFailed("Semscraper is only used for Google.")
-        pages = min(10, pages_for(depth))
+        depth = deepest(self, depth)  # the depth saved is the depth read, so nothing past page 3 is ever claimed
+        pages = pages_for(depth)
         location = (country or "us").lower()
         task = {"search_engine": "google_search", "keyword": keyword, "device": device if device in ("desktop", "mobile") else "desktop",
                 "depth": pages, "location": location, "language": (language or main_language(country)).lower(), "priority": 5}

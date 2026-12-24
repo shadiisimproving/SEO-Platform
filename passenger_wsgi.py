@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 os.environ["SEO_HTTPS"] = "1"
+os.environ.setdefault("APP_URL", "https://seo.my-emails.pro")  # where a forgotten-password email's link goes
 
 from seo.web import create_app  # noqa: E402
 from seo.web.paths import decoded_paths  # noqa: E402

@@ -1,7 +1,7 @@
 """The Refresh button: preview, confirm, run in the background, stop.
 
-A person pressing Confirm starts this. One exception (owner, 2026-11-11): seo.serp.auto_ddg starts DuckDuckGo checks each day
-and on Refresh data, on free searches only (DuckDuckGo direct, then Bright Data's free credits), never SerpApi. Nothing else calls start().
+A person pressing Confirm starts this. One exception (owner, 2026-12-07): seo.serp.auto_main starts the Daily and Weekly
+checks a site or keyword is set to, with the main tool alone. Nothing else calls start().
 Free tools first, in the editable order; on Google a tool that reads AI Overviews (SerpApi) goes in front while it has free
 searches, then the order (connections.AI_FIRST_WHY, switchable). A tool that runs out or fails hands over to the next free one. Paid use only
 happens when the tool's own switch is on, this run asked for it, and the run's limit has room. A timeout is never tried
@@ -35,7 +35,7 @@ MAX_KEYWORDS = 20_000
 FAILS_BEFORE_DROP = 3
 STALE_SECONDS = 60  # a run with no job after this long lost its job, and must not hold its keywords forever
 ACTIVE = ("queued", "running")
-ENGINE_NAMES = {"google": "Google", "duckduckgo": "DuckDuckGo", "bing": "Bing", "yandex": "Yandex"}
+ENGINE_NAMES = {"google": "Google", "bing": "Bing", "yandex": "Yandex"}
 INTERRUPTED = "The app stopped during this search. It isn't tried again, because it may already have been charged."
 RECENT_ONE = "Checked recently with this tool. Press again to spend a credit anyway."
 PAID_OFF = "{tool} costs money on every search: switch on its paid use in Settings, then allow paid use for this Refresh."
@@ -167,7 +167,10 @@ def _line(engine: Engine, name: str, ask: dict) -> list:
 
 
 def _tools_in(engine: Engine, name: str, mode: str, picked) -> list:
-    tools = connections.tools_for(engine, name, include_manual=mode == "pick", ai_first=True)
+    if mode == "pick":  # chosen by hand: every tool is offered, "Use only this tool" or not
+        tools = connections.tools_for(engine, name, include_manual=True, ai_first=True)
+    else:
+        tools = connections.tools_for_checks(engine, name, ai_first=True)
     if mode == "ai":
         # The tools that read AI Overviews, in the order: Semscraper first (it goes first in Google's order), SerpApi after.
         ai = [tool for tool in tools if getattr(tool, "gives_ai", False)]

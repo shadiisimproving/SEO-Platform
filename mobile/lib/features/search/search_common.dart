@@ -520,7 +520,6 @@ Future<void> refreshData(BuildContext context, WidgetRef ref, {required Future<v
     var later = '';
     if (entries.any((e) => e['skipped'] == 'clarity_daily')) later += ' ${tr('Clarity already read today. Next read after midnight UTC.')}';
     if (answers.any((a) => a['pages'] == true)) later += ' ${tr('Your pages are being read too, 3 seconds apart.')}';
-    if (answers.any((a) => a['rankings'] == true)) later += ' ${tr('DuckDuckGo positions are being checked too, on free searches. They show on Keywords when it finishes.')}';
     if (jobIds.isEmpty) {
       say(later.isNotEmpty ? later.trim() : tr("Nothing to read: connect a data source, or it's already running."));
       return;
@@ -692,7 +691,7 @@ class _TrackFormState extends State<_TrackForm> {
   Widget build(BuildContext context) {
     final c = C.of(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(tr('One free check each; then DuckDuckGo daily, the rest on Refresh.'), style: TextStyle(color: c.text2, fontSize: 13)),
+      Text(tr('One free check each, then only on Refresh.'), style: TextStyle(color: c.text2, fontSize: 13)),
       const SizedBox(height: 12),
       if (widget.sites.length > 1) ...[
         DropdownButtonFormField<String>(

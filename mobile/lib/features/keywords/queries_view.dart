@@ -15,7 +15,7 @@ import 'kw_common.dart';
 import 'positions_screen.dart' show fold;
 
 /// Keywords → Queries: the engine's own tool's searches (Search Console, Bing Webmaster, Yandex Webmaster), with Track
-/// for those not followed yet (keywords-real.js queriesView). DuckDuckGo has no such tool.
+/// for those not followed yet (keywords-real.js queriesView).
 class QueriesView extends ConsumerStatefulWidget {
   const QueriesView({super.key, required this.engine, required this.rows, required this.allSites});
   final String engine;
@@ -33,9 +33,6 @@ class _QueriesViewState extends ConsumerState<QueriesView> {
   @override
   Widget build(BuildContext context) {
     final c = C.of(context);
-    if (widget.engine == 'duckduckgo') {
-      return Panel(padding: const EdgeInsets.all(14), child: Text(tr('DuckDuckGo has no tool for site owners, so the app checks its positions by itself every day, oldest first, on free searches only. Refresh and Refresh data check them now.'), style: TextStyle(color: c.text2)));
-    }
     final host = ref.watch(siteHostProvider);
     final canAdd = ref.watch(accessProvider).canEdit('keywords');
     return Loaded(Req('rankings/queries', {'engine': widget.engine}), blocks: 4, data: (d) {

@@ -345,7 +345,12 @@ Object.assign(window.FR, {
  "Paste it, press Test, then Save. Competitors' changes then show Summarise with AI.": "Collez-la, cliquez sur Tester, puis Enregistrer. Les changements des concurrents affichent alors Résumer avec l'IA.",
  "Google refuses the key? Your organisation blocks robot keys: use OAuth keys.": "Google refuse la clé ? Votre organisation bloque les clés robot : utilisez les clés OAuth.",
  "Its robots.txt blocks the app.": "Son robots.txt bloque l'application.",
- "Forgot your password? Ask your admin. After 5 wrong tries, wait 15 minutes.": "Mot de passe oublié ? Demandez à votre admin. Après 5 essais erronés, attendez 15 minutes.",
+ "Forgot password?": "Mot de passe oublié ?",
+ "Reset your password": "Réinitialiser le mot de passe",
+ "We'll email you a link to choose a new one.": "Nous vous enverrons un lien pour en choisir un nouveau.",
+ "Email me a link": "M'envoyer un lien",
+ "Check your email": "Consultez vos e-mails",
+ "If this account has an email address, a link is on its way. It works for 30 minutes. Nothing after a few minutes? Check spam, or ask your admin.": "Si ce compte a une adresse e-mail, un lien est en route. Il marche pendant 30 minutes. Rien après quelques minutes ? Regardez les indésirables ou demandez à votre admin.",
  "First-time Google searches for your sites appear here.": "Les recherches Google où vos sites apparaissent pour la première fois s'affichent ici.",
  "No key events. Mark your forms as key events in GA4.": "Aucun événement clé. Marquez vos formulaires comme événements clés dans GA4.",
  "Visits: Google Analytics, from Copilot and Bing, {a} – {b}.": "Visites : Google Analytics, depuis Copilot et Bing, {a} – {b}.",
@@ -829,7 +834,7 @@ Object.assign(window.FR, {
  "Progress is saved. Reload to see it.": "La progression est enregistrée. Rechargez pour la voir.",
  "All already link to you or are yours.": "Tous pointent déjà vers vous ou sont à vous.",
  "The site says this page no longer exists.": "Le site indique que cette page n'existe plus.",
- "DuckDuckGo only; breaks if its page changes": "DuckDuckGo seulement ; casse si sa page change",
+
  "Press Enable (Manage means it's already on).": "Cliquez sur Activer (Gérer signifie qu'elle est déjà activée).",
  "Pages with Google visits all have links in.": "Les pages qui reçoivent des visites Google ont toutes des liens entrants.",
  "Signed in again. Press Save to send your change.": "Reconnecté. Appuyez sur Enregistrer pour envoyer votre modification.",
@@ -848,7 +853,7 @@ Object.assign(window.FR, {
  "{word} is too long (max {longest:,} characters).": "{word} est trop long ({longest:,} caractères au plus).",
  "Visit and lead sources, from Google Analytics": "Sources des visites et des leads, d'après Google Analytics",
  "Best guess: main headings share the most words.": "Estimation : leurs titres principaux ont le plus de mots en commun.",
- "DuckDuckGo stopped at a bot check.": "DuckDuckGo s'est arrêté sur une vérification anti-robot.",
+
  "{sent} of {total}, most clicks first": "{sent} sur {total}, les plus cliquées d'abord",
  "Remove noindex if they should be found.": "Retirez noindex si elles doivent être trouvées.",
  "Task saved, with someone else's changes too.": "Tâche enregistrée, avec aussi les changements d'une autre personne.",
@@ -1820,7 +1825,7 @@ Object.assign(window.FR, {
 /* DuckDuckGo wording, shortened 2026-11-11 after its daily check landed (full sentences stay as tips). */
 Object.assign(window.FR, {
  "Checked daily by itself, on free searches.": "Relevé chaque jour automatiquement, sur des recherches gratuites.",
- "One free check each; then DuckDuckGo daily, the rest on Refresh.": "Un contrôle gratuit chacun ; puis DuckDuckGo chaque jour, le reste avec Actualiser."
+
 });
 
 /* Old Keywords wording (keywords-real.js holds other sessions' unfinished work, so its shorter text is committed later): the
@@ -1845,7 +1850,7 @@ Object.assign(window.FR, {
  "They refill each month, or connect another tool in Settings.": "Ils se rechargent chaque mois, ou connectez un autre outil dans les réglages.",
  "No pay-as-you-go price, so paid use can't be switched on.": "Pas de prix à l'usage : l'usage payant ne peut pas être activé.",
  "Whatever was checked is saved. Reload the page to see it.": "Tout ce qui a été contrôlé est enregistré. Rechargez la page pour le voir.",
- "DuckDuckGo asked for a bot check, so this tool stopped.": "DuckDuckGo a demandé une vérification anti-robot, cet outil s'est donc arrêté.",
+
  "Keywords belong to a site. Add yours, then come back.": "Les mots-clés appartiennent à un site. Ajoutez le vôtre, puis revenez.",
  "Hollow dots are suspect results, left out of Change.": "Les points vides sont des résultats suspects, exclus de l'évolution.",
  "They don't refill: connect another tool in Settings.": "Ils ne se rechargent pas : connectez un autre outil dans les réglages.",

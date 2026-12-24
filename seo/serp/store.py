@@ -22,6 +22,8 @@ from seo.links.urls import host_key, normalize_url
 from seo.serp.connections import ENGINE_ORDER
 from seo.serp.tools import Answer
 
+_SHOWN = "t.engine IN (" + ", ".join(f"'{name}'" for name in ENGINE_ORDER) + ")"  # never an engine the app dropped (DuckDuckGo)
+
 _SPACE = re.compile(r"\s+")
 # Control characters, and the invisible marks a copy and paste brings along. They'd split one keyword into two.
 _INVISIBLE = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b\u200e\u200f\ufeff]")
@@ -619,7 +621,7 @@ _NEWEST_PER_TOOL = (
 
 def latest_checks(engine: Engine, site_id: int, engine_name: str | None = None) -> list[Check]:
     """The usable check of each keyword this site tracks, one per engine and device, from the main tool when it has one."""
-    clause = "AND t.engine = :e" if engine_name else ""
+    clause = "AND t.engine = :e" if engine_name else f"AND {_SHOWN}"
     with engine.connect() as conn:
         rows = conn.execute(
             text(
@@ -662,7 +664,7 @@ def latest_ai_checks(engine: Engine, site_id: int) -> list[Check]:
 
 def history(engine: Engine, site_id: int, engine_name: str | None = None, limit: int = 3000) -> list[Check]:
     """Every usable check for this site's keywords, oldest first."""
-    clause = "AND t.engine = :e" if engine_name else ""
+    clause = "AND t.engine = :e" if engine_name else f"AND {_SHOWN}"
     with engine.connect() as conn:
         rows = conn.execute(
             text(
@@ -688,7 +690,7 @@ def latest_checks_many(engine: Engine, site_ids: list[int]) -> list[Check]:
     with engine.connect() as conn:
         rows = conn.execute(
             text(
-                f"SELECT {_CHECK_COLUMNS} FROM keywords k JOIN serp_targets t ON t.keyword_id = k.id "
+                f"SELECT {_CHECK_COLUMNS} FROM keywords k JOIN serp_targets t ON t.keyword_id = k.id AND {_SHOWN} "
                 "JOIN serp_checks c ON c.target_id = t.id AND c.status = 'ok' AND " + _NEWEST_PER_TOOL + " "
                 f"WHERE {_keywords_of(site_ids)} ORDER BY k.keyword"
             )
@@ -709,7 +711,7 @@ def history_many(engine: Engine, site_ids: list[int], limit_per_site: int = 3000
     with engine.connect() as conn:
         rows = conn.execute(
             text(
-                f"SELECT {_CHECK_COLUMNS} FROM keywords k JOIN serp_targets t ON t.keyword_id = k.id JOIN serp_checks c ON c.target_id = t.id AND c.status = 'ok' "
+                f"SELECT {_CHECK_COLUMNS} FROM keywords k JOIN serp_targets t ON t.keyword_id = k.id AND {_SHOWN} JOIN serp_checks c ON c.target_id = t.id AND c.status = 'ok' "
                 f"WHERE {_keywords_of(site_ids)} ORDER BY c.id DESC LIMIT :n"
             ),
             {"n": limit_per_site * len(site_ids)},

@@ -50,6 +50,49 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     }
   }
 
+  /// Emails a link that opens the web page to choose a new password. The answer is the same whether or not the account exists.
+  Future<void> _forgot() async {
+    final field = TextEditingController(text: _email.text.trim());
+    final who = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(ctx).bottom),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(tr('Reset your password'), style: Theme.of(ctx).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text(tr("We'll email you a link to choose a new one."), style: Theme.of(ctx).textTheme.bodySmall),
+          const SizedBox(height: 12),
+          TextField(controller: field, autocorrect: false, keyboardType: TextInputType.emailAddress, decoration: InputDecoration(labelText: tr('Username or email'))),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: () => Navigator.pop(ctx, field.text), child: Text(tr('Email me a link'))),
+        ]),
+      ),
+    );
+    if (who == null || who.trim().isEmpty || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await Api.instance.post('auth/forgot', {'email': who.trim(), 'lang': Words.lang});
+      if (mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(tr('Check your email')),
+            content: Text(tr('If this account has an email address, a link is on its way. It works for 30 minutes. Nothing after a few minutes? Check spam, or ask your admin.')),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close')))],
+          ),
+        );
+      }
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.offline ? tr("Can't reach the app. Check it's running, then try again.") : tr(e.message));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _changeServer() async {
     final field = TextEditingController(text: Server.base);
     final picked = await showModalBottomSheet<String>(
@@ -144,7 +187,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     child: _busy ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.onInk)) : Text(tr('Sign in')),
                   ),
                   const SizedBox(height: 16),
-                  Text(tr('Forgot your password? Ask your admin. After 5 wrong tries, wait 15 minutes.'), style: Theme.of(context).textTheme.bodySmall),
+                  Center(child: TextButton(onPressed: _busy ? null : _forgot, child: Text(tr('Forgot password?')))),
                   if (Server.canChange) ...[
                     const SizedBox(height: 18),
                     Align(

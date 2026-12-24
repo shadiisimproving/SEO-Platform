@@ -200,7 +200,7 @@ def test_the_main_tool_goes_first_on_every_engine_ahead_of_the_ai_overview_tool(
     world.tools["google"] = [bright, serp]
     connections.save_setting(world.engine, "main_tool", "Bright Data")
     assert [t.name for t in connections.tools_for(world.engine, "google", ai_first=True)] == ["Bright Data", "SerpApi"]
-    assert connections.order_for(world.engine, "duckduckgo")[0] == "Bright Data"  # ahead of the free direct check
+    assert connections.order_for(world.engine, "yandex")[0] == "Bright Data"
     assert connections.tool_list(world.engine)["first_for_ai"] == {}
     run = run_now(world, track(world, "a", "b"))
     assert run["done"] == 2 and len(bright.calls) == 2 and serp.calls == []

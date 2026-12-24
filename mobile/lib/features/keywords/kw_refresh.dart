@@ -269,7 +269,7 @@ class RunTray extends ConsumerWidget {
     return [
       if (kws.length == 1) '${kws.first}',
       if (moved.isNotEmpty) '${tr(moved['from'].str ?? '')} ${tr(moved['why'].str ?? 'stopped working')}, ${tr('continuing with')} ${tr(moved['to'].str ?? '')}',
-      if (r['by'] != null && r['by'] != me) r['by'] == autoBy ? tr('Automatic DuckDuckGo check') : '${tr('started by')} ${r['by']}',
+      if (r['by'] != null && r['by'] != me) '${tr('started by')} ${r['by']}',
     ].join(' · ');
   }
 
@@ -371,7 +371,7 @@ Future<void> openRefreshSheet(
     if (context.mounted) {
       toast(context, excluded.isEmpty
           ? tr('Refresh started')
-          : '${tr('Already refreshing:')} ${excluded.take(3).map((x) => '${x.map['keyword']}${x.map['by'] != null ? ' (${x.map['by'] == autoBy ? tr('automatic check') : x.map['by']})' : ''}').join(', ')}');
+          : '${tr('Already refreshing:')} ${excluded.take(3).map((x) => '${x.map['keyword']}${x.map['by'] != null ? ' (${x.map['by']})' : ''}').join(', ')}');
     }
   } on ApiError catch (e) {
     if (context.mounted) toast(context, tr(e.message));
@@ -707,7 +707,7 @@ class _RefreshFormState extends State<_RefreshForm> {
           NoteLine('${tr('${b['name']}')} ${tr('hit a bot check')} ${Fmt.ago(b['at'].str)}, ${tr('so it will probably stop at once.')}', warn: true),
       if (a['runs_out_after'] != null) NoteLine('${tr('Runs out after')} ${_plural(a['runs_out_after'].number!, '{n} check', '{n} checks')}.', warn: true),
       if (running.isNotEmpty)
-        NoteLine('${tr('Already refreshing:')} ${running.take(5).map((x) => '${x.map['keyword']}${x.map['by'] != null ? ' (${x.map['by'] == autoBy ? tr('automatic check') : '${tr('by')} ${x.map['by']}'})' : ''}').join(', ')}${running.length > 5 ? ' +${running.length - 5}' : ''}'),
+        NoteLine('${tr('Already refreshing:')} ${running.take(5).map((x) => '${x.map['keyword']}${x.map['by'] != null ? ' (${tr('by')} ${x.map['by']})' : ''}').join(', ')}${running.length > 5 ? ' +${running.length - 5}' : ''}'),
       if (recent.isNotEmpty || _recent) ...[
         if (recent.isNotEmpty)
           Padding(

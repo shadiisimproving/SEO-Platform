@@ -7,8 +7,7 @@ it on the site's engines: Daily after DAILY_HOURS, Weekly after WEEKLY_HOURS.
 
 How: from collect-due (hourly cron), at most one run a day per site (its token names the day), with the main tool alone, as
 an ordinary Refresh run started by "Scheduled", so the Keywords tray follows it and Stop works. Engines: the ones the
-site's keywords are already checked on that the main tool searches. DuckDuckGo stays with its own free daily check
-(seo/serp/auto_ddg.py). No main tool chosen: nothing runs, and the screen says why.
+site's keywords are already checked on that the main tool searches. No main tool chosen: nothing runs, and the screen says why.
 
 Money: free searches first, as in every run. Paid searches only within the month's limit (serp_settings auto_check_limit,
 dollars, held as a run's limit is: euros at connections.EUR_IN_USD), and only for a tool whose own paid switch is on. The
@@ -30,7 +29,7 @@ CHOICES = ("off", "daily", "weekly")
 DAILY_HOURS = 20  # a little under a day, so the hourly pass doesn't slip a day each time
 WEEKLY_HOURS = 156  # six and a half days, for the same reason
 DEPTH = 10  # the Refresh dialog's default: checks are only compared at the same depth
-AUTO_ENGINES = ("google", "bing", "yandex")  # DuckDuckGo has its own daily free check
+AUTO_ENGINES = ("google", "bing", "yandex")
 
 
 def _now() -> datetime:

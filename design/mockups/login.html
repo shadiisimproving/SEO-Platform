@@ -24,12 +24,15 @@
   .login h1 { font-size: 20px; margin: 0 0 4px; }
   .login p.sub { margin: 0 0 20px; color: var(--sec, #5b6472); font-size: 14px; }
   .login .field { display: block; margin-bottom: 14px; }
-  .login .field > span { display: block; font-size: 13px; font-weight: 500; margin-bottom: 5px; }
+  .login .field > span:first-child, .login .field > label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 5px; color: var(--text-2, #3B4B59); }
   .login .input { width: 100%; box-sizing: border-box; }
   .login .btn-main { width: 100%; justify-content: center; margin-top: 4px; }
   .login .help { font-size: 13px; color: var(--sec, #5b6472); margin: -6px 0 14px; }
   .login .error { display: block; margin: 0 0 14px; font-size: 14px; }
-  .login .forgot { margin: 16px 0 0; font-size: 13px; color: var(--text-2, #3B4B59); }
+  .login .forgot { margin: 10px 0 -8px; font-size: 13px; text-align: center; }
+  .login .forgot .link-btn { min-height: 32px; padding: 0 8px; }
+  .login .sent { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-2, #3B4B59); outline: none; }
+  .login .key-field .input { padding-right: 42px; }
   [data-theme="dark"] body { background: var(--sky-base, #151a20); }
   [data-theme="dark"] .login { background: var(--glass, #1E242B); color: var(--text, #F1F4F7); box-shadow: 0 0 0 1px var(--line, #323A44); }
   [data-theme="dark"] .login p.sub, [data-theme="dark"] .login .help { color: var(--text-2, #CFD6DD); }
@@ -42,15 +45,31 @@
   <div class="error" id="err" role="alert" hidden></div>
   <form id="sign-in" novalidate>
     <label class="field"><span id="l-email">Username or email</span><input class="input" id="email" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" autofocus required></label>
-    <label class="field"><span id="l-password">Password</span><input class="input" id="password" type="password" autocomplete="current-password" required></label>
+    <div class="field"><label id="l-password" for="password">Password</label><span class="key-field"><input class="input" id="password" type="password" autocomplete="current-password" required><button type="button" class="icon-btn" data-eye aria-pressed="false" aria-label="Show password"></button></span></div>
     <button class="btn btn-main" id="go" type="submit">Sign in</button>
-    <p class="forgot" id="forgot">Forgot your password? Ask your admin. After 5 wrong tries, wait 15 minutes.</p>
+    <p class="forgot"><button type="button" class="link-btn" id="forgot">Forgot password?</button></p>
   </form>
   <form id="change" novalidate hidden>
-    <label class="field"><span id="current-label">Temporary password</span><input class="input" id="current" type="password" autocomplete="current-password" required></label>
-    <label class="field"><span id="l-next">New password</span><input class="input" id="next" type="password" autocomplete="new-password" required></label>
+    <div class="field"><label id="current-label" for="current">Temporary password</label><span class="key-field"><input class="input" id="current" type="password" autocomplete="current-password" required><button type="button" class="icon-btn" data-eye aria-pressed="false" aria-label="Show password"></button></span></div>
+    <div class="field"><label id="l-next" for="next">New password</label><span class="key-field"><input class="input" id="next" type="password" autocomplete="new-password" required><button type="button" class="icon-btn" data-eye aria-pressed="false" aria-label="Show password"></button></span></div>
     <p class="help" id="l-help">At least 10 characters.</p>
     <button class="btn btn-main" type="submit" id="l-save">Save and continue</button>
+  </form>
+  <form id="ask" novalidate hidden>
+    <label class="field"><span id="l-who">Username or email</span><input class="input" id="who" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required></label>
+    <button class="btn btn-main" type="submit" id="ask-go">Email me a link</button>
+    <p class="forgot"><button type="button" class="link-btn" data-back>Back to sign in</button></p>
+  </form>
+  <div id="sent" hidden>
+    <p class="sent" id="sent-words" tabindex="-1"></p>
+    <p class="forgot"><button type="button" class="link-btn" data-back>Back to sign in</button></p>
+  </div>
+  <form id="reset" novalidate hidden>
+    <input class="sr" type="text" autocomplete="username" readonly tabindex="-1" aria-hidden="true">
+    <div class="field"><label id="l-fresh" for="fresh">New password</label><span class="key-field"><input class="input" id="fresh" type="password" autocomplete="new-password" required><button type="button" class="icon-btn" data-eye aria-pressed="false" aria-label="Show password"></button></span></div>
+    <p class="help" id="l-help2">At least 10 characters.</p>
+    <button class="btn btn-main" type="submit" id="reset-go">Save and sign in</button>
+    <p class="forgot"><button type="button" class="link-btn" id="again">Ask for a new link</button></p>
   </form>
 </main>
 <script src="login.js"></script>

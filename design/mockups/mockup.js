@@ -767,7 +767,7 @@
   }
 
   // ---- Keywords ---------------------------------------------------------------
-  const ENGINES = [["google", "Google"], ["duckduckgo", "DuckDuckGo"], ["bing", "Bing"], ["yandex", "Yandex"]];
+  const ENGINES = [["google", "Google"], ["bing", "Bing"], ["yandex", "Yandex"]];
   const OWN_TOOL = { google: "Search Console", bing: "Bing Webmaster", yandex: "Yandex Webmaster" };
   const SAME_ON_2 = new Set(["coût de la vie séville", "visa séville prix"]);
   const engineOf = () => (state.engine === "all" ? "google" : state.engine);
@@ -854,7 +854,7 @@
     const allEngines = state.engine === "all";
     const cells = allEngines
       ? ENGINES.map(([id, name]) => `<td data-label="${name}">${scrapedCell(row, id)}</td>`).join("")
-      : `${e !== "duckduckgo" ? `<td class="c" data-label="${OWN_TOOL[e]} · ${t("avg position")}"><span class="tabular">${own === null ? '<span class="muted dash">—</span>' : dec(own)}</span></td>` : ""}
+      : `<td class="c" data-label="${OWN_TOOL[e]} · ${t("avg position")}"><span class="tabular">${own === null ? '<span class="muted dash">—</span>' : dec(own)}</span></td>
          <td data-label="${t("Our check")}">${scrapedCell(row, e)}</td>
          <td class="c" data-label="${t("Change")}">${changeCell(row, e)}</td>
          ${state.cols.vol ? `<td class="r" data-label="${t("Impressions (28 days)")}">${num(row.vol)}</td>` : ""}
@@ -879,7 +879,7 @@
     const allEngines = state.engine === "all";
     const head = allEngines
       ? ENGINES.map(([id, name]) => `<th scope="col"><span class="th-engine">${logo(id, 16)}${name}</span></th>`).join("")
-      : `${e !== "duckduckgo" ? sortHeader("own", OWN_TOOL[e], "c", t("avg position")) : ""}
+      : `${sortHeader("own", OWN_TOOL[e], "c", t("avg position"))}
          ${sortHeader("pos", t("Our check"))}${sortHeader("chg", t("Change"), "c")}
          ${state.cols.vol ? sortHeader("vol", t("Impressions"), true, t("28 days")) : ""}
          ${state.cols.trend ? `<th scope="col">${t("Trend")}</th>` : ""}${state.cols.page ? `<th scope="col">${t("Page")}</th>` : ""}${state.cols.ai ? `<th scope="col">${t("AI")}</th>` : ""}`;
@@ -947,7 +947,6 @@
           <button class="icon-btn" data-toast="Sample export ready" aria-label="${t("Export CSV")}" data-tip="${t("Export CSV")}">${icon("download")}</button>
         </span>
       </div>
-      ${e === "duckduckgo" ? `<p class="note">${UI.tip("DuckDuckGo has no tool for site owners, so the app checks its positions by itself every day, oldest first, on free searches only. Refresh and Refresh data check them now.").trim()}<span>${t("Checked daily by itself, on free searches.")}</span></p>` : ""}
       ${keywordsTable()}${selectionBar()}`;
     return topbar(t("Keywords"), sub, main) + `
       <div class="content page-enter">
@@ -3906,7 +3905,7 @@
       (again && !again.disabled ? again : $$("[data-tool-move]").find((b) => b.dataset.tool === name && !b.disabled))?.focus();
       return;
     }
-    if ((el = hit("[data-key-show]"))) { const input = el.parentElement.querySelector("input"); input.type = input.type === "password" ? "text" : "password"; return; }
+    if ((el = hit("[data-key-show]"))) { const input = el.parentElement.querySelector("input"); input.type = input.type === "password" ? "text" : "password"; if (/password/i.test(input.autocomplete)) el.setAttribute("aria-label", t(input.type === "password" ? "Show password" : "Hide password")); return; }
     if ((el = hit("[data-copy]"))) {
       const text = el.dataset.copy;
       (navigator.clipboard?.writeText(text) ?? Promise.reject()).then(() => toast(t("Copied")), () => toast(t("Couldn't copy. Copy it by hand."), { kind: "info" }));
@@ -4622,7 +4621,7 @@
       <p class="small sec">${t("Sign in again to carry on. Your work is still here.")}</p>
       <div class="error" id="resign-err" role="alert" hidden></div>
       <label class="field"><span>${t("Username or email")}</span><input class="input" id="resign-email" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(window.BOOT?.user?.email || "")}"></label>
-      <label class="field"><span>${t("Password")}</span><input class="input" id="resign-password" type="password" autocomplete="current-password"></label>
+      <label class="field"><span>${t("Password")}</span><span class="key-field"><input class="input" id="resign-password" type="password" autocomplete="current-password"><button type="button" class="icon-btn" data-key-show aria-label="${t("Show password")}">${icon("eye")}</button></span></label>
       <div class="resign-acts"><button type="button" class="btn" id="resign-leave">${t("Go to the sign-in page")}</button><button type="submit" class="btn btn-main" id="resign-go">${t("Sign in")}</button></div>
     </form>`);
     document.body.append(box);

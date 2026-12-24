@@ -14,6 +14,7 @@ from seo.core.errors import Refused
 from seo.links import service as links
 from seo.serp import connections, refresh, store
 from seo.serp.tools import (
+    most_cost,
     ABSENT, NOT_CAPTURED, PRESENT, HiddenAddresses, SearchFailed, Semscraper, TimedOut, ToolStopped, read_semscraper, semscraper_price,
 )
 from seo.sources import service as sources
@@ -116,6 +117,16 @@ def test_a_deeper_check_asks_for_more_pages_and_is_billed_for_what_was_found():
     assert api.posts[0][0]["depth"] == 3
     assert answer.charged == 2  # €0.0005 is two pages: the third had nothing, and isn't billed
     assert answer.real_cost == Decimal("0.0005")
+
+
+@pytest.mark.parametrize("asked", [50, 100])
+def test_it_never_reads_past_page_3_and_saves_only_what_it_read(asked):
+    """Owner, 2026-12-24: no more than page 3, whatever is asked, and the price shown is for 3 pages."""
+    api = FakeSemscraper(serp([organic(10), organic(10), organic(10)], cost="0.0007"))
+    tool = semscraper(api)
+    answer = search(tool, depth=asked)
+    assert api.posts[0][0]["depth"] == 3 and answer.depth == 30 and len(answer.results) <= 30
+    assert most_cost(tool, asked) == most_cost(tool, 30) == 3 and most_cost(tool, 10) == 1
 
 
 def test_prices_per_page():
@@ -273,10 +284,10 @@ def test_it_reuses_the_semscraper_app_key_and_has_no_key_field_of_its_own(engine
 
 def test_semscraper_is_first_in_googles_default_order_only(engine):
     assert connections.DEFAULT_ORDER["google"][0] == "Semscraper"
-    assert all("Semscraper" not in connections.DEFAULT_ORDER[name] for name in ("duckduckgo", "bing", "yandex"))
+    assert all("Semscraper" not in connections.DEFAULT_ORDER[name] for name in ("bing", "yandex"))
     assert connections.get_setting(engine, "main_tool") == ""  # the main tool setting is left as it is
     connections.save_setting(engine, "main_tool", "Semscraper")
-    assert connections.order_for(engine, "google")[0] == "Semscraper" and connections.order_for(engine, "duckduckgo")[0] == "DuckDuckGo direct"
+    assert connections.order_for(engine, "google")[0] == "Semscraper" and connections.order_for(engine, "bing")[0] == "Bright Data"
 
 
 def test_paid_use_is_one_switch(world):
@@ -367,7 +378,6 @@ def test_free_only_work_never_uses_semscraper(world):
     assert not connections.can_afford_a_search(world.engine, world.sem)
     assert world.sem not in source_index._free_tools(world.engine)
     assert all(t["tool"] != "Semscraper" for t in probe._tools(world.engine, "google"))
-    assert "Semscraper" not in connections.DEFAULT_ORDER["duckduckgo"]  # the daily DuckDuckGo check never sees it
 
 
 # ---- Check AI Overviews: the dialog's API -------------------------------------------------------------------------------

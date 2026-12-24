@@ -1017,6 +1017,8 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     email: Mapped[str] = mapped_column(String(190), unique=True)  # lowercase
+    # Where a forgotten-password link goes when `email` is a username. The person sets it, with their password.
+    recovery_email: Mapped[str | None] = mapped_column(String(190), nullable=True)
     name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(10), server_default="member")
@@ -1029,6 +1031,18 @@ class User(Base):
     # NULL: full access. Otherwise the websites and sections the admin chose (seo/accounts/access.py).
     access: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(Stamp, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(Stamp, server_default=NOW3)
+
+
+class PasswordReset(Base):
+    """An emailed "choose a new password" link. Only a fingerprint of its secret is kept; it works once, for a short time."""
+
+    __tablename__ = "password_resets"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    source: Mapped[str] = mapped_column(String(45), server_default="")
+    expires_at: Mapped[datetime] = mapped_column(Stamp)
     created_at: Mapped[datetime] = mapped_column(Stamp, server_default=NOW3)
 
 

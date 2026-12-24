@@ -35,11 +35,11 @@ def test_every_api_is_closed_without_a_session(app, engine):
 
 
 def test_every_registered_route_is_guarded(app, engine):
-    """A new blueprint is protected without anyone remembering to. Only the login call itself is open."""
+    """A new blueprint is protected without anyone remembering to. Only signing in and a forgotten password are open."""
     _admin(engine)
     client = app.test_client()
     for rule in app.url_map.iter_rules():
-        if not rule.rule.startswith("/api/") or rule.rule == "/api/auth/login" or "static" in rule.endpoint:
+        if not rule.rule.startswith("/api/") or rule.rule in ("/api/auth/login", "/api/auth/forgot", "/api/auth/reset") or "static" in rule.endpoint:
             continue
         method = next(iter(rule.methods - {"HEAD", "OPTIONS"}))
         path = rule.rule.replace("<int:", "<").replace("<path:", "<")

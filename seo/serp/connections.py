@@ -18,10 +18,12 @@ from sqlalchemy import Engine, text
 
 from seo.core import crypto
 from seo.core.errors import NotFound, Refused
-from seo.serp.tools import BrightData, BrowserBackup, DuckDuckGoDirect, HasData, Searlo, SearXNG, Semscraper, SerpApi, most_cost
+from seo.serp.tools import BrightData, BrowserBackup, HasData, Searlo, SearXNG, Semscraper, SerpApi, most_cost
 
-ENGINE_ORDER = ("google", "duckduckgo", "bing", "yandex")
-BRIGHT, SERPAPI, HASDATA, SEARLO, DDG, SEARX, BROWSER = "Bright Data", "SerpApi", "HasData", "Searlo", "DuckDuckGo direct", "SearXNG", "Browser on this Mac"
+# DuckDuckGo was removed (owner, 2026-12-24): no search, no screen, no daily check. What was saved stays in serp_checks, and
+# every read keeps to the engines named here.
+ENGINE_ORDER = ("google", "bing", "yandex")
+BRIGHT, SERPAPI, HASDATA, SEARLO, SEARX, BROWSER = "Bright Data", "SerpApi", "HasData", "Searlo", "SearXNG", "Browser on this Mac"
 SEMSCRAPER = "Semscraper"  # the same name as its app key (seo.sources.service.APP_KEYS["semscraper"]): one key, one counter
 # A run's limit is in dollars. A price in euros is held against it at this rate, on purpose above the real one, so a limit is
 # never passed. Only the limit uses it: every cost is written down and shown in its own currency.
@@ -39,7 +41,6 @@ class Info:
 
 
 TOOLS: dict[str, Info] = {
-    DDG: Info(DuckDuckGoDirect, "none", "no credits"),
     BRIGHT: Info(BrightData, "key+zone", "monthly", "$1.50 per 1,000"),
     SERPAPI: Info(SerpApi, "key", "monthly", "$25 a month"),
     HASDATA: Info(HasData, "key", "monthly", "$0.83 per 1,000"),
@@ -50,11 +51,11 @@ TOOLS: dict[str, Info] = {
 }
 DEFAULT_ORDER = {
     "google": [SEMSCRAPER, BRIGHT, SERPAPI, HASDATA, SEARLO, BROWSER],  # Semscraper first (owner, 2026-11-23): used once its paid use is on
-    "duckduckgo": [DDG, BRIGHT, SERPAPI],
     "bing": [BRIGHT, SERPAPI, HASDATA, SEARX, BROWSER],
     "yandex": [BRIGHT, SERPAPI, SEARX, BROWSER],
 }
-SETTINGS = {"disagree_gap": "3", "just_checked_hours": "12", "mac_country": "", "ai_first": "1", "main_tool": "", "auto_check_limit": "0"}
+SETTINGS = {"disagree_gap": "3", "just_checked_hours": "12", "mac_country": "", "ai_first": "1", "main_tool": "", "main_only": "0", "auto_check_limit": "0"}
+# main_only (owner, 2026-12-24): "1" keeps every check of my own keywords to the main tool (tools_for_checks). Without a main tool it does nothing.
 # auto_check_limit (owner, 2026-12-07): dollars a month the automatic Daily/Weekly checks may spend (seo/serp/auto_main.py). 0: free searches only.
 # The main tool (owner's ask, 2026-11-13): every ranking in the app is this tool's, on each engine it searches. It goes
 # first in every order, ahead of "ai_first" too. When it has no result for a keyword yet, the next tool's is shown, with
@@ -177,8 +178,8 @@ def note_ok(engine: Engine, tool: str) -> None:
 
 
 # ---- a tool resting after a bot check ---------------------------------------------------------------
-# DuckDuckGo shows a bot check to the hosting server's address, and the app never tries to get past one. Without this,
-# every Refresh hit the same check first. So an automatic run skips the tool for BLOCK_HOURS, and a search that works
+# A search engine can show a bot check to the hosting server's address, and the app never tries to get past one. Without
+# this, every Refresh hit the same check first. So an automatic run skips the tool for BLOCK_HOURS, and a search that works
 # lifts it at once. Ticked by hand under Choose tools, it still runs: the Refresh window warns first.
 # Kept in serp_settings as "blocked:<tool>" = "<UTC time>|<the tool's own words>", so no table had to change.
 
@@ -324,6 +325,20 @@ def tools_for(engine: Engine, search_engine: str, include_manual: bool = False, 
     return [tool for tool in built if include_manual or not getattr(tool, "manual_only", False)]
 
 
+def main_only(engine: Engine) -> str:
+    """The one tool that may check my keywords by itself (Settings, "Use only this tool"), or "" when any may."""
+    return main_tool(engine) if get_setting(engine, "main_only") == "1" else ""
+
+
+def tools_for_checks(engine: Engine, search_engine: str, **how) -> list:
+    """tools_for, for checks of my own keywords that nobody chose a tool for: the first check of a list, an automatic
+    Refresh, Check AI Overviews. With "Use only this tool" on, the main tool or nothing: no other
+    tool takes over. Choose tools still offers them all. Free-only work (backlinks, Keyword check) isn't a keyword check of
+    mine and keeps tools_for: a paid main tool would leave it with none."""
+    tools, only = tools_for(engine, search_engine, **how), main_only(engine)
+    return [tool for tool in tools if tool.name == only] if only else tools
+
+
 # ---- settings -------------------------------------------------------------------------------------
 
 def get_setting(engine: Engine, name: str) -> str:
@@ -354,7 +369,7 @@ def save_setting(engine: Engine, name: str, value) -> str:
         if not amount.is_finite() or amount < 0 or amount > 1000:
             raise Refused("Enter an amount in dollars, from 0 to 1000.")
         text_value = str(amount.quantize(Decimal("0.01")))
-    if name == "ai_first" and text_value not in ("0", "1"):
+    if name in ("ai_first", "main_only") and text_value not in ("0", "1"):
         raise Refused("This one is on (1) or off (0).")
     with engine.begin() as conn:
         conn.execute(text("INSERT INTO serp_settings (name, value) VALUES (:n, :v) ON DUPLICATE KEY UPDATE value = :v"), {"n": name, "v": text_value})
@@ -453,7 +468,7 @@ def hour_left(engine: Engine, tool) -> int | None:
 
 def can_afford_a_search(engine: Engine, tool, depth: int = 10) -> bool:
     """On free credits alone. One search can cost a tool more than one credit, and the free allowance is never to be passed.
-    An always-paid tool never can: free-only work (backlink checks, Keyword check, DuckDuckGo's daily check) never uses it."""
+    An always-paid tool never can: free-only work (backlink checks, Keyword check) never uses it."""
     if always_paid(tool):
         return False
     cost = max(most_cost(tool, depth), 1 if getattr(tool, "free_monthly", None) is not None or getattr(tool, "free_once", None) is not None else 0)
@@ -565,7 +580,7 @@ def tool_list(engine: Engine, key_path=None) -> dict:
         state = status(engine, name, key_path)
         rows.append({
             "name": name, "auth": info.auth, "refills": info.refills, "price": info.price,
-            "engines": list(getattr(cls, "engines", ())), "connected": tool is not None,
+            "engines": [name for name in ENGINE_ORDER if name in getattr(cls, "engines", ())], "connected": tool is not None,
             "left": left, "of": allowance, "hour_left": hour_left(engine, tool) if tool is not None else None,
             "credits_per_search": most_cost(cls), "paid_per": getattr(cls, "paid_per", None), "paid_on": paid.get(name, False),
             "manual_only": bool(getattr(cls, "manual_only", False)), "gives_ai": bool(getattr(cls, "gives_ai", False)),

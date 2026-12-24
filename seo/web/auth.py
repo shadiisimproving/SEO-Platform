@@ -8,18 +8,20 @@ from __future__ import annotations
 
 import hmac
 import secrets
+import threading
 from datetime import timedelta
 
 from flask import Blueprint, current_app, g, jsonify, redirect, request, session
 
 from seo.accounts import service
+from seo.core import mail
 from seo.core.errors import Forbidden, Refused
 
 auth_api = Blueprint("auth_api", __name__, url_prefix="/api")
 SAFE = {"GET", "HEAD", "OPTIONS"}
 # The login page needs these before anyone has signed in. Nothing else is public.
 PUBLIC_FILES = ("login.html", "login.js", "mockup.css", "look-clear.css", "purify.min.js")
-PUBLIC_APIS = {"/api/auth/login"}
+PUBLIC_APIS = {"/api/auth/login", "/api/auth/forgot", "/api/auth/reset"}
 
 
 def is_phone_app(path: str) -> bool:
@@ -118,6 +120,52 @@ def login():
     user, version = found
     _start_session(user, version)
     return jsonify(user=user, csrf=session["csrf"])
+
+
+MAIL_WORDS = {
+    "en": ("Choose a new password", "Someone asked for a new password for your SEO Command Center account.\n\nChoose it here:\n{link}\n\n"
+           "The link works once, for {minutes} minutes. If it wasn't you, ignore this email: your password stays the same.\n"),
+    "fr": ("Choisissez un nouveau mot de passe", "Un nouveau mot de passe a été demandé pour votre compte SEO Command Center.\n\nChoisissez-le ici :\n{link}\n\n"
+           "Le lien marche une seule fois, pendant {minutes} minutes. Si ce n'était pas vous, ignorez cet e-mail : votre mot de passe ne change pas.\n"),
+}
+
+
+@auth_api.post("/auth/forgot")
+def forgot():
+    """Emails a link, and answers the same at once whether or not the account exists: the work is done after the answer."""
+    body = _body()
+    app, who, source = current_app._get_current_object(), body.get("email"), request.remote_addr or ""
+    subject, words = MAIL_WORDS["fr" if body.get("lang") == "fr" else "en"]
+
+    def work():
+        try:
+            if not mail.ready():
+                app.logger.error("Forgotten password: no APP_URL or no mail program, so no email was sent.")
+                return
+            found = service.forgot_password(app.config["ENGINE"], who, source)
+            if found:
+                # After the #, so the secret never reaches a server log or another site.
+                mail.send(found[0], subject, words.format(link=f"{mail.app_url()}/login#reset={found[1]}", minutes=service.RESET_MINUTES))
+        except Exception:
+            app.logger.exception("Forgotten password: the email wasn't sent")
+
+    threading.Thread(target=work, name="forgot-password").start()
+    return jsonify(ok=True)
+
+
+@auth_api.post("/auth/reset")
+def use_reset():
+    body = _body()
+    user, version = service.use_reset(_engine(), body.get("token"), body.get("new"))
+    _start_session(user, version)
+    return jsonify(user=user, csrf=session["csrf"])
+
+
+@auth_api.post("/auth/recovery-email")
+def recovery_email():
+    body = _body()
+    service.set_recovery_email(_engine(), g.user["id"], body.get("email"), body.get("current"))
+    return jsonify(user=service.get(_engine(), g.user["id"]))
 
 
 @auth_api.post("/auth/logout")

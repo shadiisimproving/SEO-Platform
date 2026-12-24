@@ -26,7 +26,6 @@ class _Reading extends Notifier<ReadingState?> {
 
 const _sourceNames = {'gsc': 'Search Console', 'ga4': 'Google Analytics', 'bing': 'Bing Webmaster', 'yandex': 'Yandex Webmaster', 'clarity': 'Microsoft Clarity', 'pagespeed': 'PageSpeed Insights'};
 const _pagesNote = 'Your pages are being read too, 3 seconds apart.';
-const _ddgNote = 'DuckDuckGo positions are being checked too, on free searches. They show on Keywords when it finishes.';
 const _over = {'done', 'dead', 'waiting'};
 
 Future<void> refreshData(BuildContext context, WidgetRef ref, {required Future<void> Function() redraw}) async {
@@ -44,7 +43,7 @@ Future<void> refreshData(BuildContext context, WidgetRef ref, {required Future<v
     final entries = [for (final a in answers) ...asList(asMap(a)['jobs']).map(asMap)];
     final jobIds = {for (final e in entries) if (asInt(e['job_id']) != null) asInt(e['job_id'])!}.toList();
     final clarityLater = entries.any((e) => e['skipped'] == 'clarity_daily');
-    final pagesNote = (answers.any((a) => asMap(a)['pages'] == true) ? ' ${tr(_pagesNote)}' : '') + (answers.any((a) => asMap(a)['rankings'] == true) ? ' ${tr(_ddgNote)}' : '');
+    final pagesNote = (answers.any((a) => asMap(a)['pages'] == true) ? ' ${tr(_pagesNote)}' : '');
     final laterNote = (clarityLater ? ' ${tr('Clarity already read today. Next read after midnight UTC.')}' : '') + pagesNote;
     if (jobIds.isEmpty) {
       say(pagesNote.isNotEmpty ? laterNote.trim() : tr("Nothing to read: connect a data source, or it's already running.") + laterNote);

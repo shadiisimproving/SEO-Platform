@@ -227,11 +227,11 @@ def test_a_search_that_can_cost_two_never_passes_the_allowance(world):
 
 def test_a_first_check_moves_on_to_the_next_engine_when_one_runs_out(world):
     google, other = FakeTool("Google Tool", free_monthly=1), FakeTool("Other Tool")
-    world.tools.update(google=[google], duckduckgo=[other])
+    world.tools.update(google=[google], bing=[other])
     run = keywords.upload(world.engine, world.own, "one\ntwo")
     world.drain()
     assert run_of(world, run["id"])["status"] == "complete"
-    assert sorted(r["engine"] for r in rows(world.engine, "SELECT t.engine FROM serp_checks c JOIN serp_targets t ON t.id = c.target_id")) == ["duckduckgo", "google"]
+    assert sorted(r["engine"] for r in rows(world.engine, "SELECT t.engine FROM serp_checks c JOIN serp_targets t ON t.id = c.target_id")) == ["bing", "google"]
 
 
 def test_a_failed_check_is_not_done_and_is_tried_on_a_later_run_without_looping(world):
@@ -325,7 +325,7 @@ def test_refresh_finishes_even_if_some_keywords_fail(world):
 
 def test_refresh_stays_on_its_engine_when_its_tool_stops(world):
     google, other = FakeTool("Google Tool"), FakeTool("Other Tool")
-    world.tools.update(google=[google], duckduckgo=[other])
+    world.tools.update(google=[google], bing=[other])
     keywords.upload(world.engine, world.own, "one")
     world.drain()
     google.stop_after = 0
@@ -539,7 +539,7 @@ def test_a_tie_goes_to_their_best_position_then_the_address(world):
 
 def test_a_keyword_seen_on_two_engines_counts_once(world):
     seed(world.engine, world.own, "k1", ["rival.example/t", "me.example/m"])
-    seed(world.engine, world.own, "k1", ["rival.example/t", "me.example/m"], tool="DuckDuckGo direct", search_engine="duckduckgo")
+    seed(world.engine, world.own, "k1", ["rival.example/t", "me.example/m"], tool="Bright Data", search_engine="bing")
     add_rival(world)
     assert by_my_url(world)["https://me.example/m"]["shared_keywords"] == 1
     overview = profile.overview(world.engine, world.own)[0]
@@ -878,7 +878,7 @@ def test_ai_states_and_who_is_cited(world):
     seed(world.engine, world.own, "not cited", ["me.example/a"], ai=PRESENT, cited=["third.example/c"])
     seed(world.engine, world.own, "no overview", ["me.example/a"], ai=ABSENT)
     seed(world.engine, world.own, "no data", ["me.example/a"], ai=NOT_CAPTURED)
-    seed(world.engine, world.own, "other engine", ["me.example/a"], tool="DuckDuckGo direct", search_engine="duckduckgo")
+    seed(world.engine, world.own, "other engine", ["me.example/a"], tool="Bright Data", search_engine="bing")
     answer = ai_watch.watch(world.engine, world.own)
     found = {r["keyword"]: r for r in answer["keywords"]}
     assert found["cited"]["state"] == PRESENT and found["cited"]["cited_me"] is True and found["cited"]["competitors_cited"] == [{"id": rival, "host": "rival.example"}]
@@ -1708,8 +1708,9 @@ def test_a_real_key_builds_the_real_tool_and_an_unreadable_one_says_so(world, mo
     monkeypatch.setattr(connections, "tool_factory", None)
     crypto.init_key(tmp_path / "key")
     assert [tool.name for tool in connections.tools_for(world.engine, "google")] == []
-    assert [tool.name for tool in connections.tools_for(world.engine, "duckduckgo")] == ["DuckDuckGo direct"]
-    assert keywords.choose_engine(world.engine) == "duckduckgo"
+    connections.save_key(world.engine, "SearXNG", "https://searx.example.com/")
+    assert [tool.name for tool in connections.tools_for(world.engine, "bing")] == ["SearXNG"]
+    assert keywords.choose_engine(world.engine) == "bing"
     connections.save_key(world.engine, "SerpApi", "SECRETKEY1234")
     assert [tool.name for tool in connections.tools_for(world.engine, "google")] == ["SerpApi"]
     assert keywords.choose_engine(world.engine) == "google"

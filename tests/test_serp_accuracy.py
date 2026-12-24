@@ -239,8 +239,6 @@ def test_old_duckduckgo_checks_that_read_one_page_answer_top_10(world):
     import importlib.util
     import pathlib
 
-    from tests.test_refresh import row_of
-
     [k] = track(world, "vivre a dubai")
     one_page = store.save_check(world.engine, k, "duckduckgo", Answer("Bright Data", "fr-fr", 20, [Found(i + 1, u, "T") for i, u in enumerate(HONEST)], "not_captured", [], 1))
     deep = store.save_check(world.engine, k, "duckduckgo", Answer("SerpApi", "fr-fr", 20, [Found(i + 1, f"https://d{i}.example/", "T") for i in range(15)], "not_captured", [], 1))
@@ -252,8 +250,6 @@ def test_old_duckduckgo_checks_that_read_one_page_answer_top_10(world):
         conn.execute(text(migration.READ_DEPTH))
         depths = dict(conn.execute(text("SELECT id, depth FROM serp_checks")).all())
     assert depths == {one_page: 10, deep: 20}
-    view = row_of(world, k, "duckduckgo")
-    assert [(o["tool"], o["depth"]) for o in [view["main"], *view["others"]]] == [("SerpApi", 20), ("Bright Data", 10)]
 
 
 # ---- 5. Keywords' Search Console columns count Google's final days, the shared period ----------------------------------

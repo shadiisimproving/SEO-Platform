@@ -4,6 +4,7 @@ Times come from the database, in UTC, like everywhere else in the app.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import secrets
@@ -19,13 +20,17 @@ MAX_ACCOUNT_FAILURES = 50  # from everywhere, for guesses spread over many addre
 FAILURE_WINDOW_MINUTES = 60  # older wrong passwords don't add up
 LOCK_MINUTES = 15
 MIN_PASSWORD = 10
+RESET_MINUTES = 30  # login.js and the email say it too
+MAX_RESETS_PER_ACCOUNT = 3  # emails an hour, so nobody can flood a mailbox
+MAX_RESETS_PER_SOURCE = 10
+BAD_LINK = "This link has expired or was already used. Ask for a new one."
 ROLES = ("admin", "member")
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{2,59}$")
 # Checked when the email is unknown, so an unknown address takes as long to refuse as a known one.
 _DUMMY_HASH = generate_password_hash(secrets.token_urlsafe(16))
 WRONG = f"Wrong username or password, or too many tries: wait {LOCK_MINUTES} minutes."  # login.js has its French
-_PUBLIC = "id, email, name, role, access, must_change_password, disabled, last_login_at, created_at, locked_until > UTC_TIMESTAMP(3) AS locked"
+_PUBLIC = "id, email, recovery_email, name, role, access, must_change_password, disabled, last_login_at, created_at, locked_until > UTC_TIMESTAMP(3) AS locked"
 
 
 def _email(value) -> str:
@@ -65,7 +70,7 @@ def temporary_password() -> str:
 
 def _public(row) -> dict:
     return {
-        "id": row["id"], "email": row["email"], "name": row["name"], "role": row["role"],
+        "id": row["id"], "email": row["email"], "recovery_email": row["recovery_email"], "name": row["name"], "role": row["role"],
         # Admins always have everything, whatever was saved before they became admin.
         "access": None if row["role"] == "admin" else access_rules.parse(row["access"]),
         "must_change_password": bool(row["must_change_password"]), "disabled": bool(row["disabled"]), "locked": bool(row["locked"]),
@@ -105,7 +110,8 @@ def get(engine: Engine, user_id: int) -> dict | None:
 def list_users(engine: Engine) -> list[dict]:
     with engine.connect() as conn:
         rows = conn.execute(text(f"SELECT {_PUBLIC} FROM users ORDER BY disabled, name")).mappings().all()
-    return [_public(row) for row in rows]
+    # A recovery email is between a person and the app: the team list doesn't show it.
+    return [{k: v for k, v in _public(row).items() if k != "recovery_email"} for row in rows]
 
 
 def team_names(engine: Engine) -> list[str]:
@@ -222,6 +228,7 @@ def change_password(engine: Engine, user_id: int, current, new) -> int:
             text("UPDATE users SET password_hash = :p, must_change_password = 0, session_version = session_version + 1 WHERE id = :i"),
             {"p": generate_password_hash(new), "i": user_id},
         )
+        conn.execute(text("DELETE FROM password_resets WHERE user_id = :i"), {"i": user_id})
         return int(conn.execute(text("SELECT session_version FROM users WHERE id = :i"), {"i": user_id}).scalar())
 
 
@@ -236,9 +243,92 @@ def reset_password(engine: Engine, user_id: int) -> str:
             {"p": generate_password_hash(plain), "i": user_id},
         ).rowcount
         conn.execute(text("DELETE FROM login_failures WHERE user_id = :i"), {"i": user_id})
+        conn.execute(text("DELETE FROM password_resets WHERE user_id = :i"), {"i": user_id})
     if not done:
         raise NotFound("That account doesn't exist.")
     return plain
+
+
+def _recovery_email(value) -> str | None:
+    email = value.strip().lower() if isinstance(value, str) else ""
+    if email and (not _EMAIL.match(email) or len(email) > 190):
+        raise Refused("Enter a full email address.")
+    return email or None
+
+
+def set_recovery_email(engine: Engine, user_id: int, email, current=None, trusted: bool = False) -> None:
+    """Where a forgotten-password link goes. It needs the current password, or someone at an open screen could point it at
+    themselves. `trusted` is the server's own command line."""
+    email = _recovery_email(email)
+    with engine.begin() as conn:
+        row = conn.execute(text("SELECT password_hash FROM users WHERE id = :i FOR UPDATE"), {"i": user_id}).mappings().first()
+        if row is None or not (trusted or check_password_hash(row["password_hash"], current if isinstance(current, str) else "")):
+            raise Refused("Wrong current password.")
+        conn.execute(text("UPDATE users SET recovery_email = :e WHERE id = :i"), {"e": email, "i": user_id})
+        conn.execute(text("DELETE FROM password_resets WHERE user_id = :i"), {"i": user_id})
+
+
+def _fingerprint(token) -> str:
+    return hashlib.sha256(token.encode() if isinstance(token, str) else b"").hexdigest()
+
+
+def forgot_password(engine: Engine, who, source: str = "") -> tuple[str, str] | None:
+    """The address to email and the link's secret, or None when there is nobody to email. The screen says the same for both.
+
+    `who` is what they sign in with, or their recovery email when only one account has it."""
+    who = who.strip().lower() if isinstance(who, str) else ""
+    source = source[:45] if isinstance(source, str) else ""
+    if not who:
+        return None
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM password_resets WHERE created_at < UTC_TIMESTAMP(3) - INTERVAL 1 DAY"))
+        found = conn.execute(text("SELECT id FROM users WHERE disabled = 0 AND email = :w"), {"w": who}).all()
+        found = found or conn.execute(text("SELECT id FROM users WHERE disabled = 0 AND recovery_email = :w"), {"w": who}).all()
+        if len(found) != 1:
+            return None
+        # Locked, so two requests at once can't both pass the count below.
+        user = conn.execute(text("SELECT id, email, recovery_email FROM users WHERE id = :i FOR UPDATE"), {"i": found[0][0]}).mappings().one()
+        address = user["recovery_email"] or (user["email"] if _EMAIL.match(user["email"]) else None)
+        if not address:
+            return None
+        recent = "SELECT COUNT(*) FROM password_resets WHERE created_at > UTC_TIMESTAMP(3) - INTERVAL 1 HOUR AND "
+        if conn.execute(text(recent + "user_id = :i"), {"i": user["id"]}).scalar() >= MAX_RESETS_PER_ACCOUNT:
+            return None
+        if source and conn.execute(text(recent + "source = :s"), {"s": source}).scalar() >= MAX_RESETS_PER_SOURCE:
+            return None
+        token = secrets.token_urlsafe(32)
+        conn.execute(
+            text("INSERT INTO password_resets (token_hash, user_id, source, expires_at, created_at) VALUES (:t, :i, :s, UTC_TIMESTAMP(3) + INTERVAL :m MINUTE, UTC_TIMESTAMP(3))"),
+            {"t": _fingerprint(token), "i": user["id"], "s": source, "m": RESET_MINUTES},
+        )
+    return address, token
+
+
+def use_reset(engine: Engine, token, new) -> tuple[dict, int]:
+    """The emailed link's new password. It ends every session, clears the locks and uses up every link the account has."""
+    new = _check_new_password(new)  # first: a password too short doesn't use the link up
+    with engine.begin() as conn:
+        row = conn.execute(
+            text(
+                "SELECT u.id FROM password_resets r JOIN users u ON u.id = r.user_id "
+                "WHERE r.token_hash = :t AND r.expires_at > UTC_TIMESTAMP(3) AND u.disabled = 0 FOR UPDATE"
+            ),
+            {"t": _fingerprint(token)},
+        ).first()
+        if row is None:
+            raise Refused(BAD_LINK)
+        user_id = row[0]
+        conn.execute(
+            text(
+                "UPDATE users SET password_hash = :p, must_change_password = 0, failed_logins = 0, locked_until = NULL, "
+                "session_version = session_version + 1, last_login_at = UTC_TIMESTAMP(3) WHERE id = :i"
+            ),
+            {"p": generate_password_hash(new), "i": user_id},
+        )
+        conn.execute(text("DELETE FROM login_failures WHERE user_id = :i"), {"i": user_id})
+        conn.execute(text("DELETE FROM password_resets WHERE user_id = :i"), {"i": user_id})
+        version = int(conn.execute(text("SELECT session_version FROM users WHERE id = :i"), {"i": user_id}).scalar())
+    return get(engine, user_id), version
 
 
 def owner_id(engine: Engine) -> int | None:

@@ -277,7 +277,6 @@ class _PositionsScreenState extends ConsumerState<PositionsScreen> with Automati
 
   // ---- the screen ---------------------------------------------------------------------------------------------------
   List<Widget> _content(BuildContext context, Object? data, List<KwRow> all, bool allSites, Access access, Set<String> runRows) {
-    final c = C.of(context);
     final engines = shownEngines(all);
     final tabs = engines.length > 1 ? [...engines, ('all', tr('All engines'))] : <(String, String)>[];
     if (!tabs.any((t) => t.$1 == _engine)) _engine = 'google';
@@ -334,14 +333,6 @@ class _PositionsScreenState extends ConsumerState<PositionsScreen> with Automati
             _engine = id;
             _selected.clear();
           }),
-        ),
-      if (_engine == 'duckduckgo')
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: TapTip(
-            message: tr('DuckDuckGo has no tool for site owners, so the app checks its positions by itself every day, oldest first, on free searches only. Refresh and Refresh data check them now.'),
-            child: Row(children: [Icon(LucideIcons.info, size: 15, color: c.muted), const SizedBox(width: 6), Expanded(child: Text(tr('Checked daily by itself, on free searches.'), style: TextStyle(fontSize: 12.5, color: c.text2)))]),
-          ),
         ),
       _Strip(cells: [
         (tr('Tracked'), Text(Fmt.n(all.length)), null),

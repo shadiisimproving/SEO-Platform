@@ -219,69 +219,85 @@ def test_a_bot_check_refunds_the_estimate_and_moves_on(world):
     assert "bot check" in run["stop_reason"]
 
 
-def ddg_world(world, works=False):
-    """DuckDuckGo direct first, as on a server DuckDuckGo blocks, then SerpApi."""
-    blocked, other = Fake("DuckDuckGo direct", stop_after=None if works else 0, bot_check=True), Fake("SerpApi", free_monthly=250)
-    world.tools["duckduckgo"] = [blocked, other]
+def blocked_world(world, works=False):
+    """Bright Data first, asked for a bot check, then SerpApi."""
+    blocked, other = Fake("Bright Data", stop_after=None if works else 0, bot_check=True), Fake("SerpApi", free_monthly=250)
+    world.tools["bing"] = [blocked, other]
     return blocked, other
 
 
 def test_the_tray_says_why_a_tool_handed_over_not_always_credits(world):
-    blocked, other = ddg_world(world)
-    run = run_now(world, track(world, "a", "b"), engines=["duckduckgo"])
+    blocked, other = blocked_world(world)
+    run = run_now(world, track(world, "a", "b"), engines=["bing"])
     assert run["done"] == 2 and blocked.tries == 1 and len(other.calls) == 2
-    assert run["moved"] == {"from": "DuckDuckGo direct", "to": "SerpApi", "why": "was blocked by a bot check"}
+    assert run["moved"] == {"from": "Bright Data", "to": "SerpApi", "why": "was blocked by a bot check"}
 
 
 def test_after_a_bot_check_automatic_runs_skip_that_tool_for_a_day(world):
-    blocked, other = ddg_world(world)
+    blocked, other = blocked_world(world)
     ids = track(world, "a", "b")
-    run_now(world, ids, engines=["duckduckgo"])
-    seen = refresh.preview(world.engine, ask(ids, engines=["duckduckgo"]))
-    assert [b["name"] for b in seen["blocked"]] == ["DuckDuckGo direct"] and "bot check" in seen["blocked"][0]["why"]
+    run_now(world, ids, engines=["bing"])
+    seen = refresh.preview(world.engine, ask(ids, engines=["bing"]))
+    assert [b["name"] for b in seen["blocked"]] == ["Bright Data"] and "bot check" in seen["blocked"][0]["why"]
     assert seen["blocked"][0]["at"] and seen["blocked"][0]["until"] > seen["blocked"][0]["at"]
     assert {tool["name"]: tool["checks"] for tool in seen["tools"]} == {"SerpApi": 2}  # the checks go to the next tool
-    second = run_now(world, ids, engines=["duckduckgo"])
+    second = run_now(world, ids, engines=["bing"])
     assert blocked.tries == 1 and second["status"] == "done" and second["done"] == 2 and second["moved"] is None
-    assert "DuckDuckGo direct was skipped" in second["stop_reason"]
+    assert "Bright Data was skipped" in second["stop_reason"]
 
 
 def test_the_skip_ends_after_a_day_and_a_search_that_works_lifts_it(world, monkeypatch):
     from datetime import timedelta
 
-    blocked, _other = ddg_world(world)
+    blocked, _other = blocked_world(world)
     ids = track(world, "a")
-    run_now(world, ids, engines=["duckduckgo"])
-    assert connections.blocked(world.engine, "DuckDuckGo direct")
+    run_now(world, ids, engines=["bing"])
+    assert connections.blocked(world.engine, "Bright Data")
     real_now = connections._now
     monkeypatch.setattr(connections, "_now", lambda: real_now() + timedelta(hours=connections.BLOCK_HOURS, minutes=1))
-    assert connections.blocked(world.engine, "DuckDuckGo direct") is None
-    blocked.stop_after = None  # DuckDuckGo lets it through again
-    run_now(world, ids, engines=["duckduckgo"])
+    assert connections.blocked(world.engine, "Bright Data") is None
+    blocked.stop_after = None  # Bing lets it through again
+    run_now(world, ids, engines=["bing"])
     assert blocked.tries == 2 and len(blocked.calls) == 1
     monkeypatch.setattr(connections, "_now", real_now)
-    connections.note_blocked(world.engine, "DuckDuckGo direct", "DuckDuckGo asked for a bot check.")
-    run_now(world, ids, engines=["duckduckgo"], mode="pick", picked=["DuckDuckGo direct"])
-    assert connections.blocked(world.engine, "DuckDuckGo direct") is None
+    connections.note_blocked(world.engine, "Bright Data", "Bing asked for a bot check.")
+    run_now(world, ids, engines=["bing"], mode="pick", picked=["Bright Data"])
+    assert connections.blocked(world.engine, "Bright Data") is None
 
 
 def test_a_blocked_tool_picked_by_hand_still_runs_and_the_preview_warns_first(world):
-    blocked, other = ddg_world(world, works=True)
+    blocked, other = blocked_world(world, works=True)
     ids = track(world, "a")
-    connections.note_blocked(world.engine, "DuckDuckGo direct", "DuckDuckGo asked for a bot check.")
-    body = ask(ids, engines=["duckduckgo"], mode="pick", picked=["DuckDuckGo direct"])
+    connections.note_blocked(world.engine, "Bright Data", "Bing asked for a bot check.")
+    body = ask(ids, engines=["bing"], mode="pick", picked=["Bright Data"])
     seen = refresh.preview(world.engine, body)
-    assert [b["name"] for b in seen["blocked"]] == ["DuckDuckGo direct"] and seen["checks"] == 1
-    run = run_now(world, ids, engines=["duckduckgo"], mode="pick", picked=["DuckDuckGo direct"])
+    assert [b["name"] for b in seen["blocked"]] == ["Bright Data"] and seen["checks"] == 1
+    run = run_now(world, ids, engines=["bing"], mode="pick", picked=["Bright Data"])
     assert blocked.tries == 1 and run["done"] == 1 and other.calls == []
 
 
 def test_a_bot_check_in_another_job_also_rests_the_tool(world):
-    blocked, _other = ddg_world(world)
+    blocked, _other = blocked_world(world)
     with pytest.raises(ToolStopped):
-        connections.spend_on_search(world.engine, blocked, "a", "duckduckgo", "FR", "fr")
-    assert connections.blocked(world.engine, "DuckDuckGo direct")
-    assert [tool.name for tool in connections.not_blocked(world.engine, world.tools["duckduckgo"])] == ["SerpApi"]
+        connections.spend_on_search(world.engine, blocked, "a", "bing", "FR", "fr")
+    assert connections.blocked(world.engine, "Bright Data")
+    assert [tool.name for tool in connections.not_blocked(world.engine, world.tools["bing"])] == ["SerpApi"]
+
+
+def test_duckduckgo_is_gone_and_its_old_checks_stay_saved_but_unseen(world):
+    """Removed (owner, 2026-12-24)."""
+    [k] = track(world, "a")
+    save(world, k, tool="Bright Data", name="duckduckgo")
+    save(world, k, tool="SerpApi", name="bing")
+    with pytest.raises(Refused):
+        refresh.preview(world.engine, ask([k], engines=["duckduckgo"]))
+    assert set(rankings.listing(world.engine, world.site)["rows"][0]["engines"]) == {"google", "bing", "yandex"}
+    for read in (store.latest_checks, store.history):
+        assert [check.engine for check in read(world.engine, world.site)] == ["bing"]
+    for read in (store.latest_checks_many, store.history_many):
+        assert [check.engine for check in read(world.engine, [world.site])] == ["bing"]
+    with world.engine.connect() as conn:
+        assert conn.execute(text("SELECT COUNT(*) FROM serp_checks")).scalar() == 2
 
 
 def test_a_failed_search_goes_to_the_next_tool_without_charging(world):
@@ -780,7 +796,7 @@ def test_forgetting_a_keyword_keeps_its_history_and_can_be_undone(world):
 
 
 def test_tool_order_is_per_engine_and_must_name_every_tool(world):
-    assert connections.order_for(world.engine, "duckduckgo")[0] == "DuckDuckGo direct"
+    assert connections.order_for(world.engine, "bing")[0] == "Bright Data"
     changed = world.client.put("/api/tools/order", json={"engine": "bing", "order": ["SearXNG", "Bright Data", "SerpApi", "HasData", "Browser on this Mac"]})
     assert changed.status_code == 200 and connections.order_for(world.engine, "bing")[0] == "SearXNG"
     assert connections.order_for(world.engine, "google")[0] == "Semscraper"  # first by default since 2026-11-23
@@ -839,7 +855,7 @@ def test_keys_for_the_new_tools_are_saved_encrypted_and_only_the_end_is_shown(wo
     with pytest.raises(Refused):
         connections.save_key(world.engine, "SearXNG", "not an address")
     with pytest.raises(Refused):
-        connections.save_key(world.engine, "DuckDuckGo direct", "x")
+        connections.save_key(world.engine, connections.BROWSER, "x")
     assert [t.name for t in connections.tools_for(world.engine, "bing")] == ["Bright Data", "HasData", "SearXNG"]
     assert [t.name for t in connections.tools_for(world.engine, "google")] == ["Bright Data", "HasData", "Searlo"]
     assert connections.tools_for(world.engine, "google", include_manual=True)[-1].name == connections.BROWSER
@@ -853,7 +869,7 @@ def test_tool_list_gives_real_credits_and_hides_the_browser_on_hosting(world, mo
     names = {tool["name"]: tool for tool in listed["tools"]}
     assert names["SerpApi"]["connected"] is False and names["SerpApi"]["of"] == 250
     assert names["Searlo"]["refills"] == "one-time" and names["Searlo"]["of"] == 3000
-    assert names["DuckDuckGo direct"]["connected"] is True and names["DuckDuckGo direct"]["left"] is None
+    assert "DuckDuckGo direct" not in names and all("duckduckgo" not in tool["engines"] for tool in listed["tools"])  # removed 2026-12-24
     assert connections.BROWSER in names and names[connections.BROWSER]["manual_only"] is True
     monkeypatch.setattr(connections, "on_this_mac", lambda: False)
     assert connections.BROWSER not in {tool["name"] for tool in connections.tool_list(world.engine)["tools"]}

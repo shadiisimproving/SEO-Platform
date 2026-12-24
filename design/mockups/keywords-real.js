@@ -4,15 +4,16 @@
 (() => {
   "use strict";
   const fr = {
+    "Semscraper stops at page 3.": "Semscraper s'arrête à la page 3.",
     "Scraped results": "Résultats scrapés", "tool changed": "outil changé", "depth changed": "profondeur changée", "location changed": "lieu changé",
     "Different tools: can't compare.": "Outils différents : comparaison impossible.",
     "Different depth: can't compare.": "Profondeur différente : comparaison impossible.",
     "Different place: can't compare.": "Lieu différent : comparaison impossible.",
     "Not checked": "Pas encore contrôlé", "Unverified": "Non vérifié", "First check with this tool, and no engine data to compare.": "Premier contrôle avec cet outil, et aucune donnée du moteur pour comparer.", "Another location": "Autre lieu", "No free checks left.": "Plus de contrôles gratuits.", "Nothing changed": "Rien n'a changé",
-    "No free tools left for Google.": "Plus d'outil gratuit pour Google.", "No free tools left for DuckDuckGo.": "Plus d'outil gratuit pour DuckDuckGo.", "No free tools left for Bing.": "Plus d'outil gratuit pour Bing.", "No free tools left for Yandex.": "Plus d'outil gratuit pour Yandex.",
+    "No free tools left for Google.": "Plus d'outil gratuit pour Google.","No free tools left for Bing.": "Plus d'outil gratuit pour Bing.", "No free tools left for Yandex.": "Plus d'outil gratuit pour Yandex.",
     "Bright Data has no free checks left.": "Bright Data n'a plus de contrôles gratuits.", "SerpApi has no free checks left.": "SerpApi n'a plus de contrôles gratuits.", "HasData has no free checks left.": "HasData n'a plus de contrôles gratuits.", "Searlo has no free checks left.": "Searlo n'a plus de contrôles gratuits.",
     "A captcha didn't clear, so the browser backup stopped.": "Un captcha n'a pas disparu : la sauvegarde par navigateur s'est arrêtée.", "The app won't bypass captchas.": "L'application ne contourne pas les captchas.",
-    "DuckDuckGo stopped at a bot check.": "DuckDuckGo a demandé une vérification anti-robot : cet outil s'est arrêté.", "The app won't bypass it.": "L'application ne cherche pas à la contourner.", "Not in top": "Hors du top", "just now": "à l'instant", "today": "aujourd'hui", "Search Console impressions, last 28 days. Exact volume isn't available for free.": "Impressions Search Console, 28 derniers jours. Le volume exact n'est pas disponible gratuitement.", "No search volume yet, so impressions show here. Add a file or get Bing's in Volumes.": "Pas encore de volume de recherche : les impressions s'affichent ici. Ajoutez un fichier ou récupérez celui de Bing dans Volumes.",
+"The app won't bypass it.": "L'application ne cherche pas à la contourner.", "Not in top": "Hors du top", "just now": "à l'instant", "today": "aujourd'hui", "Search Console impressions, last 28 days. Exact volume isn't available for free.": "Impressions Search Console, 28 derniers jours. Le volume exact n'est pas disponible gratuitement.", "No search volume yet, so impressions show here. Add a file or get Bing's in Volumes.": "Pas encore de volume de recherche : les impressions s'affichent ici. Ajoutez un fichier ou récupérez celui de Bing dans Volumes.",
     "Not connected for this site, or no data for this keyword.": "Non connecté pour ce site, ou pas de donnée pour ce mot-clé.",
     "Needs 2 checks, same tool": "Il faut 2 contrôles avec le même outil", "Tools disagree": "Les outils ne sont pas d'accord", "{tool} sides with the one shown.": "{tool} va dans le sens de celui affiché.", "No third tool to settle it: both answers shown.": "Aucun troisième outil pour trancher : les deux réponses sont affichées.", "Suspect result": "Résultat suspect",
     "Other tools saw other sites: fewer than {n} of its top 10 in common with {tool} ({day}).": "Les autres outils ont vu d'autres sites : moins de {n} de son top 10 en commun avec {tool} ({day}).",
@@ -22,7 +23,7 @@
     "Keywords, one per line": "Mots-clés, un par ligne", "Or upload a file": "Ou importez un fichier", "Country": "Pays", "Language": "Langue", "Any country": "Tous les pays", "Optional, such as fr": "Facultatif, par exemple fr", "Most used by this site's keywords.": "Les plus utilisés par les mots-clés de ce site.",
     "This check couldn't read every result, so it can't say whether you're there": "Ce contrôle n'a pas pu lire tous les résultats : il ne peut pas dire si vous y êtes", "Hidden by Google": "Masqué par Google",
     "Google showed Bright Data a captcha, so this search failed.": "Google a montré un captcha à Bright Data : cette recherche a échoué.", "Nothing from that answer was saved.": "Rien de cette réponse n'a été enregistré.",
-    "Each new keyword gets one check with a free tool, to see who really ranks. After that, DuckDuckGo is checked by itself every day, and the other engines when you press Refresh.": "Chaque nouveau mot-clé reçoit un contrôle avec un outil gratuit, pour voir qui se classe vraiment. Ensuite, DuckDuckGo est vérifié tout seul chaque jour, et les autres moteurs quand vous appuyez sur Actualiser.",
+    "Each new keyword gets one check with a free tool, to see who really ranks. After that, keywords are checked when you press Refresh, or Daily or Weekly if you set that.": "Chaque nouveau mot-clé reçoit un contrôle avec un outil gratuit, pour voir qui se classe vraiment. Ensuite, les mots-clés sont vérifiés quand vous appuyez sur Actualiser, ou chaque jour ou chaque semaine si vous le choisissez.",
     "Add a keyword or choose a file.": "Ajoutez un mot-clé ou choisissez un fichier.", "Keywords added": "Mots-clés ajoutés",
     "Couldn't load the keywords.": "Impossible de charger les mots-clés.", "Try again": "Réessayer", "Loading…": "Chargement…",
     "Refresh keywords": "Actualiser les mots-clés", "keyword": "mot-clé", "keywords": "mots-clés", "Engines": "Moteurs", "Depth": "Profondeur", "Top": "Top", "Tools": "Outils", "Automatic: free first": "Automatique : gratuits d'abord", "Choose tools": "Choisir les outils",
@@ -35,7 +36,7 @@
     "Set this Mac's country in Settings first.": "Indiquez d'abord le pays de ce Mac dans les réglages.",
     "Refreshing": "Actualisation", "Stop": "Arrêter", "Stopping…": "Arrêt…", "continuing with": "on continue avec", "ran out of free checks": "n'a plus de contrôles gratuits", "was blocked by a bot check": "a été bloqué par une vérification anti-robot", "was asked to slow down": "a dû ralentir", "refused the key": "a refusé la clé", "kept failing": "a échoué plusieurs fois de suite", "answered in a way the app can't read": "a répondu d'une façon que l'application ne sait pas lire", "stopped working": "a cessé de fonctionner",
     "Skipped: bot check": "Écarté : vérification anti-robot", "Automatic runs try it again in": "Les actualisations automatiques le réessaient dans", "hit a bot check": "a rencontré une vérification anti-robot", "so it will probably stop at once.": "il s'arrêtera donc sans doute tout de suite.", "Pick one of these instead:": "Choisissez plutôt :",
-    "DuckDuckGo direct was skipped: it was blocked by a bot check in the last 24 hours.": "DuckDuckGo direct a été écarté : il a été bloqué par une vérification anti-robot ces dernières 24 heures.", "Finished": "Terminé", "Stopped": "Arrêté", "saved": "enregistrés", "failed": "échoués", "not run": "non lancés", "Stopped: no free tools left": "Arrêté : plus d'outil gratuit",
+"Finished": "Terminé", "Stopped": "Arrêté", "saved": "enregistrés", "failed": "échoués", "not run": "non lancés", "Stopped: no free tools left": "Arrêté : plus d'outil gratuit",
     "started by": "lancée par", "Refresh started": "Actualisation lancée", "This Refresh is already running.": "Cette actualisation est déjà en cours.",
     "Results": "Résultats", "Tool": "Outil", "Position": "Position", "Checked": "Vérifié", "Status": "Statut", "Action": "Action", "Recheck": "Recontrôler", "Check": "Contrôler", "never": "jamais", "OK": "OK", "Use": "Utiliser", "Rechecking": "Nouveau contrôle",
     "Other locations": "Autres lieux", "Not compared with": "Non comparé avec", "None yet": "Aucun pour l'instant", "Position history": "Historique des positions", "1 = top. One dot per check.": "1 en haut ; chaque point est un vrai contrôle", "Hollow dots: suspect, left out of Change.": "Points vides : suspects, exclus de l'évolution.",
@@ -45,8 +46,8 @@
     "Stop following this keyword on this site? Its past checks stay.": "Ne plus suivre ce mot-clé sur ce site ? Ses anciens contrôles restent.",
     "No Search Console data yet": "Pas encore de données Search Console", "Connect it in Settings; queries appear within 3 days.": "Connectez-la dans les réglages : les requêtes apparaissent sous 3 jours.",
     "No Bing Webmaster data yet": "Pas encore de données Bing Webmaster", "No Yandex Webmaster data yet": "Pas encore de données Yandex Webmaster", "Connect it in Settings; queries appear here.": "Connectez-le dans les réglages : les requêtes apparaissent ici.",
-    "DuckDuckGo has no tool for site owners, so the app checks its positions by itself every day, oldest first, on free searches only. Refresh and Refresh data check them now.": "DuckDuckGo n'a pas d'outil pour les propriétaires de sites : l'app vérifie ses positions toute seule chaque jour, les plus anciennes d'abord, avec des recherches gratuites uniquement. Actualiser et Actualiser les données les vérifient tout de suite.",
-    "Automatic DuckDuckGo check": "Contrôle DuckDuckGo automatique", "automatic check": "contrôle automatique",
+
+"automatic check": "contrôle automatique",
     "Clicks": "Clics", "Click rate": "Taux de clic", "selected": "sélectionnés", "Clear selection": "Effacer la sélection", "{n} selected on this page": "{n} sélectionnés sur cette page", "Select all {n} keywords": "Sélectionner les {n} mots-clés", "All {n} keywords selected": "Les {n} mots-clés sont sélectionnés", "Create task": "Créer une tâche", "Export CSV": "Exporter en CSV", "Export ready": "Export prêt",
     "Up": "En hausse", "Down": "En baisse", "Top 3": "Top 3", "Top 10": "Top 10", "All": "Tous", "Not ranked": "Non classés", "Cited by AI": "Cités par l'IA", "Two pages compete": "Deux pages en concurrence", "Also ranks": "Classées aussi", "Also": "Aussi", "impr.": "impr.", "Main tool": "Outil principal", "Automatic check": "Vérification automatique", "Off": "Désactivée", "Daily": "Chaque jour", "Weekly": "Chaque semaine", "Auto off": "Auto désactivée", "Choose a main tool first: automatic checks use it.": "Choisissez d'abord un outil principal : les vérifications automatiques l'utilisent.", "with {tool}": "avec {tool}", "1 keyword has its own choice": "1 mot-clé a son propre réglage", "{n} keywords have their own choice": "{n} mots-clés ont leur propre réglage", "{spent} of {limit} spent this month": "{spent} sur {limit} dépensés ce mois-ci", "free searches only": "recherches gratuites seulement", "last run {when}": "dernière le {when}", "Daily or Weekly: the main tool checks this site's keywords again by itself, once a day at most. A keyword can have its own choice: select it, then Automatic check. Free searches go first; paid ones only within the monthly limit set beside Main tool.": "Chaque jour ou chaque semaine : l'outil principal revérifie seul les mots-clés de ce site, une fois par jour au plus. Un mot-clé peut avoir son propre réglage : sélectionnez-le, puis Vérification automatique. Les recherches gratuites passent d'abord ; les payantes seulement dans la limite mensuelle réglée à côté d'Outil principal.", "Its own automatic check, over the site's": "Son propre réglage automatique, prioritaire sur celui du site", "Automatic check…": "Vérification automatique…", "Follow the site": "Suivre le site", "Automatic checks: monthly limit": "Vérifications automatiques : limite mensuelle", "What the automatic Daily and Weekly checks may spend in paid searches each month, for all sites together. Free searches always go first. 0: free searches only.": "Ce que les vérifications automatiques peuvent dépenser en recherches payantes chaque mois, pour tous les sites ensemble. Les recherches gratuites passent toujours d'abord. 0 : recherches gratuites seulement.", "Automatic checks may spend up to ${n} a month": "Les vérifications automatiques peuvent dépenser jusqu'à {n} $ par mois", "Automatic checks: free searches only": "Vérifications automatiques : recherches gratuites seulement", "{n} keywords follow the site again": "{n} mots-clés suivent à nouveau le site", "{n} keywords: {every}": "{n} mots-clés : {every}", "1 keyword: {every}": "1 mot-clé : {every}", "1 keyword follows the site again": "1 mot-clé suit à nouveau le site", "Automatic check off": "Vérification automatique désactivée", "Automatic check: {every}": "Vérification automatique : {every}", "None: the order below": "Aucun : l'ordre ci-dessous", "{tool} is the main tool": "{tool} est l'outil principal", "No main tool": "Pas d'outil principal", "Every ranking in the app comes from this tool. If it hasn't checked a keyword yet, the next tool in the order is shown, with its name. The other tools' results are in each keyword's details.": "Toutes les positions de l'app viennent de cet outil. S'il n'a pas encore vérifié un mot-clé, l'outil suivant de l'ordre est affiché, avec son nom. Les résultats des autres outils sont dans le détail de chaque mot-clé.", "+{n} more": "+{n} de plus", "Show fewer": "Afficher moins", "Two of your pages rank for it.": "Deux de vos pages se classent dessus.", "{n} more of your pages rank for it.": "{n} autres de vos pages se classent dessus.",
     "Tracked": "Suivis", "Ranked": "Classés", "compared": "comparés", "Positions": "Positions", "By bucket": "Par tranche", "Queries": "Requêtes", "All engines": "Tous les moteurs", "Volume": "Volume", "Trend": "Tendance", "AI": "IA", "avg position": "position moy.",
@@ -175,6 +176,14 @@
     "Semscraper and SerpApi read AI Overviews, so they go first for Google: Semscraper when its paid use is on, SerpApi while it has free searches.": "Semscraper et SerpApi lisent les aperçus IA, ils passent donc en premier pour Google : Semscraper quand son usage payant est activé, SerpApi tant qu'il a des recherches gratuites.",
     "{tool}'s paid use is off, so the next tool in the order checks instead.": "L'usage payant de {tool} est désactivé : l'outil suivant de l'ordre vérifie à sa place.",
     "Switch it on": "L'activer",
+    "{tool}'s paid use is off, so your keywords aren't checked.": "L'usage payant de {tool} est désactivé : vos mots-clés ne sont pas vérifiés.",
+    "Use only this tool": "Utiliser seulement cet outil",
+    "New keywords and automatic refreshes use the main tool and nothing else. If it stops, they wait. You can still pick another tool with Choose tools in Refresh.": "Les nouveaux mots-clés et les actualisations automatiques utilisent l'outil principal et rien d'autre. S'il s'arrête, ils attendent. Vous pouvez toujours prendre un autre outil avec Choisir les outils dans Actualiser.",
+    "Only {tool} checks your keywords": "Seul {tool} vérifie vos mots-clés",
+    "Other tools can take over again": "Les autres outils peuvent reprendre le relais",
+    "Only {tool}": "Seulement {tool}",
+    "One check each with {tool}, then on Refresh.": "Un contrôle chacun avec {tool}, puis avec Actualiser.",
+    "Only {tool} is used, as set in Settings. To use another tool, press Refresh and pick it under Choose tools.": "Seul {tool} est utilisé, comme choisi dans les Réglages. Pour un autre outil, appuyez sur Actualiser et prenez-le sous Choisir les outils.",
     "{tool}: paid use on": "{tool} : usage payant activé",
     "Balance": "Solde",
     "Uses the key saved under Extras → Semscraper. What AI says uses it too.": "Utilise la clé enregistrée dans Extras → Semscraper. Ce que dit l'IA l'utilise aussi.",
@@ -205,7 +214,7 @@
     "It will be skipped.": "Il sera ignoré.", "Includes other spellings of it, such as without accents.": "Inclut d'autres orthographes, par exemple sans accents.",
     "You already track “{kw}”.": "Vous suivez déjà « {kw} ».", "Track this spelling too": "Suivre aussi cette orthographe",
     "No tool can search Yandex, so it was skipped.": "Aucun outil ne peut chercher sur Yandex : il a été ignoré.", "No tool can search Bing, so it was skipped.": "Aucun outil ne peut chercher sur Bing : il a été ignoré.",
-    "No tool can search DuckDuckGo, so it was skipped.": "Aucun outil ne peut chercher sur DuckDuckGo : il a été ignoré.",
+
     // Fix-all 2026-12-05 (SEO-expert test): sure positions only in Top 3 / Top 10, check age on the cards, Tools disagree in the cell.
     "Newest check just now": "Dernier contrôle à l'instant", "Newest check {age} ago": "Dernier contrôle il y a {age}", "only when sure": "seulement si sûr",
     "Counted only when sure: the main tool's check is under 14 days old, two tools agree, or Search Console's average is within 5 places.": "Compté seulement si sûr : le contrôle de l'outil principal a moins de 14 jours, deux outils sont d'accord, ou la moyenne Search Console est à 5 places près.",
@@ -224,12 +233,12 @@
   window.TOOLS = [];
   sampleConnections.forEach((c) => { if (c.group === "serp") { c.status = c.auth === "none" || c.auth === "browser" ? "nokey" : "off"; c.last4 = ""; c.sites = "all"; c.note = ""; } });
 
-  const ENGINES = [["google", "Google"], ["duckduckgo", "DuckDuckGo"], ["bing", "Bing"], ["yandex", "Yandex"]];
+  const ENGINES = [["google", "Google"], ["bing", "Bing"], ["yandex", "Yandex"]];
   const OWN_TOOL = { google: "Search Console", bing: "Bing Webmaster", yandex: "Yandex Webmaster" };
   /* Why Search Console's average and our check differ (expert test 2026-12-05: 36.7 beside #7 looked like a bug). Said
      wherever the two sit side by side: the Positions table's two headings and the keyword panel. */
   const TWO_SOURCES = "Why two numbers: our check is one search, from one country and one device, on one day. Search Console averages every search that showed you, over all countries, devices and pages, across several days.";
-  const CONN_ID = { "Bright Data": "brightdata", SerpApi: "serpapi", HasData: "hasdata", Searlo: "searlo", Semscraper: "semscraper-serp", "DuckDuckGo direct": "ddg", SearXNG: "searxng", "Browser on this Mac": "browser" };
+  const CONN_ID = { "Bright Data": "brightdata", SerpApi: "serpapi", HasData: "hasdata", Searlo: "searlo", Semscraper: "semscraper-serp", SearXNG: "searxng", "Browser on this Mac": "browser" };
   let UI, t, esc, icon, num, dec, status, logo, $, $$, state;
   const K = {
     data: null, error: "", loading: false, stale: true, tools: null, order: {}, settings: {}, selected: new Set(), queries: {},
@@ -264,7 +273,7 @@
   /* The simpler screens (plan-seo-command-center-simplify-screens-like-mickaz.md, section 2, Keywords), only with ?simple=1:
      - the head: "Search Console, through 10 Nov · Last check 29 min with SerpApi", the screen's sentence behind its (i);
      - the engine tabs (page tabs) with Positions · By bucket · Queries at their end, above the four number cards (UI.card),
-       because the cards follow the engine; DuckDuckGo's how-it-works is an (i) beside the tabs;
+       because the cards follow the engine;
      - one row: Search keywords, the eight chips, then Filter (data-tt-slot) and a ⋯ that shows Compact rows and Columns;
      - the table: Trend off by default (Columns turns it on; the panel has the history), Scraped results as the badge only
        (the tool, when every row shares it, and the ages are said once under the table), no Check deeper in rows (the panel
@@ -280,7 +289,6 @@
   const kwPages = () => TP.state(KW_PAGES);
   const api = (...args) => window.COMP.api(...args);
   const mine = (run) => Boolean(run) && (!run.by || run.by === window.BOOT.user?.name);
-  const AUTO_BY = "Automatic"; // seo/serp/auto_ddg.py: the daily DuckDuckGo check, and the one Refresh data starts
   const engineOf = () => (state.engine === "all" ? "google" : state.engine);
   const name = (id) => ENGINES.find(([e]) => e === id)?.[1] || id;
   // A tool or engine by its logo alone where its name would repeat on every row: the name is the tooltip and what a screen reader says.
@@ -288,7 +296,7 @@
   // The green OK on every normal row is a tick; Suspect result, Unverified and Failed keep their words, so they stand out.
   /* A brand that is the only label of a heading or a card line: its logo and its name, both shown (brand names decision,
      2026-11-12). brand-mention keeps brands.js from folding the name into the logo again. */
-  const LOGO_ID = { Google: "google", DuckDuckGo: "duckduckgo", Bing: "bing", Yandex: "yandex", "Search Console": "searchconsole", "Bing Webmaster": "bing", "Yandex Webmaster": "yandex" };
+  const LOGO_ID = { Google: "google", Bing: "bing", Yandex: "yandex", "Search Console": "searchconsole", "Bing Webmaster": "bing", "Yandex Webmaster": "yandex" };
   const brandLabel = (label) => `<span class="brand-mention kw-brand">${logo(LOGO_ID[label] || label, 14)}<span>${esc(t(label))}</span></span>`;
   /* A page address that breaks only after a slash: the scheme and host stay on one line (a hyphen in a host isn't a place to wrap). */
   const pageAddress = (url) => {
@@ -346,17 +354,19 @@
 
   /* The main tool (owner's ask, 2026-11-13): every ranking in the app is its result; it goes first in each engine's order.
      When it has none for a keyword yet, the next tool's shows, with its name; the others stay in the keyword's details. */
+  const mainOnly = () => (K.settings?.main_only === "1" && K.settings.main_tool) || ""; // the one tool allowed (owner, 2026-12-24), or ""
   const mainToolPicker = () => {
     const main = K.settings?.main_tool || "";
     const usable = (K.tools || []).filter((tool) => tool.connected || tool.auth === "none" || tool.auth === "browser" || tool.name === main);
     const opts = [`<option value="">${esc(t("None: the order below"))}</option>`, ...usable.map((tool) => `<option value="${esc(tool.name)}"${tool.name === main ? " selected" : ""}>${esc(tool.name)}</option>`)];
     const tip = UI.tip(t("Every ranking in the app comes from this tool. If it hasn't checked a keyword yet, the next tool in the order is shown, with its name. The other tools' results are in each keyword's details."));
     const chosen = (K.tools || []).find((tool) => tool.name === main);
-    const off = chosen?.always_paid && !chosen.paid_on ? `<span class="small sec" id="kwr-main-paid-off">${icon("triangle-alert", "warn")} ${esc(t("{tool}'s paid use is off, so the next tool in the order checks instead.").replace("{tool}", main))} <button type="button" class="link-btn" id="kwr-main-paid-on" data-tool="${esc(main)}">${t("Switch it on")}</button></span>` : "";
+    const off = chosen?.always_paid && !chosen.paid_on ? `<span class="small sec" id="kwr-main-paid-off">${icon("triangle-alert", "warn")} ${esc(t(mainOnly() ? "{tool}'s paid use is off, so your keywords aren't checked." : "{tool}'s paid use is off, so the next tool in the order checks instead.").replace("{tool}", main))} <button type="button" class="link-btn" id="kwr-main-paid-on" data-tool="${esc(main)}">${t("Switch it on")}</button></span>` : "";
+    const only = main ? `<div class="small" style="flex-basis:100%;display:flex;align-items:center;gap:8px;margin:0 0 4px"><label class="opt"><input type="checkbox" class="chk" style="margin:0" id="kwr-main-only"${mainOnly() ? " checked" : ""}>${t("Use only this tool")}</label>${UI.tip(t("New keywords and automatic refreshes use the main tool and nothing else. If it stops, they wait. You can still pick another tool with Choose tools in Refresh."))}</div>` : "";
     const cap = K.settings?.auto_check_limit ?? "0";
     const capTip = UI.tip(t("What the automatic Daily and Weekly checks may spend in paid searches each month, for all sites together. Free searches always go first. 0: free searches only."));
     const capField = `<label class="kwr-auto-cap small" style="flex-basis:100%;display:flex;align-items:center;gap:8px;margin:0 0 4px;flex-wrap:wrap"><b>${t("Automatic checks: monthly limit")}</b><span>$</span><input id="kwr-auto-cap" class="input" type="number" min="0" max="1000" step="0.5" inputmode="decimal" value="${esc(String(Number(cap)))}" style="width:90px">${capTip}</label>`;
-    return `<label class="kwr-main-tool small" style="flex-basis:100%;display:flex;align-items:center;gap:8px;margin:8px 0 4px;flex-wrap:wrap"><b>${t("Main tool")}</b><select id="kwr-main-tool" class="select" style="width:auto">${opts.join("")}</select>${tip}</label>${off ? `<p style="flex-basis:100%;margin:0 0 4px">${off}</p>` : ""}${capField}`;
+    return `<label class="kwr-main-tool small" style="flex-basis:100%;display:flex;align-items:center;gap:8px;margin:8px 0 4px;flex-wrap:wrap"><b>${t("Main tool")}</b><select id="kwr-main-tool" class="select" style="width:auto">${opts.join("")}</select>${tip}</label>${only}${off ? `<p style="flex-basis:100%;margin:0 0 4px">${off}</p>` : ""}${capField}`;
   };
 
   /* Settings draws the search tools from window.TOOLS and window.CONNECTIONS, so the real numbers go there. */
@@ -623,7 +633,7 @@
   const worldCell = (view) => (view.own === null || view.own === undefined ? `<span class="muted dash">—</span>` : `<span class="tabular">${dec(Math.round(view.own * 10) / 10)}</span>`);
 
   /* Each engine's own numbers only (2026-11-17): Google's impressions are Search Console's, Bing's and Yandex's their own
-     webmaster tools', and DuckDuckGo has none. The AI column and Search Console's pages are Google's, so other tabs leave them out. */
+     webmaster tools'. The AI column and Search Console's pages are Google's, so other tabs leave them out. */
   const impressionsOf = (row, e = "google") => (e === "google" ? row.impressions ?? row.volume ?? null : OWN_TOOL[e] ? row.engines[e]?.impressions ?? null : null);
   const hasImpressions = (e) => Boolean(OWN_TOOL[e]);
   const googleOnly = (e) => e === "google";
@@ -1053,7 +1063,6 @@
 
   function queriesView() {
     const e = engineOf();
-    if (e === "duckduckgo") return `<p class="note">${UI.tip("DuckDuckGo has no tool for site owners, so the app checks its positions by itself every day, oldest first, on free searches only. Refresh and Refresh data check them now.").trim()}<span>${t("Checked daily by itself, on free searches.")}</span></p>`;
     const key = `${e}`;
     if (!K.queries[key]) { K.queries[key] = "loading"; api("GET", `rankings/queries?engine=${e}`).then((answer) => { K.queries[key] = answer.rows; if (state.view === "queries") UI.render({ keepScroll: true }); }).catch(() => { K.queries[key] = []; if (state.view === "queries") UI.render({ keepScroll: true }); }); }
     if (K.queries[key] === "loading") return UI.skeleton("table", { rows: 8 });
@@ -1127,7 +1136,7 @@
     rows.forEach((row) => only.forEach(([e]) => { const a = row.engines[e]?.main?.age_days; if (a !== null && a !== undefined && (newest === null || a < newest)) newest = a; }));
     const refreshAge = K.data.last_refresh ? (Date.now() - new Date(K.data.last_refresh).getTime()) / 864e5 : null;
     // The last Refresh speaks for this tab only when it made this tab's newest check (a run takes up to an hour). A
-    // DuckDuckGo-only run must not make two-week-old Google positions read "Refreshed today" (full-app test 2026-11-26).
+    // Bing-only run must not make two-week-old Google positions read "Refreshed today" (full-app test 2026-11-26).
     if (newest === null) return t("No check yet");
     if (refreshAge !== null && Math.abs(newest - refreshAge) <= 1 / 24) return `${t("Refreshed")} ${esc(UI.fmtStamp(K.data.last_refresh))}`;
     return `${t("Last check")} ${esc(age(newest))}`;
@@ -1173,7 +1182,6 @@
           <button class="icon-btn" id="columns" aria-label="${t("Columns")}" data-tip="${t("Columns")}">${icon("columns-3")}</button>
         </span>
       </div>
-      ${state.engine === "duckduckgo" ? `<p class="note">${UI.tip("DuckDuckGo has no tool for site owners, so the app checks its positions by itself every day, oldest first, on free searches only. Refresh and Refresh data check them now.").trim()}<span>${t("Checked daily by itself, on free searches.")}</span></p>` : ""}
       ${searchScope(chips)}${outOfChecks(all)}
       ${noToolCard(all) || `${table(shown)}${selectionBar()}`}`;
     const sub = [K.data.data_through ? `${t("Data through")} ${UI.fmtDateOnly(K.data.data_through)}` : "", lastCheckWords(all)].filter(Boolean).join(" · ");
@@ -1204,7 +1212,6 @@
   const phoneActions = () => `<div class="kwr-phone-acts" role="group" aria-label="${t("Phone actions")}"><button class="btn" id="kwr-add-phone">${icon("plus")}${t("Add keywords")}</button><button class="btn ${K.selected.size ? "" : "btn-main"}" id="kwr-refresh-phone">${icon("refresh-cw")}${t("Refresh")}</button></div>`;
 
   /* ---- the simpler screens' Keywords (see simple() at the top) ------------------------------------------------------------ */
-  const DDG_HOW = "DuckDuckGo has no tool for site owners, so the app checks its positions by itself every day, oldest first, on free searches only. Refresh and Refresh data check them now.";
   // The tool of the newest check on screen, for the head's "Last check 29 min with SerpApi".
   function newestTool(rows) {
     let best = null;
@@ -1256,7 +1263,6 @@
           <div class="page-tabs kw-engines" role="tablist" aria-label="${t("Engines")}">
             ${engineTabs().map(([id, label]) => `<button class="page-tab" role="tab" data-engine="${id}" aria-selected="${state.engine === id}">${id === "all" ? "" : logo(id, 16)}${label}</button>`).join("")}
           </div>
-          ${state.engine === "duckduckgo" ? UI.info(DDG_HOW) : ""}
         </div>
         ${state.view !== "bucket" && ocean() ? ocean().keywords({ all, e, engine: state.engine, good, sure, ...aged, moved, gsc: e === "google" && state.engine !== "all" && kwbSource() === "gsc", through: K.data.data_through, engineName: name(e), brand: brandLabel }) : state.view === "bucket" ? bucketTiles(all) : `<section class="tiles" id="kw-tiles">
           ${UI.card({ id: "kw-tracked", label: t("Tracked"), value: all.length, cls: "tile" })}
@@ -1323,7 +1329,7 @@
     const lang = String(start.language || "").toLowerCase(), langList = UI.languageOptions(lang);
     const market2 = `<label class="field"><span>${t("Country")}</span><select class="select" id="kwr-add-country" form="kwr-add-form" style="width:100%"><option value="">${t("Any country")}</option>${UI.countryOptions((start.country || "").toUpperCase())}</select></label>
         <label class="field"><span>${t("Language")}</span><select class="select" id="kwr-add-language" form="kwr-add-form" style="width:100%"><option value="">${t("Any language")}</option>${langList}${lang && !langList.includes(`value="${lang}"`) ? `<option value="${esc(lang)}" selected>${esc(lang)}</option>` : ""}</select></label>`;
-    UI.openPanel(`${UI.panelHead(t("Add keywords"), t("One free check each; then DuckDuckGo daily, the rest on Refresh.") + UI.tip("Each new keyword gets one check with a free tool, to see who really ranks. After that, DuckDuckGo is checked by itself every day, and the other engines when you press Refresh."))}
+    UI.openPanel(`${UI.panelHead(t("Add keywords"), mainOnly() ? esc(t("One check each with {tool}, then on Refresh.").replace("{tool}", mainOnly())) + UI.tip(t("Only {tool} is used, as set in Settings. To use another tool, press Refresh and pick it under Choose tools.").replace("{tool}", mainOnly())) : t("One free check each, then only on Refresh.") + UI.tip("Each new keyword gets one check with a free tool, to see who really ranks. After that, keywords are checked when you press Refresh, or Daily or Weekly if you set that."))}
       ${withIdeas ? `<div class="panel-body kwr-add-body"><div class="kwr-market">${market2}<p class="small muted" id="kwr-add-why" style="margin:0" ${why ? "" : "hidden"}>${why}</p></div>` : ""}
       <form ${withIdeas ? 'class="kwr-add-fields"' : 'class="panel-body"'} id="kwr-add-form" novalidate>
         <label class="field"><span>${t("Site")}</span><select class="select" id="kwr-add-site" style="width:100%">${sites.map((s) => `<option value="${esc(s.host)}" ${s.host === picked ? "selected" : ""}>${esc(s.host)}</option>`).join("")}</select></label>
@@ -1390,13 +1396,26 @@
     const view = row.engines[e];
     const missed = [view.main, ...view.others].filter((x) => x && x.status === "ok" && !x.p && K.tools.some((tool) => tool.name === x.tool));
     const now = Math.max(view.main?.depth || 10, ...missed.map((x) => x.depth || 10)), next = [20, 30, 50].find((d) => d > now) || 50;
+    const stops = missed.length ? missed.every((x) => x.tool === "Semscraper") : mainOnly() === "Semscraper";
+    if (stops && now >= 30) { UI.toast(t("Semscraper stops at page 3."), { kind: "info" }); return; }
     if (!missed.length) { openRefresh([row.keyword_id], [e], next); return; } // only a suspect result: the usual dialog
     const tools = missed.map((x) => x.tool), ready = tools.filter((n) => K.tools.find((tool) => tool.name === n)?.connected);
     openRefresh([row.keyword_id], [e], next, "pick", ready, { keyword: row.keyword, tools });
   }
 
+  /* Semscraper never reads past page 3 (owner, 2026-12-24): when it's the only tool in play, Top 50 isn't offered. */
+  const depthsFor = (r) => {
+    const names = r.mode === "pick" ? [...r.picked] : mainOnly() ? [mainOnly()] : [];
+    return names.length && names.every((n) => n === "Semscraper") ? [10, 20, 30] : [10, 20, 30, 50];
+  };
+  function syncDepths() {
+    const r = K.refresh, select = $("#kwr-depth"), offered = depthsFor(r);
+    r.depth = Math.min(r.depth, offered.at(-1));
+    if (select && select.options.length !== offered.length) UI.setHTML(select, offered.map((d) => `<option value="${d}" ${r.depth === d ? "selected" : ""}>${t("Top")} ${d}</option>`).join(""));
+  }
   function renderRefresh() {
     const r = K.refresh;
+    r.depth = Math.min(r.depth, depthsFor(r).at(-1));
     const credit = (tool) => (tool.always_paid ? `${t("Paid on every search")} · ${t(tool.price)}${tool.paid_on ? "" : ` · ${t("paid use off")}`}` : tool.left === null ? t("No credits needed") : `${num(tool.left)}/${num(tool.of)} ${t("left")} · ${t(tool.refills === "one-time" ? "Never refills" : "Refills monthly")}`);
     const anyPaid = K.tools.some((tool) => tool.paid_on && tool.connected);
     const euroTool = K.tools.some((tool) => tool.paid_on && tool.connected && tool.currency === "EUR");
@@ -1411,9 +1430,9 @@
         <fieldset style="border:0;padding:0;margin:0 0 8px"><legend class="small sec" style="padding:0;margin-bottom:6px;font-weight:500">${t("Engines")}</legend>
           ${offeredEngines().map(([id, label]) => `<label class="opt engine-opt"><input type="checkbox" class="chk" style="margin:0" data-kwr-engine="${id}" ${r.engines.has(id) ? "checked" : ""}>${logo(id, 16)}${label}</label>`).join("")}
         </fieldset>`}
-        <label class="field" style="margin-bottom:6px"><span>${t("Depth")}</span><select class="select" id="kwr-depth">${[10, 20, 30, 50].map((d) => `<option value="${d}" ${r.depth === d ? "selected" : ""}>${t("Top")} ${d}</option>`).join("")}</select></label>
+        <label class="field" style="margin-bottom:6px"><span>${t("Depth")}</span><select class="select" id="kwr-depth">${depthsFor(r).map((d) => `<option value="${d}" ${r.depth === d ? "selected" : ""}>${t("Top")} ${d}</option>`).join("")}</select></label>
         ${deep ? `<div class="ref-tools-head"><span>${t(only ? "Tools that missed it" : "Tools")}</span>${only ? `<button type="button" class="link-btn" id="kwr-deeper-all">${t("All tools")}</button>` : ""}</div>`
-          : `<div class="ref-tools-head"><span>${t("Tools")}</span><span class="seg" role="group" aria-label="${t("Tools")}"><button type="button" data-kwr-mode="auto" aria-pressed="${r.mode === "auto"}">${t("Automatic: free first")}</button><button type="button" data-kwr-mode="pick" aria-pressed="${r.mode === "pick"}">${t("Choose tools")}</button></span></div>`}
+          : `<div class="ref-tools-head"><span>${t("Tools")}</span><span class="seg" role="group" aria-label="${t("Tools")}"><button type="button" data-kwr-mode="auto" aria-pressed="${r.mode === "auto"}">${mainOnly() ? esc(t("Only {tool}").replace("{tool}", mainOnly())) : t("Automatic: free first")}</button><button type="button" data-kwr-mode="pick" aria-pressed="${r.mode === "pick"}">${t("Choose tools")}</button></span></div>`}
         <div class="tool-list ${r.mode === "auto" ? "auto" : ""}" id="kwr-tool-list">
           ${orderedTools().filter((tool) => !only || only.has(tool.name)).map((tool) => `<label class="tool-row" data-kwr-tool-row="${esc(tool.name)}">
             <input type="checkbox" class="chk" style="margin:0" data-kwr-tool="${esc(tool.name)}" ${r.picked.has(tool.name) ? "checked" : ""}>
@@ -1506,6 +1525,7 @@
   async function updatePreview() {
     const r = K.refresh;
     if (!r) return;
+    syncDepths();
     const asked = ++r.asked;
     const confirm = $("#kwr-confirm"), box = $("#kwr-summary");
     confirm.disabled = true;
@@ -1536,7 +1556,7 @@
       notes.push(`<p class="note warn" style="margin:10px 0 0">${icon("triangle-alert")}<span>${esc(t(b.name))} ${t("hit a bot check")} ${esc(window.COMP.ago(b.at))}, ${t("so it will probably stop at once.")}${others.length ? ` ${t("Pick one of these instead:")} ${esc(others.join(", "))}.` : ""}</span></p>`);
     });
     if (answer.runs_out_after !== null) notes.push(`<p class="note warn" style="margin:10px 0 0">${icon("triangle-alert")}<span>${t("Runs out after")} ${plural(answer.runs_out_after, "check", "checks")}.</span></p>`);
-    if (answer.running.length) notes.push(`<p class="note" style="margin:10px 0 0">${icon("info")}<span>${t("Already refreshing:")} ${esc(answer.running.slice(0, 5).map((x) => `${x.keyword}${x.by ? ` (${x.by === AUTO_BY ? t("automatic check") : `${t("by")} ${x.by}`})` : ""}`).join(", "))}${answer.running.length > 5 ? ` +${answer.running.length - 5}` : ""}</span></p>`);
+    if (answer.running.length) notes.push(`<p class="note" style="margin:10px 0 0">${icon("info")}<span>${t("Already refreshing:")} ${esc(answer.running.slice(0, 5).map((x) => `${x.keyword}${x.by ? ` (${`${t("by")} ${x.by}`})` : ""}`).join(", "))}${answer.running.length > 5 ? ` +${answer.running.length - 5}` : ""}</span></p>`);
     if (answer.recent.length || r.includeRecent) notes.push(`<div style="margin:10px 0 0">${answer.recent.length ? `<p class="small sec" style="margin:0 0 4px" dir="auto">${t("Checked within")} ${num(answer.just_checked_hours)} ${t("h, left out:")} ${esc(answer.recent.slice(0, 5).map((x) => x.keyword).join(", "))}${answer.recent.length > 5 ? ` +${answer.recent.length - 5}` : ""}</p>` : ""}<label class="opt small"><input type="checkbox" class="chk" style="margin:0" id="kwr-recent" ${r.includeRecent ? "checked" : ""}>${t("Refresh them too")}</label></div>`);
     if (r.mode === "pick" && r.picked.has("Browser on this Mac")) notes.push(`<p class="note" style="margin:10px 0 0">${icon("info")}<span>${t("Uses a real browser on this Mac; stops at the first captcha.")}</span></p>`);
     const sum = answer.checks ? `<p class="small kwr-cost" id="kwr-cost" style="margin:0">${costLine(answer)}</p>` : `<p class="small sec" style="margin:0">${t("Nothing to check.")}</p>`;
@@ -1614,7 +1634,7 @@
     remember(run, r.ids, [...r.engines]);
     K.refresh = null;
     K.selected.clear();
-    if (run.excluded?.length) UI.toast(`${t("Already refreshing:")} ${run.excluded.slice(0, 3).map((x) => `${x.keyword}${x.by ? ` (${x.by === AUTO_BY ? t("automatic check") : x.by})` : ""}`).join(", ")}`, { kind: "info" });
+    if (run.excluded?.length) UI.toast(`${t("Already refreshing:")} ${run.excluded.slice(0, 3).map((x) => `${x.keyword}${x.by ? ` (${x.by})` : ""}`).join(", ")}`, { kind: "info" });
     follow(run);
     if (state.route === "keywords") UI.render({ keepScroll: true });
   }
@@ -1690,7 +1710,7 @@
     const bits = [];
     if (run.keywords?.length === 1) bits.push(run.keywords[0]);
     if (run.moved) bits.push(`${t(run.moved.from)} ${t(run.moved.why || "stopped working")}, ${t("continuing with")} ${t(run.moved.to)}`);
-    if (run.by && run.by !== window.ME?.name) bits.push(run.by === AUTO_BY ? t("Automatic DuckDuckGo check") : `${t("started by")} ${run.by}`);
+    if (run.by && run.by !== window.ME?.name) bits.push(`${t("started by")} ${run.by}`);
     $(".tray-msg", block).textContent = bits.join(" · ");
   }
   /* Each run is followed with the app's one poller (COMP.poll in competitors.js): it pauses while the tab is hidden, waits longer
@@ -1784,7 +1804,6 @@
   function toolNamed(sentence, names) {
     const hit = names.find((n) => sentence.startsWith(`${n} `) || sentence.startsWith(`${n}'s `));
     if (hit) return hit;
-    if (/^DuckDuckGo\b/.test(sentence)) return "DuckDuckGo direct";
     return /browser backup|captcha/i.test(sentence) ? "Browser on this Mac" : "";
   }
   // One entry per tool: a sentence that names none ("The app won't bypass it.") belongs to the one before it.
@@ -2458,6 +2477,13 @@
         setAuto({ keyword_ids: ids, every }, "keywords/auto/keywords")
           .then(() => { UI.render({ keepScroll: true }); UI.toast(t(every === "site" ? (ids.length === 1 ? "1 keyword follows the site again" : "{n} keywords follow the site again") : (ids.length === 1 ? "1 keyword: {every}" : "{n} keywords: {every}")).replace("{n}", num(ids.length)).replace("{every}", t(AUTO_WORD[every] || every))); $("#kwr-sel-auto")?.focus({ preventScroll: true }); })
           .catch((err) => { el.value = ""; UI.toast(t(err.message), { kind: "crit" }); });
+        return;
+      }
+      if (el.id === "kwr-main-only") {
+        const on = el.checked;
+        api("PATCH", "tools/settings", { main_only: on ? "1" : "0" })
+          .then(async () => { await loadTools(); UI.render({ keepScroll: true }); UI.toast(on ? t("Only {tool} checks your keywords").replace("{tool}", K.settings.main_tool) : t("Other tools can take over again")); $("#kwr-main-only")?.focus({ preventScroll: true }); })
+          .catch((err) => { el.checked = !on; UI.toast(t(err.message), { kind: "crit" }); });
         return;
       }
       if (el.id === "kwr-main-tool") {
