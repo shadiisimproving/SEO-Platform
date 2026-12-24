@@ -1747,10 +1747,14 @@ class RankRunItem(Base):
     keyword_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("keywords.id", ondelete="CASCADE"))
     engine: Mapped[str] = mapped_column(String(20))
     tool: Mapped[str | None] = mapped_column(String(40), nullable=True)  # chosen by hand; empty means the first free tool in the order
-    status: Mapped[str] = mapped_column(String(10), server_default="pending")  # pending, running, ok, failed, timeout, stopped, cancelled
+    status: Mapped[str] = mapped_column(String(10), server_default="pending")  # pending, running, sent, ok, failed, timeout, stopped, cancelled
     used_tool: Mapped[str | None] = mapped_column(String(40), nullable=True)
     check_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     error: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    # A tool that takes many searches at once (seo/serp/together.py): "sent" until its answer is collected.
+    task_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    task_cost: Mapped[Decimal | None] = mapped_column(Numeric(10, 5), nullable=True)  # what the tool said it costs, in its own currency
+    sent_at: Mapped[datetime | None] = mapped_column(Stamp, nullable=True)
     # Same trick as Job.active_key: set while waiting or running, NULL afterwards, so one keyword and engine runs once however many people press.
     active_key: Mapped[str | None] = mapped_column(String(190), nullable=True, unique=True)
 

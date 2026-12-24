@@ -55,6 +55,7 @@ class FakeSemscraper:
         self.result, self.pending, self.post_status, self.post_body, self.get_status = result, pending, post_status, post_body, get_status
         self.cost, self.balance = cost, balance
         self.posts, self.gets, self.seen = [], 0, []
+        self.tasks, self.refuses, self.slow, self.broken = {}, set(), set(), set()  # task id -> keyword; keywords refused, slow, failed
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.seen.append(request)
@@ -68,17 +69,23 @@ class FakeSemscraper:
             self.posts.append(body)
             if self.post_status != 200:
                 return httpx.Response(self.post_status, json=self.post_body or {"error": "Bad Request", "message": "nope", "code": 400})
-            data = [{"id": f"t-{len(self.posts)}", "status": "pending", **task, "cost": self.cost} for task in body]
+            if any(task["keyword"] in self.refuses for task in body):
+                return httpx.Response(400, json={"error": "Bad Request", "message": "bad keyword", "code": 400})
+            data = [{"id": f"t-{len(self.posts)}" + (f"-{n}" if n else ""), "status": "pending", **task, "cost": self.cost} for n, task in enumerate(body)]
+            self.tasks.update({row["id"]: row["keyword"] for row in data})
             return httpx.Response(201, json={"status": "ok", "count": len(data), "currency": "EUR", "total_cost": self.cost, "data": data})
         self.gets += 1
         if self.get_status != 200:
             return httpx.Response(self.get_status, json={"error": "nope"})
         ids = request.url.params["ids"].split(",")
         if self.gets <= self.pending:
-            return httpx.Response(200, json={"status": "ok", "count": 1, "data": [{"id": ids[0], "status": "processing"}]})
-        row = dict(self.result if self.result is not None else serp([organic()]))
-        row["id"] = ids[0]
-        return httpx.Response(200, json={"status": "ok", "count": 1, "data": [row]})
+            return httpx.Response(200, json={"status": "ok", "count": 1, "data": [{"id": i, "status": "processing"} for i in ids]})
+        rows = []
+        for i in ids:
+            row = dict(self.result if self.result is not None else serp([organic()]))
+            name = self.tasks.get(i)
+            rows.append({"id": i, "status": "processing"} if name in self.slow else {"id": i, "status": "failed"} if name in self.broken else {**row, "id": i})
+        return httpx.Response(200, json={"status": "ok", "count": len(rows), "data": rows})
 
 
 def semscraper(api: FakeSemscraper, **kw) -> Semscraper:
@@ -308,7 +315,7 @@ def test_main_tool_semscraper_does_the_refresh_and_counts_its_euros(world):
     connections.set_paid(world.engine, "Semscraper", True)
     ids = track(world, "coffee beans", "decaf coffee")
     run = run_now(world, ids, allow_paid=True, paid_cap=1)
-    assert run["status"] == "done" and used_tools(world, run["id"]) == ["Semscraper", "Semscraper"] and len(world.api.posts) == 2
+    assert run["status"] == "done" and used_tools(world, run["id"]) == ["Semscraper", "Semscraper"] and [len(p) for p in world.api.posts] == [2]  # both in one call
     amount, cost, paid = ledger(world, "Semscraper")
     assert amount == 2 and Decimal(str(cost)) == Decimal("0.0006") and paid == 1
     assert connections.used_this_month(world.engine, "Semscraper") == 0  # paid use never eats a free allowance
@@ -398,7 +405,7 @@ def test_check_ai_overviews_uses_semscraper_and_shows_its_euro_price(world):
     started = world.client.post("/api/refresh/runs", json={"keyword_ids": ids[:2], "engines": ["google"], "depth": 10, "mode": "ai", "picked": [], "allow_paid": True, "paid_cap": 0.01, "token": "aio-token-1"})
     assert started.status_code == 202
     world.drain()
-    assert len(world.api.posts) == 2 and world.serpapi.calls == [] and world.bright.calls == []
+    assert [len(p) for p in world.api.posts] == [2] and world.serpapi.calls == [] and world.bright.calls == []
 
 
 def test_check_ai_overviews_falls_back_to_serpapi_and_says_semscraper_is_off(world):
@@ -412,12 +419,12 @@ def test_check_ai_overviews_falls_back_to_serpapi_and_says_semscraper_is_off(wor
 
 def test_check_ai_overviews_moves_to_serpapi_when_semscraper_breaks_mid_run(world):
     connections.set_paid(world.engine, "Semscraper", True)
-    world.api.get_status = 503
+    world.api.broken = {"coffee beans"}
     ids = track(world, "coffee beans")
     world.client.post("/api/refresh/runs", json={"keyword_ids": ids, "engines": ["google"], "depth": 10, "mode": "ai", "allow_paid": True, "paid_cap": 1, "token": "aio-token-3"})
     world.drain()
     assert len(world.api.posts) == 1 and len(world.serpapi.calls) == 1
-    assert ledger(world, "Semscraper")[0] == 1  # it was sent, so it stays counted
+    assert ledger(world, "Semscraper")[0] == 0  # a failed search isn't billed
 
 
 # ---- awaiting_goto (2026-12-04): positions are in, some of Google's hidden addresses aren't yet --------------------------
