@@ -94,7 +94,7 @@
     "Show all {n}": "Tout afficher ({n})", "Show fewer": "Afficher moins",
     "since {day}": "depuis le {day}", "from {band}": "venait de {band}", "moved up": "en hausse", "moved down": "en baisse",
     "Position over time": "Position dans le temps", "What we did": "Ce qu'on a fait", "Bought link": "Lien acheté", "Page edit": "Modif. de page", "Task done": "Tâche finie", "Google update": "Mise à jour Google",
-    "3 months": "3 mois", "6 months": "6 mois", "12 months": "12 mois", "still rolling out": "encore en cours", "until": "jusqu'au", "Changed": "Modifié", "No date": "Sans date", "all countries": "tous pays", "weekly averages": "moyennes par semaine",
+    "3 months": "3 mois", "6 months": "6 mois", "12 months": "12 mois", "still rolling out": "encore en cours", "Dotted: days with no Search Console impressions.": "Pointillés : jours sans impression dans Search Console.", "until": "jusqu'au", "Changed": "Modifié", "No date": "Sans date", "all countries": "tous pays", "weekly averages": "moyennes par semaine",
     "{a} ({d1}) → {b} ({d2})": "{a} ({d1}) → {b} ({d2})", "No Search Console impressions for this keyword in this period.": "Aucune impression Search Console pour ce mot-clé sur la période.",
     "Our checks started on 11 Nov 2026: too few to draw yet.": "Nos contrôles ont commencé le 11 nov. 2026 : trop peu pour tracer une courbe.",
     "Nothing logged for this keyword in this period: bought links, page edits, finished tasks.": "Rien de noté pour ce mot-clé sur la période : liens achetés, modifications de page, tâches finies.", 
@@ -1983,10 +1983,22 @@
         ${g.items.map((p) => `<line class="kwt-guide" x1="${p.at.toFixed(1)}" x2="${p.at.toFixed(1)}" y1="${top}" y2="${stripY - 7}" style="stroke:${TL_KINDS[p.m.kind][1]}"/>`).join("")}
         <circle cx="${cx.toFixed(1)}" cy="${stripY}" r="${count > 1 ? 8 : 5.5}" style="fill:${colour}"/>${count > 1 ? `<text class="kwt-pin-n" x="${cx.toFixed(1)}" y="${stripY + 3.5}" text-anchor="middle">${count > 9 ? "9+" : count}</text>` : ""}</g>`;
     }).join("");
+    const SPARSE_POINTS = 45;
+    let bridged = false;
     const lineSvg = lines.map((line, n) => {
       const [colour, dash] = line.style || PAGE_LINES[0];
-      const dotSvg = dots ? line.points.filter((p) => p.p).map((p) => `<circle cx="${x(p.day).toFixed(1)}" cy="${y(p.p).toFixed(1)}" r="3.5" style="fill:${colour}" stroke="var(--panel-solid)" stroke-width="1.5"><title>${esc(`${fmt(p.day)}: ${p.p}${line.url ? ` · ${shortPath(line.url)}` : ""}`)}</title></circle>`).join("") : "";
-      return `<path class="chart-line kwt-pline" data-kwt-line="${n}" d="${pathOf(line.points, dots ? 1e9 : line.gap || gapDays)}" style="stroke:${colour}${dash ? `;stroke-dasharray:${dash}` : ""}"/>${dotSvg}`;
+      // Search Console sends nothing for a day with no impressions, so a keyword seen on scattered days was short broken
+      // strokes, or nothing at all (owner, 2026-12-24). A lone line then gets a dot on each day it has (every point when
+      // they are few, else only those with no neighbour to join) and a faint dotted link across the days with none: the
+      // link says "no data here", the solid line and the dots are the only real numbers.
+      const gap = line.gap || gapDays, real = line.points.filter((p) => p.p != null);
+      const near = (a, b) => a && b && (Date.parse(b.day) - Date.parse(a.day)) / 86400000 <= gap;
+      const alone = lines.length === 1 && !dots;
+      const dotted = dots ? line.points.filter((p) => p.p) : alone && real.length <= SPARSE_POINTS ? real : real.filter((p, i) => !near(real[i - 1], p) && !near(p, real[i + 1]));
+      const bridge = alone ? real.map((p, i) => (i && !near(real[i - 1], p) ? `M${x(real[i - 1].day).toFixed(1)},${y(real[i - 1].p).toFixed(1)}L${x(p.day).toFixed(1)},${y(p.p).toFixed(1)}` : "")).join("") : "";
+      if (bridge) bridged = true;
+      const dotSvg = dotted.map((p) => `<circle cx="${x(p.day).toFixed(1)}" cy="${y(p.p).toFixed(1)}" r="${dots ? 3.5 : 3}" style="fill:${colour}" stroke="var(--panel-solid)" stroke-width="1.5"><title>${esc(`${fmt(p.day)}: ${p.p}${line.url ? ` · ${shortPath(line.url)}` : ""}`)}</title></circle>`).join("");
+      return `${bridge ? `<path class="kwt-bridge" d="${bridge}" style="stroke:${colour}"/>` : ""}<path class="chart-line kwt-pline" data-kwt-line="${n}" d="${pathOf(line.points, dots ? 1e9 : gap)}" style="stroke:${colour}${dash ? `;stroke-dasharray:${dash}` : ""}"/>${dotSvg}`;
     }).join("");
     const first = lines[0]?.points.filter((p) => p.p) || [];
     const words = known.length ? `${t("Position over time")}: ${fmt(first[0]?.day || from)} ${first[0]?.p ?? ""}, ${fmt(first[first.length - 1]?.day || to)} ${first[first.length - 1]?.p ?? ""}${lines.length > 1 ? ` · ${lines.length} ${t("Other pages").toLowerCase()}` : ""}` : t("Position over time");
@@ -1994,7 +2006,7 @@
       ${bandSvg}
       ${ticks.map((v) => `<line x1="${left}" x2="${w - right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${left - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("")}
       ${[[from, "start"], [mid, "middle"], [to, "end"]].map(([d, a]) => `<text x="${x(d).toFixed(1)}" y="${h - 6}" text-anchor="${a}">${esc(fmt(d))}</text>`).join("")}
-      ${linkSvg}${lineSvg}${markSvg}</svg>`;
+      ${linkSvg}${lineSvg}${markSvg}</svg>${bridged ? `<p class="small muted kwt-note">${t("Dotted: days with no Search Console impressions.")}</p>` : ""}`;
   }
   /* The legend under the chart: each page's line sample, its address (a PageLink) and its impressions. */
   function pageLegend(lines, extra) {

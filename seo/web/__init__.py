@@ -1,8 +1,10 @@
 """The web app: its APIs, and the screens when a folder is given. Login guards everything, unless a test switches it off."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable
 
@@ -19,6 +21,13 @@ MAX_REQUEST_BYTES = 26 * 1024 * 1024
 # Routes whose answer keeps its own Cache-Control. Only a site's logo image (/api/logos/<domain>): the list of known logos,
 # a logo not found, and every other API answer stay no-store.
 KEEPS_OWN_CACHING = frozenset({"logos_api.image"})
+
+
+@lru_cache(maxsize=1024)
+def content_stamp(path: str, changed_ns: int, size: int) -> str:
+    """A file's address stamp, from what's in it. The time and size only say when to read it again: every upload gives all
+    files a new time, so a stamp made of the time had each browser download the whole app again (owner, 2026-12-24)."""
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16]
 
 
 def create_app(engine: Engine | None = None, url_allowed: Callable[[str], bool] = is_public_url, screens_dir: str | Path | None = None, auth: bool = True, secret_key: str | None = None) -> Flask:
@@ -116,16 +125,17 @@ def create_app(engine: Engine | None = None, url_allowed: Callable[[str], bool] 
         files = Path(folder)
 
         def versioned(page: str) -> str:
-            """The page with ?v=<size and time of each file> on its scripts and styles, so a browser keeps them until a deploy changes them."""
+            """The page with ?v=<stamp of its content> on its scripts and styles, so a browser keeps each one until a deploy changes that file."""
             html = (files / page).read_text(encoding="utf-8")
 
             def stamp(match: re.Match) -> str:
                 name = match.group(2)
                 try:
                     info = (files / name).stat()
+                    version = content_stamp(str(files / name), info.st_mtime_ns, info.st_size)
                 except OSError:
                     return match.group(0)
-                return f'{match.group(1)}="{name}?v={info.st_mtime_ns:x}{info.st_size:x}"'
+                return f'{match.group(1)}="{name}?v={version}"'
 
             return re.sub(r'\b(src|href)="([\w./-]+\.(?:js|css))"', stamp, html)
 

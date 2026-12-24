@@ -804,17 +804,47 @@ class Semscraper:
                 pass
             if re.search(r"credit|balance|insufficient|fund", said, re.IGNORECASE):
                 raise ToolStopped("Semscraper has no credit left.")
-            raise SearchFailed(f"Semscraper answered {reply.status_code}{f': {said[:200]}' if said else ''}")
+            failed = SearchFailed(f"Semscraper answered {reply.status_code}{f': {said[:200]}' if said else ''}")
+            failed.status = reply.status_code
+            raise failed
         return reply
+
+    takes_many = True  # seo/serp/together.py sends its searches in one call and collects each answer when it's ready
+
+    @staticmethod
+    def _task(keyword: str, country: str, language: str, device: str, pages: int) -> dict:
+        return {"search_engine": "google_search", "keyword": keyword, "device": device if device in ("desktop", "mobile") else "desktop",
+                "depth": pages, "location": (country or "us").lower(), "language": (language or main_language(country)).lower(), "priority": 5}
+
+    def send_many(self, searches: list[tuple[str, str, str]], device: str, depth: int) -> list[tuple[str, object] | None]:
+        """(keyword, country, language) each → its task id and price, in the same order. None: not taken, so not billed."""
+        pages = pages_for(deepest(self, depth))
+        tasks = [self._task(*search, device, pages) for search in searches]
+        rows = _json_or_fail(self._call("POST", "/serp", json=tasks), self.name).get("data")
+        rows = [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+        same = lambda row, task: " ".join(str(row.get("keyword", task["keyword"])).split()) == " ".join(task["keyword"].split())  # noqa: E731
+        if len(rows) != len(tasks) or not all(same(row, task) for row, task in zip(rows, tasks)):
+            # Not one row each in our order: matched by what they say they are, never by a guess.
+            left, rows = list(rows), []
+            for task in tasks:
+                row = next((r for r in left if "keyword" in r and same(r, task) and all(str(r.get(k, task[k])).lower() == task[k] for k in ("location", "language"))), None)
+                if row is not None:
+                    left.remove(row)
+                rows.append(row)
+        return [(str(row["id"]), _money(row.get("cost"))) if row and row.get("id") else None for row in rows]
+
+    def collect_many(self, task_ids: list[str]) -> dict[str, dict]:
+        """What each task says now. A GET is never billed, and can be asked again."""
+        found = _json_or_fail(self._call("GET", "/serp", params={"ids": ",".join(task_ids), "output": "json"}), self.name).get("data")
+        wanted = set(task_ids)
+        return {str(row.get("id")): row for row in found if isinstance(row, dict) and str(row.get("id")) in wanted} if isinstance(found, list) else {}
 
     def search(self, keyword: str, engine: str, country: str, language: str, device: str, depth: int) -> Answer:
         if engine != "google":
             raise SearchFailed("Semscraper is only used for Google.")
         depth = deepest(self, depth)  # the depth saved is the depth read, so nothing past page 3 is ever claimed
         pages = pages_for(depth)
-        location = (country or "us").lower()
-        task = {"search_engine": "google_search", "keyword": keyword, "device": device if device in ("desktop", "mobile") else "desktop",
-                "depth": pages, "location": location, "language": (language or main_language(country)).lower(), "priority": 5}
+        task = self._task(keyword, country, language, device, pages)
         sent = _json_or_fail(self._call("POST", "/serp", json=[task]), self.name)
         rows = sent.get("data")
         first = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
@@ -846,15 +876,20 @@ class Semscraper:
                 failed.charged = 0  # a failed request isn't billed
                 raise failed
             self.sleep(self.poll_seconds)
+        return self.read(row, country, depth, cost)
+
+    def read(self, row: dict, country: str, depth: int, cost=None) -> Answer:
+        """A finished task's answer. `cost` is the price given when it was sent."""
+        depth = deepest(self, depth)
+        pages = billed = pages_for(depth)
         if cost is None:
             cost = _money(row.get("cost"))
-        billed = pages
         if cost is not None and cost > 0:  # only found pages are billed: the price says how many
             extra = semscraper_price(2) - semscraper_price(1)
             billed = max(1, min(pages, 1 + int(((cost - semscraper_price(1)) / extra).to_integral_value())))
         results, state, cited = read_semscraper(row, depth)
         _refuse_hidden(self.name, results, billed)  # the page came back and was billed
-        answer = Answer(self.name, location.upper(), depth, results, state, cited, billed)
+        answer = Answer(self.name, (country or "us").upper(), depth, results, state, cited, billed)
         answer.real_cost = cost  # what Semscraper said it cost: €0 while the account's free SERPs last
         return answer
 

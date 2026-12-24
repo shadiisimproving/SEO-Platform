@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError
 
 from seo.accounts import access
 from seo.core.errors import Conflict, NotFound, Refused
-from seo.serp import connections, store
+from seo.serp import connections, store, together
 from seo.serp.tools import SearchFailed, TimedOut, ToolStopped, counts_for_keyword, most_cost, pages_for
 from seo.worker import queue
 from seo.worker.runner import RunAgain, handler
@@ -30,6 +30,7 @@ from seo.worker.runner import RunAgain, handler
 LANE = "refresh"
 JOB_KIND = "refresh.run"
 CHUNK_SECONDS = 40.0
+SENT_AGAIN_SECONDS = 20  # how soon a run with searches out (together.py) looks for their answers again
 DEPTHS = (10, 20, 30, 50)
 MAX_KEYWORDS = 20_000
 FAILS_BEFORE_DROP = 3
@@ -369,12 +370,18 @@ def _finish(engine: Engine, run_id: int, status: str, reason: str | None = None)
     with engine.begin() as conn:
         pending_as = "cancelled" if status == "cancelled" else "stopped"
         conn.execute(text("UPDATE rank_run_items SET status = :st, active_key = NULL WHERE run_id = :r AND status = 'pending'"), {"st": pending_as, "r": run_id})
-        conn.execute(text("UPDATE rank_run_items SET status = 'failed', error = :e, active_key = NULL WHERE run_id = :r AND status = 'running'"), {"e": INTERRUPTED, "r": run_id})
+        conn.execute(text("UPDATE rank_run_items SET status = 'failed', error = :e, active_key = NULL WHERE run_id = :r AND status IN ('running', 'sent')"), {"e": INTERRUPTED, "r": run_id})
         not_run = conn.execute(text("SELECT COUNT(*) FROM rank_run_items WHERE run_id = :r AND status IN ('stopped', 'cancelled')"), {"r": run_id}).scalar()
         conn.execute(
             text("UPDATE rank_runs SET status = :st, stop_reason = COALESCE(:why, stop_reason), not_run = :n, finished_at = UTC_TIMESTAMP(3) WHERE id = :i AND status IN ('queued', 'running')"),
             {"st": status, "why": reason[:800] if reason else None, "n": not_run, "i": run_id},
         )
+
+
+def _drop_waiting(engine: Engine, run_id: int) -> None:
+    """Cancelled while searches are out: nothing more is sent, and what's already paid for is still collected."""
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE rank_run_items SET status = 'cancelled', active_key = NULL WHERE run_id = :r AND status = 'pending'"), {"r": run_id})
 
 
 def _settle_item(engine: Engine, item_id: int, status: str, used: str | None = None, check_id: int | None = None, error: str | None = None, run_id: int | None = None, field: str | None = None) -> None:
@@ -422,6 +429,7 @@ class _Picker:
         self.dropped: dict[str, str] = dict(_json(run["dropped"]) or {})
         self.spent = Decimal(str(run["spent"] or 0))
         self.last: dict[str, str] = {}
+        self.noted: set[str] = set()
 
     def line(self, name: str) -> list:
         if name not in self.lines:
@@ -527,8 +535,9 @@ def _save_answer(engine: Engine, item, name: str, answer) -> int:
 def _work_item(engine: Engine, picker: _Picker, run, item, noted: set, fails: dict) -> str | None:
     """One item, down to done. Returns the engine if it found no tool left for it."""
     name, wanted = item["engine"], item["tool"]
-    tried: set[str] = set()
-    last_error = None
+    # Sent together and failed (together.py): that tool had its turn, and its reason is kept if nobody else can.
+    tried: set[str] = {item["used_tool"]} if item["error"] and item["used_tool"] else set()
+    last_error = item["error"]
     while True:
         tool, paid = picker.named(name, wanted, tried) if wanted else picker.next(name, tried)
         if tool is None:
@@ -611,23 +620,33 @@ def run_refresh(job, engine: Engine) -> None:
     started = time.monotonic()
     noted: set[str] = set()
     fails: dict[str, int] = {}
-    out_of_tools: set[str] = set()
     worked = 0
     try:
+        together.collect(engine, picker, run, started + CHUNK_SECONDS)
+        more = together.send(engine, picker, run, started + CHUNK_SECONDS)
+        if not more:
+            together.collect(engine, picker, run, started + CHUNK_SECONDS)  # a quick answer needn't wait for the next tick
+        # Google's turn isn't over while there is more to send: the loop below only takes the other engines meanwhile.
+        only = " AND i.engine <> 'google'" if more else ""
         while True:
             with engine.connect() as conn:
                 batch = conn.execute(
                     text(
-                        "SELECT i.id, i.keyword_id, i.engine, i.tool, k.keyword, k.country, k.language FROM rank_run_items i JOIN keywords k ON k.id = i.keyword_id "
-                        "WHERE i.run_id = :r AND i.status = 'pending' ORDER BY i.id LIMIT 25"
+                        "SELECT i.id, i.keyword_id, i.engine, i.tool, i.used_tool, i.error, k.keyword, k.country, k.language FROM rank_run_items i JOIN keywords k ON k.id = i.keyword_id "
+                        f"WHERE i.run_id = :r AND i.status = 'pending'{only} ORDER BY i.id LIMIT 25"
                     ),
                     {"r": run_id},
                 ).mappings().all()
             if not batch:
+                if more or together.out(engine, run_id):
+                    raise RunAgain(0 if more and time.monotonic() - started >= CHUNK_SECONDS else SENT_AGAIN_SECONDS)
                 break
             for item in batch:
                 with engine.connect() as conn:
                     cancelled = conn.execute(text("SELECT cancel_requested FROM rank_runs WHERE id = :r"), {"r": run_id}).scalar()
+                if cancelled and together.out(engine, run_id):
+                    _drop_waiting(engine, run_id)
+                    raise RunAgain(SENT_AGAIN_SECONDS)
                 if cancelled:
                     _finish(engine, run_id, "cancelled")
                     _refresh_pairs(engine, run_id)
@@ -637,7 +656,6 @@ def run_refresh(job, engine: Engine) -> None:
                 worked += 1
                 stuck = _work_item(engine, picker, run, item, noted, fails)
                 if stuck:
-                    out_of_tools.add(stuck)
                     with engine.begin() as conn:
                         conn.execute(
                             text("UPDATE rank_run_items SET status = 'stopped', error = :e, active_key = NULL WHERE run_id = :r AND engine = :n AND status = 'pending' AND tool IS NULL"),
@@ -651,6 +669,13 @@ def run_refresh(job, engine: Engine) -> None:
                 if closer:
                     closer()
     reasons = [run["stop_reason"]] if run["stop_reason"] else []  # an engine skipped at the start (skipped_words) stays said
+    with engine.connect() as conn:  # from the database: a long run ends many ticks after the engine ran out
+        out_of_tools = conn.execute(text("SELECT DISTINCT engine FROM rank_run_items WHERE run_id = :r AND status = 'stopped' AND error LIKE 'No free tools left for%'"), {"r": run_id}).scalars().all()
+        cancelled = conn.execute(text("SELECT COUNT(*) FROM rank_run_items WHERE run_id = :r AND status = 'cancelled'"), {"r": run_id}).scalar()
+    if cancelled:
+        _finish(engine, run_id, "cancelled")
+        _refresh_pairs(engine, run_id)
+        return
     if out_of_tools:
         reasons.append("No free tools left for " + ", ".join(ENGINE_NAMES.get(name, name) for name in sorted(out_of_tools)) + ".")
     reasons += list(dict.fromkeys(picker.dropped.values()))

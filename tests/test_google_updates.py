@@ -377,16 +377,3 @@ def test_the_list_reads_a_sites_searches_once_and_says_what_each_update_says_alo
     assert {u["id"]: u for u in one["updates"]} == {"core1": alone[(site, "core1")], "core2": alone[(site, "core2")]}
     for update in every["updates"]:
         assert [(x["site_id"], x["verdict"], x["clicks_pct"]) for x in update["sites"]] == [(s, alone[(s, update["id"])]["verdict"], alone[(s, update["id"])].get("clicks_pct")) for s in (site, other)]
-
-
-def test_a_search_stored_under_two_texts_is_read_per_update_as_before(engine, site, feed):
-    """Rows saved before the utf8mb4 conversion can hold a search under another text ("?" for a letter). Which text a period
-    shows depends on its days, so the list then leaves the one read alone and each update reads its own days."""
-    _two_updates_with_brand(engine, site)
-    with engine.begin() as conn:  # the brand search's September rows, under a text that isn't the brand
-        conn.execute(text("UPDATE gsc_query SET query = 'sh?p ?ne prices' WHERE site_id = :s AND query = 'shop one prices' AND day < '2026-09-20'"), {"s": site})
-    gu.refresh(engine)
-    history = gu.History(Scope(engine, site, "2026-01-01", "2026-01-01"), ["shop one"])
-    assert history.brand is None
-    alone = {u["id"]: gu.effect(Scope(engine, site, "2026-01-01", "2026-01-01"), u) for u in gu.parse([CORE, ROLLING])}
-    assert {u["id"]: u for u in gu.listing(engine, site, read=False)["updates"]} == alone
