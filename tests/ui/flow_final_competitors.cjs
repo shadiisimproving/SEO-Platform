@@ -2,6 +2,7 @@
 // profile's tile uses the same words. Desktop 1440 and phone 390, English and French. Made-up sites only.
 // node tests/ui/flow_final_competitors.cjs <demo address>   (demo world: tests/ui/app_server.py)
 const { open } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const fs = require("fs");
 const path = require("path");
 const BASE = (process.argv[2] || "http://127.0.0.1:8313/").replace(/\/?$/, "/");
@@ -31,7 +32,7 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
       const cardAdded = Number((card || "").match(/(\d+)\s*(added|ajout)/)?.[1]);
       await page.goto("about:blank"); await page.goto(BASE + "#competitors/list"); await settle();
       await page.click(`[data-cs-open="4"]`); await settle();
-      await page.click(`[data-pt-tab="activity"]`); await settle(800);
+      await openProfileTab(page, "activity"); await settle(800);
       const head = await page.evaluate(() => [...document.querySelectorAll(".pt-side-table th")].map((th) => th.textContent.trim()));
       const added = lang === "fr" ? "Ajoutées en 30 j" : "Added in 30 days";
       check(`${tag}: the Activity table's column has the card's words`, head.includes(added), head.join(" | "));

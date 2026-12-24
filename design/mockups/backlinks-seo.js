@@ -674,7 +674,7 @@
     extra("b1", { anchorType: "exact", sourceIndex: { state: "indexed", via: "Search Console", at: "2026-10-28" } });
     extra("b2", { anchorType: "brand", sourceIndex: { state: "indexed", via: "SerpApi", at: "2026-11-01" } });
     extra("b5", { anchorType: "partial", sourceIndex: { state: "not_indexed", via: "SerpApi", at: "2026-11-03" }, check: { verdict: "none", reasons: ["source_not_indexed"] } });
-    extra("b6", { anchorType: "partial", sourceIndex: { state: "not_found", via: "HasData", at: "2026-11-04" } });
+    extra("b6", { anchorType: "partial", sourceIndex: { state: "not_found", via: "SerpApi", at: "2026-11-04" } });
     set("b2", { verdict: "weak", reasons: ["nofollow"], is_nofollow: true }, { gsc: { seen: "site" }, targetIndex: { state: "not_indexed", url: page(b2, "/"), coverage: "Crawled - currently not indexed", crawled: "2026-10-12", checked: "2026-11-02" } });
   }
 

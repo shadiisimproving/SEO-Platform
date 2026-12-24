@@ -6,9 +6,9 @@ Markers, each on its day (same kind on the same day folds into one, "3 edits"):
   target is one of the keyword's pages, on the day placed. `placed` is free text: a link whose date isn't YYYY-MM-DD is
   listed with no day, never put on a guessed one;
 - my page edits: what the site reader saw change on one of the keyword's pages (change_events on my own domain);
-- finished tasks naming this keyword or one of its pages, on completed_at;
-- traffic boosts on one of its pages or naming the keyword (a band from start to end), once that table exists.
-Bands: Google's own updates (google_updates), from began to ended, still rolling out up to today.
+- finished tasks naming this keyword or one of its pages, on completed_at.
+Bands: Google's own updates (google_updates), from began to ended, still rolling out up to today. Boost URL was removed
+(owner, 2026-12-24): the traffic_boosts rows stay stored and are no longer drawn.
 
 Search Console's line uses the same country rule as By bucket (rankings.gsc_positions): the keyword's own country when
 those rows reach the start of the range, otherwise every country, for the whole line. Days after site_sources.data_through
@@ -65,13 +65,14 @@ class Spellings:
     same queries as the Impressions and Search Console columns, so the panel never says "no impressions" beside 560.
     `queries` are the texts as Google sent them (for gsc_query_page, matched by text), `hashes` their md5 (query_hash)."""
 
-    def __init__(self, conn, site_id: int, keyword: str, start: date, end: date, _seen: tuple | None = None):
+    def __init__(self, conn, site_id: int, keyword: str, start: date, end: date, _seen: tuple | None = None, _by_key: dict | None = None):
         from seo.collectors.common import digest
 
         shared, seen = _seen or self.read(conn, site_id, start, end)
         self.shared = shared
         self.want = store.match_key(keyword, shared)
-        hit = [(h, q) for h, q in seen if self.matches(q)]
+        # `_by_key` (many): the same queries already sorted by their matching key, so a list of keywords reads them once.
+        hit = _by_key.get(self.want, ()) if _by_key is not None else [(h, q) for h, q in seen if self.matches(q)]
         self.queries = sorted(set(_variants(keyword)) | {q for _, q in hit})
         self.hashes = sorted({digest(v) for v in _variants(keyword)} | {h for h, _ in hit})
 
@@ -91,7 +92,10 @@ class Spellings:
     def many(cls, conn, site_id: int, keywords, start: date, end: date) -> dict:
         """{keyword: Spellings} for several keywords of one site, reading the queries once."""
         seen = cls.read(conn, site_id, start, end)
-        return {k: cls(conn, site_id, k, start, end, seen) for k in keywords}
+        by_key: dict = defaultdict(list)
+        for h, q in seen[1]:
+            by_key[store.match_key(q, seen[0])].append((h, q))
+        return {k: cls(conn, site_id, k, start, end, seen, by_key) for k in keywords}
 
     def matches(self, query: str) -> bool:
         return store.match_key(query, self.shared) == self.want
@@ -197,19 +201,6 @@ def _markers(conn, site_id: int, host: str, keyword: str, page_keys: set[str], s
             {"a": start, "b": end},
         ).mappings():
             bands.append({"kind": "google", "day": str(row["began"]), "end": str(row["ended"] or end), "text": row["name"], "url": row["url"], "rolling": row["ended"] is None})
-    if "traffic_boosts" in names:
-        for row in conn.execute(
-            text("SELECT id, url, keywords, started, ended, source FROM traffic_boosts WHERE site_id = :s AND started <= :b AND (ended IS NULL OR ended >= :a) ORDER BY started"),
-            {"s": site_id, "a": start, "b": end},
-        ).mappings():
-            import json
-
-            try:
-                words = json.loads(row["keywords"]) if isinstance(row["keywords"], str) else (row["keywords"] or [])
-            except ValueError:
-                words = []
-            if page_key(row["url"]) in page_keys or key in {store.clean_keyword(str(w)).casefold() for w in words}:
-                bands.append({"kind": "boost", "id": row["id"], "day": str(row["started"]), "end": str(row["ended"] or end), "text": row["source"] or "", "url": row["url"], "rolling": row["ended"] is None})
     # The same kind on the same day: one marker that says how many.
     folded: dict[tuple, dict] = {}
     for mark in marks:

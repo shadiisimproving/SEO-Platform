@@ -17,10 +17,11 @@ from seo.core import crypto
 from seo.core.errors import NotFound, Refused
 from seo.sources import credentials
 
-SOURCES = ("gsc", "ga4", "clarity", "bing", "yandex", "pagespeed")
+# Yandex Webmaster was removed (owner, 2026-12-24): its site_sources rows, key and yandex_query rows stay stored, unread and unseen.
+SOURCES = ("gsc", "ga4", "clarity", "bing", "pagespeed")
 GOOGLE_SOURCES = ("gsc", "ga4")
 # Keys kept once for the whole app, in the connections table with the search tools.
-APP_KEYS = {"bing": "Bing Webmaster", "yandex": "Yandex Webmaster", "pagespeed": "PageSpeed Insights", "openpagerank": "Open PageRank", "moz": "Moz", "cloudflare": "Cloudflare Radar", "indexnow": "IndexNow", "openrouter": "OpenRouter", "ahrefs": "Ahrefs", "firecrawl": "Firecrawl", "anthropic": "Anthropic", "brightdata_ai": "Bright Data AI scrapers", "semscraper": "Semscraper", "groq": "Groq", "instagram": "Instagram cookies"}
+APP_KEYS = {"bing": "Bing Webmaster", "pagespeed": "PageSpeed Insights", "openpagerank": "Open PageRank", "moz": "Moz", "cloudflare": "Cloudflare Radar", "indexnow": "IndexNow", "openrouter": "OpenRouter", "ahrefs": "Ahrefs", "firecrawl": "Firecrawl", "anthropic": "Anthropic", "brightdata_ai": "Bright Data AI scrapers", "semscraper": "Semscraper", "groq": "Groq", "instagram": "Instagram cookies"}
 
 
 def _iso(value) -> str | None:
@@ -192,7 +193,7 @@ def site_sources(engine: Engine, site_id: int | None = None) -> list[dict]:
     clause, values = ("WHERE site_id = :s", {"s": site_id}) if site_id is not None else ("", {})
     with engine.connect() as conn:
         rows = conn.execute(text(f"SELECT * FROM site_sources {clause} ORDER BY site_id, source"), values).mappings().all()
-    return [_source_row(row) for row in rows]
+    return [_source_row(row) for row in rows if row["source"] in SOURCES]  # never a source the app dropped
 
 
 def save_site_source(engine: Engine, site_id, source, body: dict, key_path=None) -> dict:
@@ -311,8 +312,6 @@ def test_app_key(engine: Engine, source: str) -> dict:
     try:
         if source == "bing":
             http.request("GET", "https://ssl.bing.com/webmaster/api.svc/json/GetUserSites", tool, params={"apikey": key})
-        elif source == "yandex":
-            http.request("GET", "https://api.webmaster.yandex.net/v4/user", tool, headers={"Authorization": f"OAuth {key}"})
         elif source == "pagespeed":
             http.request("GET", "https://www.googleapis.com/pagespeedonline/v5/runPagespeed", tool, timeout=120, params={"url": "https://example.com/", "category": "best-practices", "key": key})
         elif source == "openpagerank":

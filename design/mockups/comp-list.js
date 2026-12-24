@@ -168,7 +168,7 @@
     const q = TP.state(PAGES.list).q, found = rows.filter((c) => TP.matches(PAGES.list, c.display, c.host)), page = TP.view(PAGES.list, found);
     const search = rows.length >= FIND_FROM || q ? `<div class="cp-tools cl-tools">${TP.search(PAGES.list, t("Find a competitor"))}</div>` : "";
     return `<section class="tool-band cl-band" aria-label="${attr("My competitors")}">
-        <p>${many(rows.length, "Watching {n} competitor for {site}.", "Watching {n} competitors for {site}.", { site: `<span class="mono">${esc(site)}</span>` })}</p>
+        <p>${many(rows.length, "Watching {n} competitor for {site}.", "Watching {n} competitors for {site}.", { site: `<span class="mono">${esc(site)}</span>` })} ${COMP.checkedWords?.(rows, list.readLimit) ?? ""}</p>
         <button class="btn btn-main" id="cl-add-open">${icon("plus")}${t("Add a competitor")}</button>
       </section>
       ${search}${found.length ? `<div class="cl-pages"><div class="table-wrap"><table class="data" id="cl-table">
@@ -271,11 +271,27 @@
     UI.openPanel(`${UI.panelHead(t("Add competitors"), sub)}
       <form class="panel-body" id="cl-add-form" novalidate>
         ${picker}
+        ${findWay()}
         <label class="field"><span>${t("Website addresses")} <span class="req">*</span></span><textarea class="input mono cl-paste-box" id="cl-add-address" rows="6" dir="ltr" autocomplete="off" spellcheck="false" placeholder="https://rival-one.example\nrival-two.example" data-autofocus aria-describedby="cl-add-help cl-add-error cl-add-result"></textarea><div class="help" id="cl-add-help">${esc(fill("One per line, or a spreadsheet column. Up to {n}.", { n: ADD_AT_MOST }))} <strong id="cl-add-count" aria-live="polite"></strong></div><div id="cl-add-error"></div></label>
         <div id="cl-add-result"></div>
         <p class="help">${t("Respects each site's rules for bots.")}${UI.tip("The app reads public pages slowly and follows each site's rules for automated visitors. If a site says no, it says so here and doesn't try to get past it.")}</p>
       </form>
       <div class="panel-foot"><button class="btn btn-main" id="cl-add-save">${t("Add")}</button><button class="btn" data-discard-panel>${t("Cancel")}</button></div>`, opener, { key: `cl-add|${COMP.siteId}`, reopen: () => openAdd(opener), after: paintAddCount });
+  }
+
+  /* Find competitors is reached from here since the Competitors screen lost its tab row (2026-12-24, the owner): the app's
+     own suggestions, one press from Add a competitor. The count is the domains first seen this week, as the tab showed. */
+  function findWay() {
+    if (!COMP.tabs.some((x) => x.id === "find") || document.documentElement.dataset.brand !== "ocean") return "";
+    const n = COMP.siteId === COMP.ALL ? 0 : findTab.badge();
+    return `<div class="cl-add-find"><span class="small sec">${t("Not sure who they are? The app suggests sites that rank on your keywords.")}</span><button type="button" class="btn btn-small" data-cl-add-find>${icon("target")}${t("Find competitors")}${n ? `<span class="n-badge">${UI.num(n)}</span>` : ""}</button></div>`;
+  }
+  function openFindFromAdd() {
+    const picked = Number(UI.$("#cl-add-site")?.value) || null; // All my sites: the panel asks which site
+    UI.closePanel();
+    if (COMP.siteId !== COMP.ALL || !picked) { COMP.open("find"); return; }
+    COMP.open("find", {}, picked);
+    UI.toast(fill("Now showing {site} across the app", { site: COMP.site()?.host || "" }), { kind: "info", undo: () => { COMP.useSite(COMP.ALL); UI.render(); }, undoLabel: t("Back to All sites") });
   }
 
   function paintAddCount() {
@@ -296,7 +312,8 @@
         refreshHere();
       } catch (err) { fail(err); }
     };
-    const el = UI.toast(fill("{host} added.", { host: name }), { undo });
+    // One more than the 10 a website has checked is added switched off (tracking.MAX_READ): the server's words say so.
+    const el = UI.toast(made.tracking === "off" && made.message ? `${name}: ${t(made.message)}` : fill("{host} added.", { host: name }), made.tracking === "off" ? { undo, kind: "info" } : { undo });
     const button = document.createElement("button");
     button.className = "link-btn";
     button.textContent = t("Open");
@@ -313,7 +330,9 @@
         refreshHere();
       } catch (err) { fail(err); refreshHere(); }
     };
-    UI.toast(`${many(added.length, "{n} competitor added.", "{n} competitors added.")}${extra ? ` ${extra}` : ""}`, { undo });
+    const off = added.filter((made) => made.tracking === "off").length;
+    const offNote = off ? ` ${many(off, "{n} was added switched off: 10 are already checked.", "{n} were added switched off: 10 are already checked.")}` : "";
+    UI.toast(`${many(added.length, "{n} competitor added.", "{n} competitors added.")}${offNote}${extra ? ` ${extra}` : ""}`, { undo });
   }
 
   async function submitAdd() {
@@ -758,7 +777,9 @@
     const ofKind = (x, list) => (x[2] ? list.filter((e) => x[2].includes(e.kind)) : list);
     const searched = inPeriod.filter((e) => TP.matches(PAGES.timeline, e.keyword, e.url, e.page?.title, e.title, t(KINDS[e.kind]?.[1] || "")));
     const chips = `<div class="chips" role="group" aria-label="${attr("Filter the timeline")}">${TIMELINE_FILTERS.filter((x) => x[0] === "all" || x[0] === view.filter || ofKind(x, searched).length > 0).map((x) => `<button class="chip" data-cl-tl="${x[0]}" aria-pressed="${view.filter === x[0]}">${esc(tag(x[1]))}<b>${UI.num(ofKind(x, searched).length)}</b></button>`).join("")}</div>`;
-    const period = `<div class="seg cl-tl-period" role="group" aria-label="${attr("Period")}">${TL_PERIODS.map(([n, w]) => `<button type="button" data-cl-tl-days="${n}" aria-pressed="${days === n}">${esc(t(w))}</button>`).join("")}</div>`;
+    // Hidden when it would change nothing: every change they have is inside the shortest period.
+    const shortest = Date.now() - TL_PERIODS[0][0] * 86400000;
+    const period = !days && every.every((e) => new Date(e.at).getTime() >= shortest) ? "" : `<div class="seg cl-tl-period" role="group" aria-label="${attr("Period")}">${TL_PERIODS.map(([n, w]) => `<button type="button" data-cl-tl-days="${n}" aria-pressed="${days === n}">${esc(t(w))}</button>`).join("")}</div>`;
     const search = every.length >= FIND_FROM || TP.state(PAGES.timeline).q ? TP.search(PAGES.timeline, t("Search pages, keywords, titles")) : "";
     const tools = `<div class="cp-tools cl-tl-tools">${search}${period}</div>${chips}`;
     const shown = ofKind(filter, searched);
@@ -797,18 +818,37 @@
     });
   };
 
+  /* The keywords in each choice. The search narrows every group, so each count says what that choice holds.
+     One row per keyword by default, the one the header counts (profile.py "counted"), so the tab and the header agree. */
+  function keywordGroups(p) {
+    const found = (k) => TP.matches(PAGES.keywords, k.keyword);
+    const listed = p.keywords.filter(found).filter((k) => view.kwAll || k.counted !== false);
+    return { shared: listed.filter((k) => k.status === "shared"), theirs_only: listed.filter((k) => k.status === "theirs_only"), mine_only: listed.filter((k) => k.status === "mine_only"), past: (p.past_keywords || []).filter(found) };
+  }
+  /* The row of choices over the keyword list. Since the profile has four tabs (2026-12-24) it ends with AI Overviews and
+     Questions, which were tabs: comp-profile-tabs.js shows that part instead of the list (COMP.profileTabs.kwView()).
+     With nothing to choose between (no keyword list, never checked, or not tracked for keywords) the four choices are one
+     word, Keywords, so the two other parts stay reachable. */
+  const KW_PARTS = [["ai", "AI Overviews"], ["questions", "Questions"]];
+  function keywordsSeg(p, unknown = COMP.profileTabs?.keywordsWhy?.() ?? "", groups = keywordGroups(p)) {
+    const part = COMP.profileTabs?.kwView?.() || "list";
+    const off = Boolean(p.tracking && p.tracking !== "on");
+    const bare = off || (unknown && !p.keywords.length && !(p.past_keywords || []).length);
+    const choices = bare ? `<button type="button" data-cl-kw="${view.kw}" aria-pressed="${part === "list"}">${t("Keywords")}</button>`
+      : [["shared", "Shared"], ["theirs_only", "Only them", "them"], ["mine_only", "Only you", "you"], ["past", "Past"]].map(([id, word, who]) => `<button type="button" data-cl-kw="${id}" aria-pressed="${part === "list" && view.kw === id}">${who ? COMP.who(who, null, t(word)) : t(word)}${unknown ? "" : ` <span class="tabular muted">${UI.num(groups[id].length)}</span>`}</button>`).join("");
+    const parts = COMP.profileTabs?.kwView ? KW_PARTS.map(([id, word]) => `<button type="button" class="cl-seg-part" data-pt-kwview="${id}" aria-pressed="${part === id}">${t(word)}</button>`).join("") : "";
+    return `<div class="seg cl-seg" role="group" aria-label="${attr("Which keywords")}">${choices}${parts}</div>`;
+  }
+
   /* `unknown` is the reason this site's keyword numbers aren't known (no list, or never checked): then no counts, and one line that says why. */
   function keywordsBody(p, unknown = COMP.profileTabs?.keywordsWhy?.() ?? "") {
-    // The search narrows every group, so each count says what that choice holds.
-    const q = TP.state(PAGES.keywords).q, found = (k) => TP.matches(PAGES.keywords, k.keyword);
+    const q = TP.state(PAGES.keywords).q;
     const everyKeyword = p.keywords.length + (p.past_keywords || []).length;
-    // One row per keyword by default, the one the header counts (profile.py "counted"), so the tab and the header agree.
     // The other search engines' checks of the same keywords stay one click away ("Other engines' checks").
     const others = p.keywords.filter((k) => k.counted === false).length;
-    const listed = p.keywords.filter(found).filter((k) => view.kwAll || k.counted !== false);
-    const groups = { shared: listed.filter((k) => k.status === "shared"), theirs_only: listed.filter((k) => k.status === "theirs_only"), mine_only: listed.filter((k) => k.status === "mine_only"), past: (p.past_keywords || []).filter(found) };
-    const seg = `<div class="seg cl-seg" role="group" aria-label="${attr("Which keywords")}">${[["shared", "Shared"], ["theirs_only", "Only them", "them"], ["mine_only", "Only you", "you"], ["past", "Past"]].map(([id, word, who]) => `<button data-cl-kw="${id}" aria-pressed="${view.kw === id}">${who ? COMP.who(who, null, t(word)) : t(word)}${unknown ? "" : ` <span class="tabular muted">${UI.num(groups[id].length)}</span>`}</button>`).join("")}</div>`;
-    if (unknown && !p.keywords.length && !(p.past_keywords || []).length) return `<p class="cl-none small sec" data-cl-kw-unknown>${esc(unknown)}</p>`; // nothing to choose between yet, so no Shared / Only them buttons
+    const groups = keywordGroups(p);
+    const seg = keywordsSeg(p, unknown, groups);
+    if (unknown && !p.keywords.length && !(p.past_keywords || []).length) return `${COMP.profileTabs?.kwView ? seg : ""}<p class="cl-none small sec" data-cl-kw-unknown>${esc(unknown)}</p>`; // nothing to choose between yet, so no Shared / Only them buttons
     const allBtn = others ? `<button type="button" class="link-btn cl-kw-engines" data-cl-kw-engines aria-pressed="${Boolean(view.kwAll)}">${esc(view.kwAll ? t("One row per keyword") : fill("Other engines' checks too ({n})", { n: UI.num(others) }))}</button>` : "";
     const search = everyKeyword >= FIND_FROM || q || allBtn ? `<div class="cp-tools cl-tools">${everyKeyword >= FIND_FROM || q ? TP.search(PAGES.keywords, t("Search keywords")) : ""}${allBtn}</div>` : "";
     const rows = groups[view.kw] || [];
@@ -953,7 +993,7 @@
   function openTrackMenu(button) {
     const p = view.data;
     if (!p) return;
-    UI.popover(button, `<div class="cs-menu" role="menu" aria-label="${attr("Tracking")}"><p class="cs-menu-lab">${t("Tracking")}</p>${COMP.trackingSwitch?.(p) ?? ""}</div>`, "cs-menu-pop");
+    UI.popover(button, `<div class="cs-menu" role="menu" aria-label="${attr("Tracking")}"><p class="cs-menu-lab">${t("Tracking")} ${COMP.checkedWords?.(list.rows, list.readLimit) ?? ""}</p>${COMP.trackingSwitch?.(p) ?? ""}</div>`, "cs-menu-pop");
   }
   function openMoreMenu(button) {
     const p = view.data;
@@ -976,7 +1016,7 @@
             ${UI.relatedTag?.({ host: "", item: { kind: "competitor", ref: p.id }, label: p.host }) ?? ""}
             <p class="small sec cl-head-meta" data-tip="${esc(`${howAdded(p.source)} · ${fill("added {when}", { when: COMP.ago(p.added_at) })}`)}">${COMP.siteId === COMP.ALL ? `${esc(fill("compared with {site}", { site: p.site?.host || "" }))} · ` : ""}<span id="cl-watch-state" class="cl-head-watch">${watchArea(p)}</span></p>
           </div>
-          <div class="cl-head-acts">${COMP.notes?.button?.([{ label: p.display || p.host, icon: "crosshair", where: { scope: "competitor", competitorId: p.id, siteId: COMP.siteId } }]) ?? ""}${simpleHead ? `<button type="button" class="icon-btn cl-more-btn" data-cl-more="${p.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${attr("More")}" data-tip="${attr("Refresh data and Remove")}">${icon("ellipsis")}</button>` : `<button class="btn" data-cl-read="${p.id}" ${crawling(p.crawl) ? "disabled" : ""} ${paused(p) ? "hidden" : ""}>${icon("refresh-cw")}${t("Refresh data")}</button><button class="btn btn-ghost" data-cl-remove="${p.id}">${icon("trash-2")}${t("Remove")}</button>`}</div>
+          <div class="cl-head-acts">${COMP.profileTabs && COMP.tabs.some((x) => x.id === "pairs") ? `<button type="button" class="btn cl-pairs-btn" data-cl-pairs="${p.id}" data-tip="${attr("Your pages against theirs, side by side")}">${icon("columns-3")}<span>${t("Page vs page")}</span></button>` : ""}${COMP.notes?.button?.([{ label: p.display || p.host, icon: "crosshair", where: { scope: "competitor", competitorId: p.id, siteId: COMP.siteId } }]) ?? ""}${simpleHead ? `<button type="button" class="icon-btn cl-more-btn" data-cl-more="${p.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${attr("More")}" data-tip="${attr("Refresh data and Remove")}">${icon("ellipsis")}</button>` : `<button class="btn" data-cl-read="${p.id}" ${crawling(p.crawl) ? "disabled" : ""} ${paused(p) ? "hidden" : ""}>${icon("refresh-cw")}${t("Refresh data")}</button><button class="btn btn-ghost" data-cl-remove="${p.id}">${icon("trash-2")}${t("Remove")}</button>`}</div>
         </div>
         <div id="cl-head-note">${headNote(p)}</div>
         ${COMP.profileTabs?.headBlock?.(p, view.insights) ?? ""}
@@ -986,6 +1026,7 @@
   /* What the tabs in comp-profile-tabs.js borrow from here: the keyword table and the timeline stay in this file. */
   const profileParts = {
     keywordsBody: (p) => keywordsBody(p),
+    keywordsSeg: (p) => keywordsSeg(p),
     timelineBody: (p) => timelineBody(p),
     showKeywords: (kind) => { view.kw = kind; view.sort = { key: "keyword", dir: 1 }; TP.reset(PAGES.keywords); },
   };
@@ -1042,6 +1083,9 @@
   const listTab = {
     id: "list", order: 10, label: "My competitors", icon: "crosshair", hidden: true, // merged into Competitors (comp-summary.js) on 2026-11-09; this tab only draws the profile
     competitorId: null,
+    /* The open competitor's tab, in the address: a reload keeps it (comp-profile-tabs.js). */
+    address: () => (listTab.competitorId ? COMP.profileTabs?.address?.() || {} : {}),
+    fromAddress: (q) => COMP.profileTabs?.fromAddress?.(q),
     init(helpers) {
       UI = helpers; bindEvents();
       TP.on(PAGES.list, () => COMP.paint()); // another page, another size or a search; the helper keeps the focus
@@ -1064,6 +1108,7 @@
       }
       if (site !== COMP.siteId || listTab.competitorId !== id) return;
       list.rows = answer.competitors;
+      list.readLimit = answer.checked?.limit;
       list.site = site;
       if (found) { find.data = found; find.site = site; }
       if (!detail) listTab.competitorId = null;
@@ -1626,6 +1671,7 @@
       // My competitors
       if (hit("#cl-add-open")) { openAdd(hit("#cl-add-open")); return; }
       if (hit("#cl-add-save")) { submitAdd(); return; }
+      if (hit("[data-cl-add-find]")) { openFindFromAdd(); pending = () => UI.$("[data-cl-upload]")?.focus({ preventScroll: true }); return; }
       if (hit("[data-cl-go-find]")) { COMP.open("find"); pending = () => UI.$("[data-cl-upload]")?.focus({ preventScroll: true }); return; }
       if ((el = hit("[data-cl-remove-yes]"))) { const id = Number(el.dataset.clRemoveYes); UI.$("#dlg").close(); hold(); removeNow(id); return; }
       if ((el = hit("[data-cl-remove]"))) { confirmRemove(Number(el.dataset.clRemove)); return; }
@@ -1676,6 +1722,9 @@
         return;
       }
       if ((el = hit("[data-cl-pair]"))) { COMP.open("pairs", { openPairId: Number(el.dataset.clPair) }); return; }
+      // Page vs page for the competitor on screen: the Page vs page view, on this competitor (comp-pairs.js). The site is
+      // named, so a profile opened from All my sites carries its own site over.
+      if ((el = hit("[data-cl-pairs]"))) { COMP.pairsAgainst?.(Number(el.dataset.clPairs)); COMP.open("pairs", {}, typeof COMP.siteId === "number" ? COMP.siteId : undefined); return; }
 
       // Find competitors
       if ((el = hit("[data-cl-upload]"))) { openUpload(el); return; }
@@ -2032,6 +2081,12 @@
   COMP.sampleWrite("POST keywords/refresh", (match, body) => sampleRefresh(body));
 
   // ---- French ------------------------------------------------------------------------------------------------------
+  // Four profile tabs and no tab row on the Competitors screen (24 Dec).
+  Object.assign(window.FR, {
+    "Not sure who they are? The app suggests sites that rank on your keywords.": "Vous ne savez pas qui ils sont ? L'app propose les sites qui se classent sur vos mots-clés.",
+    "Your pages against theirs, side by side": "Vos pages face aux leurs, côte à côte",
+  });
+
   Object.assign(window.FR, {
     "Added|change": "Ajoutée", "Removed|change": "Retirée", "Changed|change": "Modifiée", "Moved|change": "Déplacée", "Moved up|change": "Monte", "Moved down|change": "Descend",
     "Now cited in the AI Overview": "Désormais cité dans l'aperçu IA", "No longer cited in the AI Overview": "Plus cité dans l'aperçu IA",

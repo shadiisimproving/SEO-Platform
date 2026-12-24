@@ -61,7 +61,10 @@ html[data-brand="ocean"] :is(table.data, table.mini):not(#tb) > tbody > tr > td 
   /* A tick box column is just wide enough for its box; the name follows close. */
   html[data-brand="ocean"] table.data:not(#tb) > :is(thead, tbody) > tr > :is(.tt-pick, .chk-cell, .tt-own-pick, .ov-pick-col) { width: calc(var(--tb-edge) + 16px + 10px); padding-right: 10px; box-sizing: border-box; }
   /* The heading sticks under the head bar while the page scrolls past the table. */
-  html[data-brand="ocean"] table.data:not(#tb) > thead > tr > th { position: sticky; top: calc(var(--topbar-h, 62px) + 6px); z-index: 5; }
+  /* A table inside a box that scrolls by itself (sideways on a narrow window, or a long list held to the window's height)
+     sticks to that box, so the head bar's height must not be added or the titles sit on top of the first rows.
+     ocean-sticky.js sets --th-top to 0 on those tables. */
+  html[data-brand="ocean"] table.data:not(#tb) > thead > tr > th { position: sticky; top: var(--th-top, calc(var(--topbar-h, 62px) + 6px)); z-index: 5; }
   /* Inside a box that scrolls by itself, it sticks to the top of that box. */
   html[data-brand="ocean"] :is(.cbx-table, .ow-table .table-wrap, .clean-table-wrap, .bulk-table-wrap, .ca-wrap) table:not(#tb) > thead > tr > th { top: 0; }
 }

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import math
 import re
+from functools import lru_cache
 from dataclasses import dataclass, field
 from typing import Mapping
 
@@ -425,6 +426,7 @@ def clean_csv(data: bytes, known: Mapping[str, str] | None = None, *, need_spam:
     )
 
 
+@lru_cache(maxsize=1024)
 def scale_of(label: str | None) -> str:
     """Whose scale a score is on, as one key: "Authority Score (SEMrush)" and a typed "SEMrush" are both "semrush".
 

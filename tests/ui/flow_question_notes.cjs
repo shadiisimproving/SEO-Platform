@@ -3,6 +3,7 @@
 //   DB_NAME_TEST=test_x_test .venv/bin/python tests/ui/app_server.py --port 8297
 //   node tests/ui/flow_question_notes.cjs http://127.0.0.1:8297/
 const { open } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const fs = require("fs");
 const path = require("path");
 const BASE = process.argv[2] || "http://127.0.0.1:8297/";
@@ -40,7 +41,7 @@ function reshape(d, host) {
     await page.goto("about:blank"); await page.goto(BASE + "#competitors/list"); await settle(1500);
     if (await page.$("#comp-site")) { await page.selectOption("#comp-site", String(site.id)); await settle(); }
     await page.click(`[data-cs-open="${one.id}"]`); await settle(1500);
-    await page.click(`[data-pt-tab="${tab}"]`); await settle();
+    await openProfileTab(page, tab); await settle();
   };
   const card = (name) => page.locator("section.card", { hasText: name }).first();
 
@@ -93,7 +94,7 @@ function reshape(d, host) {
   await page.screenshot({ path: OUT + "5-note-open.png" });
   await page.keyboard.press("Escape"); await settle(300);
 
-  await openProfile("activity");
+  await openProfile("site"); // 2026-12-24: the age card moved from Activity to Pages, Their site (four tabs)
   const age = card("How old their site is"), text = await age.innerText();
   check("the age card has four figures", (await age.locator(".pt-fig").count()) === 4, text.slice(0, 120));
   check("a column for each year", (await age.locator(".pt-years li").count()) === 7);
@@ -104,7 +105,7 @@ function reshape(d, host) {
   await page.setViewportSize({ width: 390, height: 800 }); await settle(500);
   check("no sideways scroll on a phone", await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await age.screenshot({ path: OUT + "7-age-phone.png" });
-  await page.click('[data-pt-tab="questions"]'); await settle();
+  await openProfileTab(page, "questions"); await settle();
   await page.locator("#pt-questions > li").first().screenshot({ path: OUT + "8-row-phone.png" });
   check("no sideways scroll on the rows", await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 

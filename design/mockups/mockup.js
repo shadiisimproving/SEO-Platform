@@ -34,7 +34,7 @@
 
   const state = {
     look: validLook(params.get("look")) || validLook(store.get("look")) || "clear",
-    theme: params.get("theme") || store.get("theme") || "light",
+    theme: "light", // dark mode was removed (owner, 2026-12-24: "remove it not needed"); a saved "dark" is ignored
     lang: params.get("lang") || store.get("lang") || "en",
     firstRun: params.get("data") === "first" || Boolean(window.BOOT && !window.BOOT.sites.length), served: Boolean(window.BOOT),
     route: "today", site: "all", rng: null, // the one date range of the app: UI.range below
@@ -64,7 +64,7 @@
     return `<span class="status ${map[sev][1]}">${icon(map[sev][0])}${esc(word)}</span>`;
   };
   // Logos are copied into the project, so nothing loads from outside.
-  const LOGOS = { google: "google.svg", googleads: "googleads.svg", duckduckgo: "duckduckgo.png", bing: "bing.svg", yandex: "yandex.png", "Bright Data": "brightdata.png", SerpApi: "serpapi.png", HasData: "hasdata.png", Searlo: "searlo.png", Semscraper: "semscraper.png", semscraper: "semscraper.png", "DuckDuckGo direct": "duckduckgo.png", SearXNG: "searxng.svg", clarity: "clarity.png", analytics: "analytics.svg", openpagerank: "openpagerank.png", searchconsole: "searchconsole.png", pagespeed: "pagespeed.png", moz: "moz.png", cloudflare: "cloudflare.png", commoncrawl: "commoncrawl.jpg", indexnow: "indexnow.png", openrouter: "openrouter.png", ahrefs: "ahrefs.png", firecrawl: "firecrawl.png", anthropic: "anthropic.png", x: "x.svg", linkedin: "linkedin.svg" };
+  const LOGOS = { google: "google.svg", googleads: "googleads.svg", duckduckgo: "duckduckgo.png", bing: "bing.svg", "Bright Data": "brightdata.png", SerpApi: "serpapi.png", HasData: "hasdata.png", Searlo: "searlo.png", Semscraper: "semscraper.png", semscraper: "semscraper.png", "DuckDuckGo direct": "duckduckgo.png", SearXNG: "searxng.svg", clarity: "clarity.png", analytics: "analytics.svg", openpagerank: "openpagerank.png", searchconsole: "searchconsole.png", pagespeed: "pagespeed.png", moz: "moz.png", cloudflare: "cloudflare.png", commoncrawl: "commoncrawl.jpg", indexnow: "indexnow.png", openrouter: "openrouter.png", ahrefs: "ahrefs.png", firecrawl: "firecrawl.png", anthropic: "anthropic.png", x: "x.svg", linkedin: "linkedin.svg" };
   const logo = (name, size = 18, cls = "") => (LOGOS[name]
     ? `<img class="logo ${cls}" src="logos/${LOGOS[name]}" alt="" width="${size}" height="${size}">`
     : `<span class="logo ${cls}" style="width:${size}px;height:${size}px" aria-hidden="true">${name === "Browser on this Mac" ? icon("globe") : esc(String(name || "?")[0].toUpperCase())}</span>`);
@@ -335,7 +335,6 @@
     const user = me(), dark = state.theme === "dark", fr = state.lang === "fr";
     const who = user ? `<div class="acct-who"><div class="t" dir="auto">${esc(user.name)}</div><div class="s muted" dir="auto">${esc(user.email || "")}</div></div><hr>` : "";
     return `${who}<button data-go="settings">${icon("settings")}${t("Settings")}</button>
-      <button data-mock="theme" data-v="${dark ? "light" : "dark"}">${icon(dark ? "sun" : "moon")}${t(dark ? "Light mode" : "Dark mode")}</button>
       ${window.NEWMENU && !window.NEWMENU.designOn() ? `<button data-design="new">${icon("layout-dashboard")}${t("Use the new design")}</button>` : ""}
       <button data-mock="lang" data-v="${fr ? "en" : "fr"}" lang="${fr ? "en" : "fr"}">${icon("languages")}${fr ? "English" : "Français"}</button>
       ${user ? `<hr><button data-lv-signout title="${esc(t("Signs you out on every device"))}">${icon("log-out")}${t("Sign out everywhere")}</button>` : ""}`;
@@ -767,8 +766,8 @@
   }
 
   // ---- Keywords ---------------------------------------------------------------
-  const ENGINES = [["google", "Google"], ["bing", "Bing"], ["yandex", "Yandex"]];
-  const OWN_TOOL = { google: "Search Console", bing: "Bing Webmaster", yandex: "Yandex Webmaster" };
+  const ENGINES = [["google", "Google"], ["bing", "Bing"]];
+  const OWN_TOOL = { google: "Search Console", bing: "Bing Webmaster" };
   const SAME_ON_2 = new Set(["coût de la vie séville", "visa séville prix"]);
   const engineOf = () => (state.engine === "all" ? "google" : state.engine);
 
@@ -1292,10 +1291,9 @@
       <button class="tab" role="tab" data-bl-section="todo" aria-selected="${section === "todo"}">${icon("clock")}${t("To do")} <span class="muted">${state.firstRun ? 0 : window.LinkTodo.count()}</span></button>
       <button class="tab" role="tab" data-bl-section="done" aria-selected="${section === "done"}">${icon("circle-check")}${t("Done")} <span class="muted">${state.firstRun ? 0 : siteLinks().filter((b) => b.status !== "planned").length}</span></button>
       <button class="tab" role="tab" data-bl-section="bought" aria-selected="${section === "bought"}">${icon("link-2")}${t("Bought links")}</button>
-      <button class="tab" role="tab" data-bl-section="boost" aria-selected="${section === "boost"}">${icon("megaphone")}${t("Boost URL")}</button>
     </div>`;
     if (state.firstRun) {
-      return topbar(title, sub, main) + `<div class="content page-enter">${sections}${section === "consideration" ? considerationBody() : section === "todo" ? window.LinkTodo.body() : section === "bought" ? window.BoughtLinks.body() : section === "boost" ? window.BoughtLinks.boostBody() : `<div class="table-wrap"><div class="empty"><h3>${t("No backlinks yet")}</h3><p>${t("Log your links, or import a CSV.")}${window.UI.tip("A Google Sheet can be exported as CSV.")}</p><span class="bl-tools"><button class="btn" id="bulk-open">${icon("list-plus")}${t("Import CSV")}</button><button class="btn" id="gsc-open">${icon("search")}${t("Import from Search Console")}</button></span></div></div>`}</div>`;
+      return topbar(title, sub, main) + `<div class="content page-enter">${sections}${section === "consideration" ? considerationBody() : section === "todo" ? window.LinkTodo.body() : section === "bought" ? window.BoughtLinks.body() : `<div class="table-wrap"><div class="empty"><h3>${t("No backlinks yet")}</h3><p>${t("Log your links, or import a CSV.")}${window.UI.tip("A Google Sheet can be exported as CSV.")}</p><span class="bl-tools"><button class="btn" id="bulk-open">${icon("list-plus")}${t("Import CSV")}</button><button class="btn" id="gsc-open">${icon("search")}${t("Import from Search Console")}</button></span></div></div>`}</div>`;
     }
     const all = siteLinks().filter((b) => b.status !== "planned"); // not built yet, so it's in To do and never counts in the cards
     const real = all;
@@ -1358,7 +1356,7 @@
         ${bl.server ? tile(t("Leads"), visitsKnown ? cnt(leads) : "—", visitsKnown ? `<span class="ab">${t("Last 12 months")}</span>` : `<span class="ab">${t("GA4 not connected")}</span>`, { ic: "users" }) : tile(t("Leads"), cnt(leads), delta(1), { ic: "users", line: [1, 1, 2, 2, 3, 3, 3, 4] })}
       </section>
       ${sections}
-      ${section === "consideration" ? considerationBody() : section === "todo" ? window.LinkTodo.body() : section === "bought" ? window.BoughtLinks.body() : section === "boost" ? window.BoughtLinks.boostBody() : `<div class="tabs" role="tablist" aria-label="${t("Backlinks")}">${tabs.map(([id, label, n]) => `<button class="tab" role="tab" data-bl-tab="${id}" aria-selected="${state.blTab === id}">${t(label)} <span class="muted">${n}</span></button>`).join("")}</div>
+      ${section === "consideration" ? considerationBody() : section === "todo" ? window.LinkTodo.body() : section === "bought" ? window.BoughtLinks.body() : `<div class="tabs" role="tablist" aria-label="${t("Backlinks")}">${tabs.map(([id, label, n]) => `<button class="tab" role="tab" data-bl-tab="${id}" aria-selected="${state.blTab === id}">${t(label)} <span class="muted">${n}</span></button>`).join("")}</div>
       ${body}`}</div>`;
   }
 
@@ -2009,9 +2007,9 @@
     // In the new menu a Competitors tab can live under Keywords or Links: the tab's own name, as the menu shows it
     // ("Link gaps", not "Competitors"; full-app test 2026-11-26).
     const movedTab = state.route === "competitors" && window.NEWMENU?.on?.() && window.NEWMENU.isMoved?.(window.COMP?.tab)
-      ? window.NEWMENU.AREAS.flatMap((a) => a.tabs || []).find(([, r, c]) => r === "competitors" && c === window.COMP.tab)?.[0] : null;
+      ? window.NEWMENU.AREAS.flatMap((a) => [...(a.tabs || []), ...(a.inside || [])]).find(([, r, c]) => r === "competitors" && c === window.COMP.tab)?.[0] : null;
     const dashArea = window.AreaDash?.areaOfRoute?.(state.route); // an area's Dashboard tab: "Traffic · Dashboard"
-    document.title = `${state.route === "settings" ? t("Settings") : dashArea ? `${t(window.AreaDash.AREAS[dashArea].label)} · ${t("Dashboard")}` : t(movedTab || window.NEWMENU?.tabName?.(state.route) || NAV.find((n) => n.id === state.route)?.label || "Today")} · SEO Command Center`;
+    document.title = `${state.route === "settings" ? t("Settings") : dashArea && !window.NEWMENU?.tabName?.(state.route) ? `${t(window.AreaDash.AREAS[dashArea].label)} · ${t("Dashboard")}` : t(movedTab || window.NEWMENU?.tabName?.(state.route) || NAV.find((n) => n.id === state.route)?.label || "Today")} · SEO Command Center`;
     store.set("look", state.look); store.set("theme", state.theme); store.set("lang", state.lang);
     syncUrl();
     if (state.route === "today") refreshSetup();
@@ -2169,18 +2167,23 @@
     }
     if (route === "health" && ["test", "links", "uptime", "audit"].includes(rest[0])) state.healthTab = rest[0];
     if (route === "backlinks") {
-      if (["consideration", "todo", "bought", "boost"].includes(rest[0])) state.blSection = rest[0];
+      if (["consideration", "todo", "bought"].includes(rest[0])) state.blSection = rest[0];
       else { state.blSection = "done"; if (["all", "mediators", "found"].includes(rest[0])) state.blTab = rest[0]; }
     }
     const q = new URLSearchParams(query);
     applySite(q.get("site"));
-    // Dates named in the address win over the ones kept in this browser, and are kept from now on.
+    // Dates named in the address show for this view only: nothing but the period buttons saves a period (owner, 2026-12-24).
+    // The app's own period is lent out (state.rngLoan) and comes back when another screen opens (today-view.js, link rules).
+    if (state.rngLoan && state.rngLoan.route !== route) { state.rng = state.rngLoan.kept; state.rngLoan = null; }
     if (q.get("from") || q.get("range") || q.get("cmp")) {
       const named = q.get("from") && q.get("to") ? { preset: "custom", from: q.get("from"), to: q.get("to") } : { preset: q.get("range") || state.rng.preset, from: state.rng.from, to: state.rng.to };
-      state.rng = cleanRange({ ...named, compare: q.get("cmp") || "prev", cfrom: q.get("cfrom") });
-      store.set("range", JSON.stringify(state.rng));
+      const asked = cleanRange({ ...named, compare: q.get("cmp") || "prev", cfrom: q.get("cfrom") });
+      if (JSON.stringify(asked) !== JSON.stringify(state.rng)) { state.rngLoan = { route, kept: state.rngLoan?.kept || state.rng }; state.rng = asked; }
     }
     applyScreenAddress(route, q);
+    // An address the app writes differently (#insights/6 becomes #insights once its panel is asked for) is replaced by the
+    // app's own, never followed by it as a new step: Back went to #insights/6 again, which wrote #insights again, for ever.
+    if (urlReady && location.hash !== urlNow()) replaceNext = true;
     return true;
   }
   /* Which site a screen with no site chosen shows: the last one used here, or the oldest, so a new empty site doesn't take over. */
@@ -3491,7 +3494,7 @@
   };
 
   // What each limit does when it runs out. Asked for: what refills, and what is one-time.
-  const RESETS = { google: "Daily", clarity: "Daily", bing: "Not published", yandex: "Not published", pagespeed: "Daily", openpagerank: "Monthly", brightdata: "Monthly, on the 1st", serpapi: "Monthly", hasdata: "Monthly", searlo: "Once only", "semscraper-serp": "Pay as you go", ddg: "Nothing to refill", searxng: "Nothing to refill", browser: "Nothing to refill", moz: "Monthly", googleads: "Daily", cloudflare: "Every 5 minutes", indexnow: "No fixed limit", openrouter: "Daily", commoncrawl: "New release about monthly", ahrefs: "Monthly, per your plan" };
+  const RESETS = { google: "Daily", clarity: "Daily", bing: "Not published", pagespeed: "Daily", openpagerank: "Monthly", serpapi: "Monthly", "semscraper-serp": "Pay as you go", ddg: "Nothing to refill", browser: "Nothing to refill", moz: "Monthly", googleads: "Daily", cloudflare: "Every 5 minutes", indexnow: "No fixed limit", openrouter: "Daily", commoncrawl: "New release about monthly", ahrefs: "Monthly, per your plan" };
 
   // The paid price shows once, under Price: a Limit that ends in ", then $1.50 per 1,000" leaves that part out.
   const reEsc = (text) => String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -3638,12 +3641,10 @@
       return `<li>${s.title ? `<b class="step-title">${esc(t(s.title))}</b>` : ""}${esc(t(s.text))}${s.code ? `<span class="copy-row"><code class="mono" dir="ltr">${esc(s.code)}</code><button type="button" class="btn btn-small" data-copy="${esc(s.code)}">${t("Copy")}</button></span>` : ""}${UI.stepLink(s)}</li>`;
     }).join("")}</ol>`;
     let fields = "";
-    if (c.auth === "key" || c.auth === "key+zone") fields = keyInput("conn-key", "API key", c.last4) + (c.auth === "key+zone" ? `<label class="field"><span>${t("Zone name")}</span><input class="input mono" spellcheck="false" autocapitalize="off" autocomplete="off" id="conn-zone" aria-describedby="conn-zone-help" value="${esc(c.zone ?? (c.status === "ok" ? "serp_api1" : ""))}"></label>
-      <p class="help" id="conn-zone-help" style="margin:-6px 0 12px">${t("Your SERP API's name, such as serp_api1.")}${UI.tip("In the control panel, open that SERP API: the zone name and the API key are on its Overview tab.")} <a class="ext-link" href="https://brightdata.com/cp/zones" target="_blank" rel="noopener noreferrer">${icon("external-link")}${t("My zones")}</a></p>` : "");
+    if (c.auth === "key") fields = keyInput("conn-key", "API key", c.last4);
     // Semscraper's rank tool shares the app's Semscraper key (Extras): one key, saved once, so no second field here.
     // The key box is right here (2026-12-04): sending people to Extras first left them on a panel with nothing to paste into.
     else if (c.auth === "app") fields = keyInput("conn-key", "Semscraper key", c.last4) + `<p class="help" style="margin:-6px 0 12px">${t("One key for the whole app: What AI says uses it too.")}</p>`;
-    else if (c.auth === "url") fields = `<label class="field"><span>${t("Address")}</span><input class="input mono" type="url" inputmode="url" spellcheck="false" autocapitalize="off" autocomplete="off" id="conn-url" data-key-input placeholder="https://"></label>`;
     else if (c.auth === "per-site") fields = perSiteBlock(c, keyInput);
     else if (c.auth === "browser") fields = `<label class="field"><span>${t("This Mac's country")}</span><select class="select" id="conn-country" style="width:100%">${countryOptions(c.country || "AE")}</select></label><p class="help" style="margin:-4px 0 12px">${t("Results count for this country only.")}${window.UI.tip("For any other country they stay on a separate line and are never mixed in.")}</p>`;
     else if (c.auth === "google") {
@@ -3944,7 +3945,7 @@
       if (c.auth === "google" && readRobotKey().bad) { syncRobotEmail(); $("#conn-json").focus(); return; }
       const typed = $$("[data-key-input]").filter((i) => !i.disabled).map((i) => i.value.trim()).filter(Boolean);
       // A tool that needs a key can't be connected without one, so a blank Save says so beside the field and never "saved".
-      if (["key", "key+zone", "url", "google"].includes(c.auth) && c.status === "off" && !typed.length) {
+      if (["key", "google"].includes(c.auth) && c.status === "off" && !typed.length) {
         const box = $("#conn-test-result");
         if (box) setHTML(box, `<span class="error" style="margin:0" role="alert">${icon("octagon-alert")}${t("Paste the key first.")}</span>`);
         const field = $$("[data-key-input]").find((i) => !i.disabled && i.offsetParent !== null);

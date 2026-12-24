@@ -173,17 +173,65 @@ def _pct(now, before) -> float | None:
 # ---- the numbers, read once per site and question -----------------------------------------------------
 
 
-class Days:
-    """Clicks, impressions and position for each day of a range, with brand clicks apart. One read, then any window is a sum."""
+class History:
+    """What Days reads, read once for a whole list of updates. The list asked the same site's Search Console history again
+    for each update: one pass over every search per update and site, 1.2 to 2.4 seconds of the card (2026-12-24).
+    Each update's Days then keeps only its own days, so its sums are the ones its own read gave."""
 
-    def __init__(self, scope: Scope, start: date, end: date, brand: list[str]):
+    def __init__(self, scope: Scope, brand: list[str]):
+        self.scope, self.brand_words = scope, brand
+        self._days: dict | None = None
+        self._brand: dict | None = None
+        self._brand_read = False
+
+    @property
+    def days(self) -> dict:
+        if self._days is None:
+            rows = self.scope.fetch(
+                "SELECT day, SUM(clicks) c, SUM(impressions) i, SUM(position * impressions) pw, SUM(CASE WHEN position IS NULL THEN 0 ELSE impressions END) pi "
+                "FROM gsc_daily WHERE site_id IN :sites GROUP BY day"
+            )
+            self._days = {r["day"]: (int(r["c"] or 0), int(r["i"] or 0), float(r["pw"] or 0), int(r["pi"] or 0)) for r in rows}
+        return self._days
+
+    @property
+    def brand(self) -> dict | None:
+        """Brand clicks per day over every stored day. None when a search is stored under two texts (rows saved before the
+        utf8mb4 conversion): which text a period shows then depends on its days, so each Days reads its own, as before."""
+        if not self._brand_read:
+            self._brand_read = True
+            # One text per search is checked by its checksum: MIN(query) beside MAX(query) took three times as long.
+            names = self.scope.fetch("SELECT query_hash, MAX(query) query, MIN(CRC32(query)) lo, MAX(CRC32(query)) hi FROM gsc_query WHERE site_id IN :sites GROUP BY query_hash")
+            if all(r["lo"] == r["hi"] for r in names):
+                hashes = [r["query_hash"] for r in names if search.is_brand(r["query"], self.brand_words)]
+                self._brand = {}
+                if hashes:
+                    statement = text("SELECT day, SUM(clicks) c FROM gsc_query WHERE site_id IN :sites AND query_hash IN :h GROUP BY day").bindparams(
+                        bindparam("sites", expanding=True), bindparam("h", expanding=True))
+                    with self.scope.engine.connect() as conn:
+                        self._brand = {r["day"]: int(r["c"] or 0) for r in conn.execute(statement, {"sites": self.scope.site_ids, "h": hashes}).mappings()}
+        return self._brand
+
+
+class Days:
+    """Clicks, impressions and position for each day of a range, with brand clicks apart. One read, then any window is a sum.
+    `history`: the same rows already read for every day (History), for a list of updates."""
+
+    def __init__(self, scope: Scope, start: date, end: date, brand: list[str], history: History | None = None):
         self.brand_on = bool(brand)
-        rows = scope.fetch(
-            "SELECT day, SUM(clicks) c, SUM(impressions) i, SUM(position * impressions) pw, SUM(CASE WHEN position IS NULL THEN 0 ELSE impressions END) pi "
-            "FROM gsc_daily WHERE site_id IN :sites AND day BETWEEN :a AND :b GROUP BY day", start, end,
-        )
-        self.days = {r["day"]: (int(r["c"] or 0), int(r["i"] or 0), float(r["pw"] or 0), int(r["pi"] or 0)) for r in rows}
         self.brand: dict[date, int] = {}
+        if history is not None and scope.site_ids:
+            self.days = {day: found for day, found in history.days.items() if start <= day <= end}
+            kept = history.brand if brand else {}
+            if kept is not None:
+                self.brand = {day: clicks for day, clicks in kept.items() if start <= day <= end}
+                return
+        else:
+            rows = scope.fetch(
+                "SELECT day, SUM(clicks) c, SUM(impressions) i, SUM(position * impressions) pw, SUM(CASE WHEN position IS NULL THEN 0 ELSE impressions END) pi "
+                "FROM gsc_daily WHERE site_id IN :sites AND day BETWEEN :a AND :b GROUP BY day", start, end,
+            )
+            self.days = {r["day"]: (int(r["c"] or 0), int(r["i"] or 0), float(r["pw"] or 0), int(r["pi"] or 0)) for r in rows}
         if brand:
             names = scope.fetch("SELECT query_hash, MAX(query) query FROM gsc_query WHERE site_id IN :sites AND day BETWEEN :a AND :b GROUP BY query_hash", start, end)
             hashes = [r["query_hash"] for r in names if search.is_brand(r["query"], brand)]
@@ -276,7 +324,8 @@ def _head(update: dict) -> dict:
     }
 
 
-def effect(scope: Scope, update: dict, last_final: date | None = None, first_day: date | None = None, brand: list[str] | None = None) -> dict:
+def effect(scope: Scope, update: dict, last_final: date | None = None, first_day: date | None = None, brand: list[str] | None = None,
+           history: History | None = None) -> dict:
     last_final = last_final or _last_final(scope)
     first_day = first_day if first_day is not None else _first_day(scope)
     brand = search.brand_words(scope) if brand is None else brand
@@ -287,7 +336,7 @@ def effect(scope: Scope, update: dict, last_final: date | None = None, first_day
     if first_day is None or first_day > span["before"][0]:
         return {**answer, "verdict": "no_data"}
     reach = _shift(span["before"], _step(span["days"]) * (NOISE_TRIES + 1))[0]
-    days = Days(scope, min(reach, span["before"][0] - timedelta(days=364)), last_final, brand)
+    days = Days(scope, min(reach, span["before"][0] - timedelta(days=364)), last_final, brand, history)
     before, after = days.window(span["before"]), days.window(span["after"])
     if before is None or after is None:
         return {**answer, "verdict": "no_data"}
@@ -325,14 +374,22 @@ def listing(engine: Engine, site, read: bool = True) -> dict:
         with engine.connect() as conn:
             hosts = dict(conn.execute(text("SELECT id, host FROM sites WHERE id IN :s").bindparams(bindparam("s", expanding=True)), {"s": scope.site_ids}).all())
     updates = []
+    # Each site's own period, brand words and history are the same for every update: read once, not once per update.
+    history = History(scope, brand)
+    each: dict[int, tuple] = {}
     for u in _updates(engine, since):
         if not many:
-            updates.append(effect(scope, u, last_final, first_day, brand))
+            updates.append(effect(scope, u, last_final, first_day, brand, history))
             continue
         # All my sites: one verdict per site, never the sites added together (one site's loss would hide in another's gain).
         per_site = []
         for site_id in scope.site_ids:
-            found = effect(Scope(engine, site_id, "2000-01-01", "2000-01-01"), u)
+            if site_id not in each:
+                one = Scope(engine, site_id, "2000-01-01", "2000-01-01")
+                words = search.brand_words(one)
+                each[site_id] = (one, _last_final(one), _first_day(one), words, History(one, words))
+            one, one_final, one_first, words, one_history = each[site_id]
+            found = effect(one, u, one_final, one_first, words, one_history)
             per_site.append({"site_id": site_id, "host": hosts.get(site_id), "verdict": found["verdict"], "clicks_pct": found.get("clicks_pct")})
         updates.append({**_head(u), "verdict": "sites", "sites": per_site})
     with engine.connect() as conn:

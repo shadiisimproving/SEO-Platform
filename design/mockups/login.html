@@ -5,7 +5,7 @@
   (function () {
     var get = function (k) { try { return localStorage.getItem("seocc2-" + k); } catch (e) { return null; } };
     var theme = get("theme");
-    if (theme !== "dark" && theme !== "light") theme = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    theme = "light"; // dark mode was removed (owner, 2026-12-24)
     document.documentElement.dataset.theme = theme;
     if (get("lang") === "fr") document.documentElement.lang = "fr";
   })();

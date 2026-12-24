@@ -32,6 +32,15 @@ class Paged(Fake):
         return Answer(self.name, self.location, depth, rows, "present" if self.gives_ai else "not_captured", [], pages * self.credits_per_page)
 
 
+PLAIN = connections.BROWSER  # a tool that reads no AI Overview: the browser backup's name, on a fake
+
+
+def plain_first(world):
+    """The saved order puts the tool that reads no AI Overview first, on both engines."""
+    connections.set_order(world.engine, "google", [PLAIN, "Semscraper", "SerpApi"])
+    connections.set_order(world.engine, "bing", [PLAIN, "SerpApi"])
+
+
 def ledger(world, tool):
     with world.engine.connect() as conn:
         return [(int(r[0]), r[1]) for r in conn.execute(text("SELECT amount, note FROM credit_ledger WHERE tool = :t ORDER BY id"), {"t": tool}).all()]
@@ -69,12 +78,12 @@ def test_a_crash_inside_the_tool_keeps_the_estimate(world):
 
 
 def test_paid_searches_carry_their_dollars(world):
-    tool = Paged("Bright Data", free_monthly=0, paid_per=0.01)
+    tool = Paged("Semscraper", free_monthly=0, paid_per=0.01)
     answer = connections.spend_on_search(world.engine, tool, "k", "google", depth=20, paid=True)
     assert answer.cost == Decimal("0.02")
     with world.engine.connect() as conn:
         assert conn.execute(text("SELECT SUM(cost) FROM credit_ledger WHERE paid = 1")).scalar() == Decimal("0.02")
-    assert connections.used_this_month(world.engine, "Bright Data") == 0
+    assert connections.used_this_month(world.engine, "Semscraper") == 0
 
 
 # ---- Refresh uses it ----------------------------------------------------------------------------------
@@ -88,9 +97,9 @@ def test_refresh_keeps_the_credits_of_pages_that_worked_before_a_later_page_fail
 
 
 def test_paid_timeouts_count_against_the_runs_limit_and_the_tool_is_dropped_after_three(world):
-    tool = Fake("Bright Data", free_monthly=0, paid_per=0.01, time_out={"a", "b", "c", "d", "e"})
+    tool = Fake("Semscraper", free_monthly=0, paid_per=0.01, time_out={"a", "b", "c", "d", "e"})
     world.tools["google"] = [tool]
-    connections.set_paid(world.engine, "Bright Data", True)
+    connections.set_paid(world.engine, "Semscraper", True)
     run = run_now(world, track(world, "a", "b", "c", "d", "e"), allow_paid=True, paid_cap=1)
     assert len(tool.calls) == 3  # dropped after three timeouts in a row, not tried on every keyword
     assert run["spent"] == pytest.approx(0.03)  # what the timeouts may have cost is held against the limit
@@ -98,9 +107,9 @@ def test_paid_timeouts_count_against_the_runs_limit_and_the_tool_is_dropped_afte
 
 
 def test_paid_timeouts_stop_at_the_limit(world):
-    tool = Fake("Bright Data", free_monthly=0, paid_per=0.01, time_out={"a", "b"})
+    tool = Fake("Semscraper", free_monthly=0, paid_per=0.01, time_out={"a", "b"})
     world.tools["google"] = [tool]
-    connections.set_paid(world.engine, "Bright Data", True)
+    connections.set_paid(world.engine, "Semscraper", True)
     run = run_now(world, track(world, "a", "b", "c", "d"), allow_paid=True, paid_cap=0.02)
     assert len(tool.calls) == 2 and run["spent"] == pytest.approx(0.02) and run["not_run"] == 2
 
@@ -108,48 +117,52 @@ def test_paid_timeouts_stop_at_the_limit(world):
 # ---- AI Overviews first on Google ---------------------------------------------------------------------
 
 def test_google_goes_to_the_ai_overview_tool_first_while_it_has_free_searches(world):
-    bright = Paged("Bright Data", free_monthly=5000, paid_per=0.0015)
+    plain_first(world)
+    plain = Paged(PLAIN, free_monthly=5000, paid_per=0.0015)
     serp = Paged("SerpApi", free_monthly=2, gives_ai=True)
-    world.tools["google"] = [bright, serp]  # the saved order puts Bright Data first
+    world.tools["google"] = [plain, serp]  # the saved order puts the plain tool first
     run = run_now(world, track(world, "a", "b", "c"))
-    assert run["done"] == 3 and len(serp.calls) == 2 and len(bright.calls) == 1
+    assert run["done"] == 3 and len(serp.calls) == 2 and len(plain.calls) == 1
     with world.engine.connect() as conn:
         assert conn.execute(text("SELECT COUNT(*) FROM serp_checks WHERE ai_state = 'present'")).scalar() == 2
 
 
 def test_the_ai_first_rule_can_be_switched_off_and_other_engines_keep_the_order(world):
-    bright, serp = Paged("Bright Data", free_monthly=5000), Paged("SerpApi", free_monthly=250, gives_ai=True)
-    world.tools["google"] = [bright, serp]
-    world.tools["bing"] = [bright, serp]
+    plain_first(world)
+    plain, serp = Paged(PLAIN, free_monthly=5000), Paged("SerpApi", free_monthly=250, gives_ai=True)
+    world.tools["google"] = [plain, serp]
+    world.tools["bing"] = [plain, serp]
     run_now(world, track(world, "a"), engines=["bing"])
-    assert len(bright.calls) == 1 and serp.calls == []
+    assert len(plain.calls) == 1 and serp.calls == []
     connections.save_setting(world.engine, "ai_first", "0")
     run_now(world, track(world, "b"))
-    assert len(bright.calls) == 2 and serp.calls == []
+    assert len(plain.calls) == 2 and serp.calls == []
     with pytest.raises(Refused):
         connections.save_setting(world.engine, "ai_first", "maybe")
 
 
 def test_the_preview_counts_the_ai_overview_tool_first(world):
-    world.tools["google"] = [Paged("Bright Data", free_monthly=5000), Paged("SerpApi", free_monthly=1, gives_ai=True)]
+    plain_first(world)
+    world.tools["google"] = [Paged(PLAIN, free_monthly=5000), Paged("SerpApi", free_monthly=1, gives_ai=True)]
     seen = refresh.preview(world.engine, ask(track(world, "a", "b")))
     checks = {p["name"]: p["checks"] for p in seen["tools"]}
-    assert checks == {"SerpApi": 1, "Bright Data": 1}
+    assert checks == {"SerpApi": 1, PLAIN: 1}
 
 
 def test_the_tool_list_says_which_tool_goes_first_for_google_and_why(world):
     listed = connections.tool_list(world.engine)
     assert listed["first_for_ai"] == {"google": ["Semscraper", "SerpApi"]} and "SerpApi while it has free searches" in listed["first_for_ai_why"]
-    assert listed["order"]["google"][:2] == ["Semscraper", "Bright Data"]  # the saved order itself is untouched
+    assert listed["order"]["google"][:2] == ["Semscraper", "SerpApi"]  # the saved order itself is untouched
     connections.save_setting(world.engine, "ai_first", "0")
     assert connections.tool_list(world.engine)["first_for_ai"] == {}
 
 
 def test_other_callers_keep_the_plain_order(world):
-    bright, serp = Paged("Bright Data", free_monthly=5000), Paged("SerpApi", free_monthly=250, gives_ai=True)
-    world.tools["google"] = [bright, serp]
-    assert [t.name for t in connections.tools_for(world.engine, "google")] == ["Bright Data", "SerpApi"]
-    assert [t.name for t in connections.tools_for(world.engine, "google", ai_first=True)] == ["SerpApi", "Bright Data"]
+    plain_first(world)
+    plain, serp = Paged(PLAIN, free_monthly=5000), Paged("SerpApi", free_monthly=250, gives_ai=True)
+    world.tools["google"] = [plain, serp]
+    assert [t.name for t in connections.tools_for(world.engine, "google")] == [PLAIN, "SerpApi"]
+    assert [t.name for t in connections.tools_for(world.engine, "google", ai_first=True)] == ["SerpApi", PLAIN]
 
 
 # ---- Recheck: the 12-hour rule on the server ----------------------------------------------------------
@@ -195,16 +208,17 @@ def test_a_run_says_which_searches_failed_and_why(world):
 # ---- The main tool --------------------------------------------------------------------------------------
 
 def test_the_main_tool_goes_first_on_every_engine_ahead_of_the_ai_overview_tool(world):
-    bright = Paged("Bright Data", free_monthly=5000, paid_per=0.0015)
+    plain_first(world)
+    plain = Paged(PLAIN, free_monthly=5000, paid_per=0.0015)
     serp = Paged("SerpApi", free_monthly=250, gives_ai=True)
-    world.tools["google"] = [bright, serp]
-    connections.save_setting(world.engine, "main_tool", "Bright Data")
-    assert [t.name for t in connections.tools_for(world.engine, "google", ai_first=True)] == ["Bright Data", "SerpApi"]
-    assert connections.order_for(world.engine, "yandex")[0] == "Bright Data"
+    world.tools["google"] = [plain, serp]
+    connections.save_setting(world.engine, "main_tool", PLAIN)
+    assert [t.name for t in connections.tools_for(world.engine, "google", ai_first=True)] == [PLAIN, "SerpApi"]
+    assert connections.order_for(world.engine, "bing")[0] == PLAIN
     assert connections.tool_list(world.engine)["first_for_ai"] == {}
     run = run_now(world, track(world, "a", "b"))
-    assert run["done"] == 2 and len(bright.calls) == 2 and serp.calls == []
+    assert run["done"] == 2 and len(plain.calls) == 2 and serp.calls == []
     connections.save_setting(world.engine, "main_tool", "")
-    assert [t.name for t in connections.tools_for(world.engine, "google", ai_first=True)] == ["SerpApi", "Bright Data"]
+    assert [t.name for t in connections.tools_for(world.engine, "google", ai_first=True)] == ["SerpApi", PLAIN]
     with pytest.raises(Refused):
         connections.save_setting(world.engine, "main_tool", "Nobody")

@@ -206,7 +206,7 @@ def _due(conn, source: str) -> tuple[list[Message], object]:
 def _recipients(conn) -> list[dict]:
     from seo.accounts.service import _public  # the same user shape everywhere (access parsed, admin = everything)
     users = conn.execute(text(
-        "SELECT u.id, u.email, u.name, u.role, u.access, u.must_change_password, u.disabled, "
+        "SELECT u.id, u.email, u.recovery_email, u.name, u.role, u.access, u.must_change_password, u.disabled, "
         "(u.locked_until > UTC_TIMESTAMP(3)) AS locked, u.last_login_at, u.created_at, p.prefs "
         "FROM users u LEFT JOIN push_prefs p ON p.user_id = u.id "
         "WHERE u.disabled = 0 AND EXISTS (SELECT 1 FROM push_subscriptions ps WHERE ps.user_id = u.id)"

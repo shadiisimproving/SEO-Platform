@@ -183,7 +183,7 @@ def _attention(engine: Engine, site_id: int | None) -> list[dict]:
         items += _clarity_gap_rows(gaps)
         for row in conn.execute(text("SELECT kind, last_error, id FROM jobs WHERE status = 'dead' AND finished_at > UTC_TIMESTAMP(3) - INTERVAL 7 DAY ORDER BY id DESC LIMIT 5")).mappings().all():
             if not site_id and access.current().full:  # app-wide job errors may name any site: for full access only
-                items.append({"id": f"job-{row['id']}", "severity": "warn", "kind": "job_dead", "host": None, "title": f"A background job stopped: {row['kind']}", "detail": (row["last_error"] or "")[:200], "link": "#today", "created_at": None, "rank": OTHER})
+                items.append({"id": f"job-{row['id']}", "seen_key": digest("job", str(row["id"])), "severity": "warn", "kind": "job_dead", "host": None, "title": f"A background job stopped: {row['kind']}", "detail": (row["last_error"] or "")[:200], "link": "#today", "created_at": None, "rank": OTHER})
     return _one_row_per_certificate(_one_row_per_failing_source(items))
 
 
@@ -200,8 +200,11 @@ def _clarity_gap_rows(gaps: list) -> list[dict]:
     else:
         title = ["Clarity data is being lost on {count} sites", {"count": len(hosts)}] if many else ["Clarity data is being lost", {}]
     detail = ["Clarity keeps only 3 days of data: {hosts}", {"hosts": ", ".join(hosts)}] if many else ["Clarity keeps only 3 days of data.", {}]
+    ids = [str(row["site_id"]) for row in sorted(gaps, key=lambda r: r["site_id"])]
+    severity = "crit" if left <= 12 else "warn"
     return [{
-        "id": "clarity-" + "-".join(str(row["site_id"]) for row in sorted(gaps, key=lambda r: r["site_id"])), "severity": "crit" if left <= 12 else "warn", "kind": "clarity_gap",
+        # Marked as seen it hides for a week, and comes back sooner when it turns Urgent or another site joins it.
+        "id": "clarity-" + "-".join(ids), "seen_key": digest("clarity", severity, *ids), "severity": severity, "kind": "clarity_gap",
         "host": None if many else hosts[0], "hosts": hosts, "title": title[0].format(**title[1]), "detail": detail[0].format(**detail[1]), "link": "#settings",
         "created_at": None, "rank": LOST_FOR_GOOD_SOON, "words": {"title": title, "detail": detail},
     }]
@@ -832,13 +835,15 @@ def _google_update_rows(engine: Engine, site_id: int | None) -> list[dict]:
 
 
 def _order(item: dict) -> tuple:
-    """What is being lost first, then how serious, then how much: within one kind of loss, more clicks at stake a month go
-    first, so a 463-click drop is never under a 58-click one (daily-monitoring F6). Leads lost have their own place at the
-    top of what is being lost, whatever their severity: a lead is worth more than any number of clicks, and clicks and
-    leads can't be weighed on one scale (code review 2026-11-17)."""
+    """Urgent rows first, whatever they are about: a domain that ends in 3 days must never sit under a warning, or behind
+    the "All N" button (owner, 2026-12-24). Then what is being lost, then how serious, then how much: within one kind of
+    loss, more clicks at stake a month go first, so a 463-click drop is never under a 58-click one (daily-monitoring F6).
+    Leads lost keep their own place at the top of what is being lost: a lead is worth more than any number of clicks, and
+    clicks and leads can't be weighed on one scale (code review 2026-11-17)."""
     expires = item.get("expires_in", 10**6 if item.get("reason") == "may_go_offline" else -1)
     leads_first = 0 if item["kind"] == "leads_drop" else 1
-    return (item["rank"], leads_first, SEVERITY.get(item["severity"], 3), -(item.get("stake") or 0), expires)
+    urgent = 0 if item["severity"] == "crit" else 1
+    return (urgent, item["rank"], leads_first, SEVERITY.get(item["severity"], 3), -(item.get("stake") or 0), expires)
 
 
 def _below_chance(now: int, was: int) -> bool:
@@ -1015,7 +1020,10 @@ def _site_problems(engine: Engine, site_id: int | None) -> list[dict]:
             # Not on Google, the pages that had clicks first.
             missing = not_indexed_pages(engine, sid)
             if missing:
-                clicked = {r[0]: int(r[1] or 0) for r in conn.execute(text("SELECT page, SUM(clicks) FROM gsc_page WHERE site_id = :s GROUP BY page"), {"s": sid}).all()}
+                # Only these pages' clicks are read: grouping every page the site ever had took 100 ms a site (2026-12-24).
+                clicked = {r[0]: int(r[1] or 0) for r in conn.execute(
+                    text("SELECT page, SUM(clicks) FROM gsc_page WHERE site_id = :s AND page IN :pages GROUP BY page").bindparams(bindparam("pages", expanding=True)),
+                    {"s": sid, "pages": missing}).all()}
                 missing.sort(key=lambda u: (-clicked.get(u, 0), u))
                 n = len(missing)
                 title = ["{n} of your pages aren't on Google", {"n": n}] if n > 1 else ["{path} isn't on Google", {"path": _path(missing[0])}]
@@ -1116,7 +1124,9 @@ def _todo(engine: Engine, site_id: int | None, moves: list[dict], until: date | 
     """One list, ranked by what is being lost. Returns which pages it names, so they aren't repeated under Going down."""
     seen = _seen_drops(engine)
     drops = sorted((move for move in moves if _is_big_drop(move) and move["key"] not in seen), key=lambda move: move["clicks"] - move["was"])[:BIG_DROPS_SHOWN]
-    rows = _attention(engine, site_id) + _leads_drops(engine, site_id, until) + _pick_lead_events(engine, site_id, until) + [_drop_row(move) for move in drops]
+    # Alerts are marked as seen on the alert itself; the two rows that are no alert (Clarity's gap, a stopped job) by their key.
+    rows = [row for row in _attention(engine, site_id) if row.get("seen_key") not in seen]
+    rows += _leads_drops(engine, site_id, until) + _pick_lead_events(engine, site_id, until) + [_drop_row(move) for move in drops]
     named = {move["page"] for move in drops}
     from seo.insights import service as insights  # the biggest Search insights, one per query or page
 
@@ -1132,6 +1142,44 @@ def _todo(engine: Engine, site_id: int | None, moves: list[dict], until: date | 
     for item in rows:
         item["reason"] = _reason(item)
     return rows, {move["key"] for move in drops}
+
+
+def _other_urgent(engine: Engine, site_id: int | None, until: date | None = None) -> list[dict]:
+    """With one site open: the Urgent rows of the person's other sites, so a second site's domain or certificate about to
+    end, a site that is down or leads that halved still show on Today (they showed nowhere, owner 2026-12-24). Alerts and
+    lead drops only: the rest of a site's list is worked out when that site is opened."""
+    if not site_id:
+        return []
+    with engine.connect() as conn:
+        here = conn.execute(text("SELECT host FROM sites WHERE id = :s"), {"s": site_id}).scalar()
+    seen = _seen_drops(engine)
+    rows = [row for row in _attention(engine, None) + _leads_drops(engine, None, until)
+            if row["severity"] == "crit" and row.get("seen_key") not in seen and here not in (row.get("hosts") or [row.get("host")])
+            and (row.get("host") or row.get("hosts"))]
+    rows.sort(key=_order)
+    for row in rows:
+        row["reason"] = _reason(row)
+    return rows
+
+
+def _checked(engine: Engine, site_id: int | None) -> dict:
+    """What was looked at at least once for these sites, so the screen says "Not checked yet" and never "nothing found"
+    about something nobody read. anything: a source answered, an uptime check ran or a health test finished.
+    rivals: a competitor page of these sites was read."""
+    with engine.connect() as conn:
+        ids = ",".join(str(int(row["id"])) for row in _own_sites(conn, site_id))
+        if not ids:
+            return {"anything": False, "rivals": False}
+        anything = any(conn.execute(text(query)).first() for query in (
+            f"SELECT 1 FROM site_sources WHERE site_id IN ({ids}) AND last_ok_at IS NOT NULL LIMIT 1",
+            f"SELECT 1 FROM uptime_days WHERE site_id IN ({ids}) LIMIT 1",
+            f"SELECT 1 FROM health_audits WHERE site_id IN ({ids}) AND status = 'complete' LIMIT 1",
+        ))
+        rivals = conn.execute(text(
+            "SELECT 1 FROM site_competitors sc JOIN sites s ON s.id = sc.competitor_id JOIN domains d ON d.host = s.host "
+            f"JOIN pages p ON p.domain_id = d.id WHERE sc.site_id IN ({ids}) AND sc.tracking <> 'off' AND p.last_checked_at IS NOT NULL LIMIT 1"
+        )).first()
+    return {"anything": bool(anything), "rivals": bool(rivals)}
 
 
 def _source_health(engine: Engine, site_id: int | None) -> list[dict]:
@@ -1477,6 +1525,8 @@ def today(engine: Engine, site_id: int | None = None, args: dict | None = None) 
         # Pages alone, for the screen: its keywords are in the Keywords by ranking card (seo.metrics.rank_trends).
         "pages_down": pages_down, "pages_up": _mix([m for m in pages if m["clicks"] > m["was"]], []),
         "rival_changes": rivals, "other_edits": other_edits, "sources": sources, "lanes": _lanes(engine), "sites": strip,
+        # Other sites' Urgent rows while one site is open, and what was ever checked (never "nothing" for the unread).
+        "other_urgent": _other_urgent(engine, site_id, until), "checked": _checked(engine, site_id),
     }
 
 
@@ -1524,6 +1574,7 @@ def for_person(answer: dict) -> dict:
     if who.full:
         return answer
     answer["todo"] = _rows_they_may_see(answer.get("todo") or [])
+    answer["other_urgent"] = _rows_they_may_see(answer.get("other_urgent") or [])
     if not (who.can("overview") or who.can("keywords")):
         answer["going_down"], answer["going_up"] = [], []
         answer["pages_down"], answer["pages_up"] = [], []

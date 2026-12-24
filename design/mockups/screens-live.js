@@ -142,7 +142,7 @@
   }
   const PAGES_NOTE = "Your pages are being read too, 3 seconds apart.";
   LV.PAGES_NOTE = PAGES_NOTE;
-  const SOURCE_NAMES = { gsc: "Search Console", ga4: "Google Analytics", bing: "Bing Webmaster", yandex: "Yandex Webmaster", clarity: "Microsoft Clarity", pagespeed: "PageSpeed Insights" };
+  const SOURCE_NAMES = { gsc: "Search Console", ga4: "Google Analytics", bing: "Bing Webmaster", clarity: "Microsoft Clarity", pagespeed: "PageSpeed Insights" };
   LV.watchReads = watchReads;
   /* A short note the server sends after the dates, and the full sentence behind its (i). */
   const EXTRA_TIPS = { "Lags 2–3 days": "Search Console lags 2 to 3 days and counts days in Pacific time." };
@@ -658,11 +658,12 @@
   const INCLUDE = { "metrics/channels": "&include=logos,social", "metrics/content": "&include=clarity,speed,clarity_reports" };
   const simple = () => Boolean(UI.simple?.());
   const HID_TIP = "Google Analytics hid some rows with few visits, so small numbers may be missing. A longer period may show them.";
-  const TABS = { content: "pages", conversions: "pages", clarity: "" };
+  const trackerFirst = () => Boolean(window.NEWMENU?.on?.() && window.ContentTracker);
+  const TABS = { content: "", conversions: "pages", clarity: "" }; // content: its first tab until one is picked (pickTab)
   const blockedStates = ["no_sites", "not_connected", "not_used"];
-  function simpleHead(title, entry, { source = null, status = null, info = [] } = {}) {
+  function simpleHead(title, entry, { source = null, status = null, info = [], period = true } = {}) {
     const main = entry?.data && !blockedStates.includes(entry.data.state) ? refreshBtn() : "";
-    return UI.head({ title: t(title), period: true, source, status, info: info.filter(Boolean), main });
+    return UI.head({ title: t(title), period, source, status, info: info.filter(Boolean), main });
   }
   /* A source that isn't there becomes the head's status chip, which opens its connection. */
   const SOURCE_STATE = { not_connected: "not connected", not_used: "not used", failing: "stopped working", waiting: "waiting for data" };
@@ -708,23 +709,9 @@
         ${UI.card({ id: "channels", label: "Channels", value: d.channels.length, sub: top ? esc(fillIn(t("Most visits: {name}"), { name: t(top.channel) })) : "" })}
       </section>${window.GA4W.notes(d)}`;
   }
-  // ---- Channels: cards, every channel (rules in a panel), then the chart beside the referring sites
-  function channelsSimple() {
-    const entry = load("metrics/channels", INCLUDE["metrics/channels"]);
-    const d = entry.data;
-    if (d?.through) UI.range.end(UI.state.route, d.through);
-    const head = simpleHead("Channels", entry, { source: { name: "Google Analytics", through: d?.through }, info: ["Visit and lead sources, from Google Analytics", d?.hid_rows && HID_TIP] });
-    const blocked = stateCard(entry, "ga4");
-    if (blocked) return page(head, blocked);
-    if (!d.channels.length) return page(head, emptyCard(t("No data in this period."), `${t("Google Analytics has data through")} ${esc(d.through ? shortDay(d.through) : "—")}.`));
-    // The icons the server already has come with the answer; a list with letters still waiting looks again, in the quiet queue.
-    if (Array.isArray(d.logos) && window.LOGOS_KNOWN?.add) d.logos.forEach((name) => window.LOGOS_KNOWN.add(name));
-    const referrerList = d.referrers.map((r) => r.domain).join(",");
-    if (referrerList !== LV.referrersWatched) {
-      LV.referrersWatched = referrerList;
-      if (d.referrers.some((r) => UI.siteLogo(r.domain).includes("letter"))) (window.SCREEN_DATA?.logos || window.COMP?.refreshLogos)?.({ watch: true });
-    }
-    const cards = channelsCards(d);
+  /* Channels' working parts: every channel (rules in a panel), visits by channel over the days, referring sites.
+     Also on Traffic and leads (dash-traffic-search.js), the one Traffic screen of the new menu. */
+  function channelsParts(d) {
     const swatch = (name) => `<i class="lv-key" style="background:${colourOf(name)}"></i>${esc(t(name))}${aiLink(name)}`;
     const days = d.series.map((r) => r.day);
     const series = d.series_names.map((name) => ({ name, color: colourOf(name), values: Object.fromEntries(d.series.map((r) => [r.day, r.values[name] ?? 0])) }));
@@ -742,6 +729,26 @@
           { key: "sessions", label: "Visits", num: true },
           { key: "leads", label: W("Leads", d), num: true },
         ], d.referrers, { empty: "No referring sites in this period.", search: "Search sites", rowAttrs: (r) => opensPanel("referrer", r.domain) })}</section>`;
+    return { tableCard, chartCard, refCard };
+  }
+  // ---- Channels: cards, every channel (rules in a panel), then the chart beside the referring sites
+  function channelsSimple() {
+    const entry = load("metrics/channels", INCLUDE["metrics/channels"]);
+    const d = entry.data;
+    if (d?.through) UI.range.end(UI.state.route, d.through);
+    const head = simpleHead("Channels", entry, { source: { name: "Google Analytics", through: d?.through }, info: ["Visit and lead sources, from Google Analytics", d?.hid_rows && HID_TIP] });
+    const blocked = stateCard(entry, "ga4");
+    if (blocked) return page(head, blocked);
+    if (!d.channels.length) return page(head, emptyCard(t("No data in this period."), `${t("Google Analytics has data through")} ${esc(d.through ? shortDay(d.through) : "—")}.`));
+    // The icons the server already has come with the answer; a list with letters still waiting looks again, in the quiet queue.
+    if (Array.isArray(d.logos) && window.LOGOS_KNOWN?.add) d.logos.forEach((name) => window.LOGOS_KNOWN.add(name));
+    const referrerList = d.referrers.map((r) => r.domain).join(",");
+    if (referrerList !== LV.referrersWatched) {
+      LV.referrersWatched = referrerList;
+      if (d.referrers.some((r) => UI.siteLogo(r.domain).includes("letter"))) (window.SCREEN_DATA?.logos || window.COMP?.refreshLogos)?.({ watch: true });
+    }
+    const cards = channelsCards(d);
+    const { tableCard, chartCard, refCard } = channelsParts(d);
     // The new design (Cobalt): the same parts, laid out like the new Today (ocean-traffic-search.js).
     if (window.OceanTS?.on()) return page(head, window.OceanTS.channels({ d, cards, tableCard, chartCard, refCard, leadWord: W("Leads", d), leadsOk: d.days?.some((r) => r.leads !== null && r.leads !== undefined) }));
     return page(head, `${cards}
@@ -773,6 +780,25 @@
     if (still && data) { UI.setHTML(still, rulesBody(data.rules || [])); still.querySelector('[name="f_pattern"]')?.focus({ preventScroll: true }); }
   }
 
+  /* Leads' working part: pages that bring leads, page types and key events by name, as tabs of one card.
+     `tools` is put in the card's bar (Traffic and leads adds the leads export there). */
+  function leadsTabsCard(d, tools = "") {
+    // Key events by name (expert test 2026-12-05, C1): a total of key events hides one event stopping while another starts.
+    const tabs = [["pages", t(W("Pages that bring leads", d)), d.pages.length], ["types", t("Page types"), d.page_types.length], ["events", t("Key events by name"), (d.events || []).length]];
+    pickTab("conversions", tabs);
+    const table = TABS.conversions === "events" ? eventsTable(d)
+      : TABS.conversions === "types"
+      ? dataTable("types", [
+        { key: "type", label: "Type", get: (r) => t(r.type), html: (r) => `<span dir="auto">${esc(t(r.type))}</span>` },
+        { key: "pages", label: "Pages", num: true }, { key: "sessions", label: "Visits", num: true }, { key: "leads", label: W("Leads", d), num: true },
+        { key: "rate", label: W("Lead rate", d), num: true, html: rateCell },
+      ], d.page_types, { wrapAttrs: "data-tt-own-count" })
+      : dataTable("converting", [
+        { key: "path", label: "Page", get: pageName, html: (r) => (r.unknown ? unknownPage(r) : `${PageLink.html(r.path, { host: r.host, cls: "mono lv-url" })}${siteOfPage(r)}`) },
+        { key: "sessions", label: "Visits", num: true }, { key: "leads", label: W("Leads", d), num: true }, { key: "rate", label: W("Lead rate", d), num: true, html: rateCell },
+      ], d.pages, { empty: d.pages_read === false ? "Google Analytics sent no page rows for this period." : W("No page brought a lead in this period.", d), search: "Search pages", rowAttrs: pageRow, wrapAttrs: "data-tt-own-count" });
+    return `<section class="card lv-tab-card"><div class="lv-tabbar">${pageTabs("conversions", tabs, "Pages", true)}${tools}<span class="lv-tab-tools" data-tt-slot></span></div>${table}</section>`;
+  }
   // ---- Conversions: cards, the visit-to-lead line per channel, then pages and page types as two tabs of one card
   function conversionsSimple() {
     const entry = load("metrics/conversions");
@@ -794,21 +820,7 @@
     const max = Math.max(...d.funnel.map((x) => x.sessions), 1);
     // One line per channel; the visits that didn't become a lead are the bar's tip.
     const funnel = d.funnel.map((r) => `<div class="lv-bar lv-fline"><span class="lab" dir="auto">${esc(t(r.channel))}</span><span class="track" data-tip="${esc(fillIn(t(W("{n} visits didn't become a lead", d)), { n: num(r.lost) }))}"><i style="width:${Math.max(r.sessions ? 2 : 0, (r.sessions / max) * 100)}%"></i></span><span class="val">${num(r.sessions)} ${t("visits")} → ${num(r.leads)} ${t(W("leads", d))} · ${pct(r.rate)}<span class="sr"> · ${num(r.lost)} ${t(W("without a lead", d))}</span></span></div>`).join("");
-    // Key events by name (expert test 2026-12-05, C1): a total of key events hides one event stopping while another starts.
-    const tabs = [["pages", t(W("Pages that bring leads", d)), d.pages.length], ["types", t("Page types"), d.page_types.length], ["events", t("Key events by name"), (d.events || []).length]];
-    pickTab("conversions", tabs);
-    const table = TABS.conversions === "events" ? eventsTable(d)
-      : TABS.conversions === "types"
-      ? dataTable("types", [
-        { key: "type", label: "Type", get: (r) => t(r.type), html: (r) => `<span dir="auto">${esc(t(r.type))}</span>` },
-        { key: "pages", label: "Pages", num: true }, { key: "sessions", label: "Visits", num: true }, { key: "leads", label: W("Leads", d), num: true },
-        { key: "rate", label: W("Lead rate", d), num: true, html: rateCell },
-      ], d.page_types, { wrapAttrs: "data-tt-own-count" })
-      : dataTable("converting", [
-        { key: "path", label: "Page", get: pageName, html: (r) => (r.unknown ? unknownPage(r) : `${PageLink.html(r.path, { host: r.host, cls: "mono lv-url" })}${siteOfPage(r)}`) },
-        { key: "sessions", label: "Visits", num: true }, { key: "leads", label: W("Leads", d), num: true }, { key: "rate", label: W("Lead rate", d), num: true, html: rateCell },
-      ], d.pages, { empty: d.pages_read === false ? "Google Analytics sent no page rows for this period." : W("No page brought a lead in this period.", d), search: "Search pages", rowAttrs: pageRow, wrapAttrs: "data-tt-own-count" });
-    const tabsCard = `<section class="card lv-tab-card"><div class="lv-tabbar">${pageTabs("conversions", tabs, "Pages", true)}<span class="lv-tab-tools" data-tt-slot></span></div>${table}</section>`;
+    const tabsCard = leadsTabsCard(d);
     // The new design (Cobalt): the funnel beside a bar chart of leads each day, then the same tabs (ocean-traffic-search.js).
     if (window.OceanTS?.on()) return page(head, window.OceanTS.conversions({ d, setUp, cards, tabsCard, leadWord: W("Leads", d), leadsWord: W("leads", d), leadsOk: Boolean(set), funnelTitle: W("From visit to lead, by channel", d), lostWord: (r) => fillIn(t(W("{n} visits didn't become a lead", d)), { n: num(r.lost) }) }));
     return page(head, `${setUp}${cards}
@@ -841,12 +853,15 @@
     const status = d ? sourceStatus(d.ga4?.state, "Google Analytics") || sourceStatus(d.gsc?.state, "Search Console") : null;
     // Google clicks follow the app's one period rule (they end on Search Console's last final day); visits run to GA4's last day.
     const gw = d?.gsc_window, clicksDays = gw?.from && gw?.to && gw.to !== UI.range.get().to ? fillIn(t("Google clicks: {a} – {b}."), { a: shortDay(gw.from), b: shortDay(gw.to) }) : "";
-    const head = simpleHead("Content", entry, { source: sources?.length ? sources : null, status, info: ["Every page and its results", d?.hid_rows && HID_TIP, clicksDays] });
+    // Page speed is the weekly test, whatever the period: its tab has no period buttons.
+    const head = simpleHead(trackerFirst() ? "Content tracker" : "Content", entry, { source: sources?.length ? sources : null, status, info: ["Every page and its results", d?.hid_rows && HID_TIP, clicksDays], period: TABS.content !== "speed" });
     if (entry.loading || entry.error || entry.noServer) return page(head, stateCard(entry, "ga4"));
     const heat = d.clarity, reports = d.clarity_reports, runs = d.speed?.runs || [];
     const downloads = (reports?.sites || []).filter((s) => s.dashboard);
     // Content tracker (2026-11-20): every published piece and whether it worked, second after All pages (content-tracker.js).
-    const tabs = [["pages", t("All pages")], ...(window.ContentTracker ? [["published", t("Content tracker"), window.ContentTracker.count()]] : []), ["social", t("Social networks")], ["speed", t("Page speed")]];
+    const tracker = window.ContentTracker ? [["published", t("Content tracker"), window.ContentTracker.count()]] : [];
+    // The menu calls this screen Content tracker (owner's menu, 2026-12-24): there the tracker is the first tab, and All pages follows.
+    const tabs = [...(trackerFirst() ? tracker : []), ["pages", t("All pages")], ...(trackerFirst() ? [] : tracker), ["social", t("Social networks")], ["speed", t("Page speed")]];
     if (heat?.has_data || downloads.length) tabs.push(["clarity", "Clarity"]);
     pickTab("content", tabs);
     const tab = TABS.content;
@@ -1208,13 +1223,15 @@
       });
   }
   screen("channels", channelsPage); screen("conversions", conversionsPage); screen("content", contentPage);
+  // A reload or a pasted link keeps Content's tab (#content?tab=published); All pages, the first, needs none.
+  Object.assign(window.SCREENS.content, { address: () => (simple() && TABS.content && TABS.content !== (trackerFirst() ? "published" : "pages") ? { tab: TABS.content } : {}), fromAddress: (q) => { TABS.content = q.get("tab") || ""; } });
   // Google Ads stays out of the menu for now (owner, 2026-11-05): it shows Soon. To bring it back, add screen("ads", adsPage). GA4 still stores its daily numbers, so nothing is lost meanwhile.
   screen("resources", resourcesPage); // AI search registers itself from ai-search-view.js
   // The Traffic Dashboard (dash-traffic-search.js) draws the Channels cards and parts from the same answer.
-  Object.assign(LV, { channelsCards, colourOf, ratePct, INCLUDE });
+  Object.assign(LV, { channelsCards, channelsParts, leadsTabsCard, socialBars, colourOf, ratePct, INCLUDE });
   Object.assign(LV, { load, pct, change, hiddenNote, siteOfPage, pageName, shortDay, fillIn, emptyCard, refreshBtn, readingWord, SOURCE_NAMES }); // for screens in their own files
   LV.dataTable = (...args) => dataTable(...args);
-  LV.contentTab = () => (simple() ? TABS.content : "pages"); // export.js: the Content tracker tab exports its own file
+  LV.contentTab = () => (simple() ? TABS.content || (trackerFirst() ? "published" : "pages") : "pages"); // export.js: the Content tracker tab exports its own file
   LV.ideasCard = (ctx) => ideasCard(ctx); // Keyword ideas sit on Keywords since 2026-11-09
   LV.stateCard = (...args) => stateCard(...args); // Overview's own file shows the same not-connected, failing and waiting cards
 

@@ -10,7 +10,7 @@
   const isAdmin = () => !window.BOOT.user || window.BOOT.user.role === "admin";
   const api = (...args) => window.COMP.api(...args);
   const conn = (id) => window.CONNECTIONS.find((c) => c.id === id);
-  const SOURCE_OF = { bing: "bing", yandex: "yandex", pagespeed: "pagespeed" };
+  const SOURCE_OF = { bing: "bing", pagespeed: "pagespeed" };
   const realId = (uiId) => window.SITES.find((s) => s.id === uiId)?.realId;
   const sinceWord = (iso) => { if (!iso) return ""; const h = Math.round((Date.now() - new Date(iso)) / 3600000); return h < 48 ? `${Math.max(h, 1)} h` : `${Math.round(h / 24)} ${t("d")}`; };
 
@@ -398,7 +398,7 @@
   }
 
   // ---- Sites tab --------------------------------------------------------------------------------
-  const SOURCES = [["gsc", "Search Console"], ["ga4", "GA4"], ["clarity", "Clarity"], ["bing", "Bing Webmaster"], ["yandex", "Yandex Webmaster"]];
+  const SOURCES = [["gsc", "Search Console"], ["ga4", "GA4"], ["clarity", "Clarity"], ["bing", "Bing Webmaster"]];
   function sourceWord(site, source) {
     const r = L.data?.site_sources.find((x) => x.site_id === site.realId && x.source === source);
     if (r?.not_used) return `<span class="status sec">${t("Not used")}</span>`;
@@ -628,7 +628,7 @@
   }
   const indexNowCard = () => {
     const on = L.data?.keys.find((k) => k.id === "indexnow")?.connected;
-    return `<section class="card" style="margin-top:14px"><div class="card-head"><h2>${t("Tell Bing and Yandex about new pages")}</h2><span class="end small muted">${t("IndexNow. Google doesn't take part.")}</span></div>
+    return `<section class="card" style="margin-top:14px"><div class="card-head"><h2>${t("Tell Bing and other search engines about new pages")}</h2><span class="end small muted">${t("IndexNow. Google doesn't take part.")}</span></div>
       ${on && window.SITES.length ? `<form class="panel-body" data-lv-indexnow style="padding:12px 18px"><label class="field"><span>${t("Site")}</span><select class="select" name="f_site" style="width:100%">${window.SITES.map((s) => `<option value="${s.realId}">${esc(s.host)}</option>`).join("")}</select></label>
         <label class="field"><span>${t("Addresses, one per line")}</span><textarea class="input mono" name="f_urls" rows="4" dir="ltr" placeholder="https://"></textarea></label><div class="error" data-lv-rule-error role="alert" hidden></div><button class="btn btn-small" type="submit">${t("Send")}</button></form>`
         : `<div class="empty" style="padding:24px"><p>${t("Connect IndexNow first: paste its key, and put the key file on your site.")}</p><button class="btn btn-small" data-lv-open-conn="indexnow">${t("Connect")}</button></div>`}</section>`;
@@ -880,7 +880,7 @@
     "Upload the .json file made by scripts/clarity_archive_export.py.": "Importez le fichier .json créé par scripts/clarity_archive_export.py.",
     "Important domains": "Domaines importants", "Domains worth a closer look": "Les domaines qui méritent un examen", "Moz rows left this month": "lignes Moz restantes ce mois-ci", "Moz isn't connected": "Moz n'est pas connecté", "Moz runs only on these domains, and only when you press the button.": "Moz ne tourne que sur ces domaines, et seulement quand vous appuyez sur le bouton.",
     "Add a domain": "Ajouter un domaine", "Get Moz data": "Obtenir les données Moz", "Get popularity": "Obtenir la popularité", "Domain": "Domaine", "Authority": "Autorité", "Moz Domain Authority": "Domain Authority Moz", "Linking domains": "Domaines référents", "Links": "Liens", "Popularity": "Popularité", "No domains yet. Add the ones worth a closer look.": "Pas encore de domaines. Ajoutez ceux qui méritent un examen.", "domains updated": "domaines mis à jour", "held back: no free rows left": "en attente : plus de lignes gratuites", "Popularity updated": "Popularité mise à jour", "Not ranked": "Non classé",
-    "Tell Bing and Yandex about new pages": "Signaler les nouvelles pages à Bing et Yandex", "IndexNow. Google doesn't take part.": "IndexNow. Google n'y participe pas.", "Addresses, one per line": "Adresses, une par ligne", "Send": "Envoyer", "Connect IndexNow first: paste its key, and put the key file on your site.": "Connectez d'abord IndexNow : collez sa clé et placez le fichier de clé sur votre site.", "addresses sent": "adresses envoyées", "Key still being checked.": "Clé en cours de vérification.", "Enter a domain, such as example.com.": "Saisissez un domaine, par exemple example.com.",
+    "Tell Bing and other search engines about new pages": "Signaler les nouvelles pages à Bing et aux autres moteurs", "IndexNow. Google doesn't take part.": "IndexNow. Google n'y participe pas.", "Addresses, one per line": "Adresses, une par ligne", "Send": "Envoyer", "Connect IndexNow first: paste its key, and put the key file on your site.": "Connectez d'abord IndexNow : collez sa clé et placez le fichier de clé sur votre site.", "addresses sent": "adresses envoyées", "Key still being checked.": "Clé en cours de vérification.", "Enter a domain, such as example.com.": "Saisissez un domaine, par exemple example.com.",
     "free requests left today": "requêtes gratuites restantes aujourd'hui",
     "credits left this month": "crédits restants ce mois-ci",
     "Sign out": "Se déconnecter", "Sign out everywhere": "Se déconnecter partout", "Owner": "Propriétaire", "Only the owner changes this account": "Seul le propriétaire modifie ce compte", "Only the owner can change the owner's account.": "Seul le propriétaire peut modifier son compte.", "Signs you out on every device": "Vous déconnecte sur tous vos appareils", "Google connections": "Connexions Google", "To add another, press Add another Google connection below. Each site then picks which one it uses.": "Pour en ajouter une autre, cliquez sur Ajouter une autre connexion Google ci-dessous. Chaque site choisit ensuite laquelle il utilise.", "Add another Google connection": "Ajouter une autre connexion Google",

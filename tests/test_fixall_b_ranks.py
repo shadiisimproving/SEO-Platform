@@ -66,11 +66,11 @@ def test_search_console_roughly_agreeing_makes_it_sure_and_far_off_does_not(worl
 def test_tools_that_disagree_with_nothing_to_settle_it_are_never_counted(world):
     """Even the owner's main tool, fresh: #1 against #29 the same day means the cell says "Tools disagree"."""
     [k] = track(world, "alcazar seville")
-    connections.save_setting(world.engine, "main_tool", "Searlo")
+    connections.save_setting(world.engine, "main_tool", "Semscraper")
     save(world, k, tool="SerpApi", depth=30, position=29)
-    save(world, k, tool="Searlo", position=1)
+    save(world, k, tool="Semscraper", position=1)
     view = row_of(world, k)
-    assert view["main"]["tool"] == "Searlo" and view["disagree"]["also"]["p"] == 29 and view["disagree"]["also"]["tool"] == "SerpApi"
+    assert view["main"]["tool"] == "Semscraper" and view["disagree"]["also"]["p"] == 29 and view["disagree"]["also"]["tool"] == "SerpApi"
     assert view["trust"] is None
     assert tile(world)["top10"] == 0 and tile(world)["top10_any"] == 1
 

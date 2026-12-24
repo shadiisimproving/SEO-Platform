@@ -1708,9 +1708,9 @@ def test_a_real_key_builds_the_real_tool_and_an_unreadable_one_says_so(world, mo
     monkeypatch.setattr(connections, "tool_factory", None)
     crypto.init_key(tmp_path / "key")
     assert [tool.name for tool in connections.tools_for(world.engine, "google")] == []
-    connections.save_key(world.engine, "SearXNG", "https://searx.example.com/")
-    assert [tool.name for tool in connections.tools_for(world.engine, "bing")] == ["SearXNG"]
-    assert keywords.choose_engine(world.engine) == "bing"
+    with pytest.raises(Refused):  # a removed tool (owner, 2026-12-24) takes no key any more
+        connections.save_key(world.engine, "SearXNG", "https://searx.example.com/")
+    assert connections.tools_for(world.engine, "bing") == []
     connections.save_key(world.engine, "SerpApi", "SECRETKEY1234")
     assert [tool.name for tool in connections.tools_for(world.engine, "google")] == ["SerpApi"]
     assert keywords.choose_engine(world.engine) == "google"

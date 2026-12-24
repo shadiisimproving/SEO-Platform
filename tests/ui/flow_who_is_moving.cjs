@@ -3,6 +3,7 @@
 //   DB_NAME_TEST=… .venv/bin/python tests/ui/app_server.py --port 8247 --login
 //   BASE=http://127.0.0.1:8247 OUT=/some/dir node tests/ui/flow_who_is_moving.cjs
 const { open } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const OUT = process.env.OUT, BASE = process.env.BASE;
 let failed = 0;
 const check = (ok, word) => { console.log(`${ok ? "ok  " : "FAIL"} ${word}`); if (!ok) failed++; };
@@ -84,7 +85,7 @@ const one = (page, sel, fn) => page.$eval(sel, fn);
   await one(page, "#cs-rivals", (el) => el.scrollIntoView());
   // The timeline moved from Activity to the profile's first tab, Changes (2026-11-20).
   await page.click("[data-cs-open]"); await page.waitForSelector('[data-pt-tab="changes"]', { timeout: 8000 });
-  await page.click('[data-pt-tab="changes"]'); await page.waitForSelector("#cl-timeline", { timeout: 8000 }); await page.waitForTimeout(500);
+  await openProfileTab(page, "changes"); await page.waitForSelector("#cl-timeline", { timeout: 8000 }); await page.waitForTimeout(500);
   const own = await all(page, "#cl-timeline .cl-more-facts", (e) => e.length);
   check(own > 0, `a competitor's own timeline has All the details too (${own})`);
   await one(page, "#cl-timeline", (el) => el.scrollIntoView());

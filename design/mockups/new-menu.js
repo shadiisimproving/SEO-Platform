@@ -29,22 +29,31 @@
   const on = () => { try { return new URLSearchParams(location.search).get("new") === "1" || localStorage.getItem(KEY) !== "0"; } catch { return true; } };
   if (on()) document.documentElement.dataset.newmenu = "1";
 
-  // label, route, Competitors tab id (only for the three tabs that moved out of Competitors)
+  /* label, route, and for a tab that is a part of another screen its id there (a Competitors tab, or an AI search tab).
+     The owner's menu of 2026-12-24: 32 tabs became 19 screens. An area that is one screen has one tab, so no tab row.
+     `inside` lists screens that still have their own address but live inside the area's first screen: Notes and Resources
+     are views of Tasks (the switch drawn by decorate), Check any keyword opens from a button on Positions. */
   const AREAS = [
     { id: "today", label: "Today", icon: "layout-dashboard", tabs: [["Today", "today"]] },
     { group: "Results" },
-    { id: "traffic", label: "Traffic", icon: "activity", tabs: [["Dashboard", "traffic-dash"], ["Channels", "channels"], ["Leads", "conversions"]] },
+    { id: "traffic", label: "Traffic", icon: "activity", tabs: [["Traffic and leads", "traffic-dash"]] },
     { id: "search", label: "Search", icon: "search", tabs: [["Dashboard", "search-dash"], ["Queries & pages", "overview"], ["Insights", "insights"]] },
-    { id: "keywords", label: "Keywords", icon: "key-round", tabs: [["Dashboard", "keywords-dash"], ["Positions", "keywords"], ["Check any keyword", "competitors", "check"], ["AI Overview watch", "competitors", "ai"]] },
-    { id: "pages", label: "Pages", icon: "layers", tabs: [["Dashboard", "pages-dash"], ["Pages", "pages"], ["Content", "content"], ["Site map", "map"], ["Site health", "health"]] },
+    { id: "keywords", label: "Keywords", icon: "key-round", tabs: [["Positions", "keywords"]], inside: [["Check any keyword", "competitors", "check"]] },
+    { id: "pages", label: "Pages", icon: "layers", tabs: [["Dashboard", "pages-dash"], ["Pages", "pages"], ["Content tracker", "content"], ["Site map", "map"], ["Site health", "health"]] },
     { group: "Market" },
-    { id: "competitors", label: "Competitors", icon: "crosshair", tabs: [["Dashboard", "competitors-dash"], ["Competitors", "competitors"]] },
+    { id: "competitors", label: "Competitors", icon: "crosshair", tabs: [["Competitors", "competitors"]] },
     { id: "links", label: "Links", icon: "link-2", tabs: [["Dashboard", "links-dash"], ["Backlinks", "backlinks"], ["Link gaps", "competitors", "gaps"]] },
-    // AI search's own tabs are the area's tabs (2026-12-04): the third part is the screen's tab (ai-search-view.js A.tab).
-    { id: "ai", label: "AI search", icon: "sparkles", tabs: [["Dashboard", "ai-dash"], ["What AI says", "ai", "brand"], ["Assistants", "ai", "assistants"], ["Page types", "ai", "types"], ["Landing pages", "ai", "pages"], ["Cited pages", "ai", "cited"], ["Questions to win", "ai", "questions"], ["Google AI report", "ai", "report"]] },
+    // AI search: AI Overviews is the Competitors tab "ai"; the others are the AI search screen's own tabs (ai-search-view.js A.tab).
+    // AI visits shows once Google Analytics is connected, Questions to win once a Clarity file is uploaded, Google AI report once uploaded.
+    { id: "ai", label: "AI search", icon: "sparkles", tabs: [["What AI says", "ai", "brand"], ["AI Overviews", "competitors", "ai"], ["AI visits", "ai", "visits"], ["Questions to win", "ai", "questions"], ["Google AI report", "ai", "report"]] },
     { group: "Team" },
-    { id: "work", label: "Work", icon: "square-check", tabs: [["Tasks", "tasks"], ["Notes", "notes"], ["Resources", "resources"], ["Social", "social"]] },
+    { id: "work", label: "Work", icon: "square-check", tabs: [["Tasks", "tasks"], ["Social", "social"]], inside: [["Notes", "notes"], ["Resources", "resources"]] },
   ];
+  /* Addresses of screens that became part of another one: with the new menu on, each opens the screen that holds it now,
+     so old links, bookmarks, bell notifications and task links still open something sensible. */
+  const LAND = { channels: "traffic-dash", conversions: "traffic-dash", "keywords-dash": "keywords", "competitors-dash": "competitors", "ai-dash": "ai" };
+  const AI_PART = { assistants: "visits", types: "visits", pages: "visits", cited: "questions" }; // AI search tabs that became part of another
+  const WORK_VIEWS = [["Tasks", "tasks"], ["Notes", "notes"], ["Resources", "resources"]];
   const MOVED = new Set(["check", "ai", "gaps"]); // Competitors tabs that now live in another area
 
   // The side menu is drawn before Competitors takes the picked site, so a moved tab with a site picked counts at once.
@@ -55,19 +64,28 @@
     } catch { return null; }
   };
   const tabOf = (route, comp) => {
+    if (LAND[route]) route = LAND[route];
     for (const a of AREAS) {
       if (!a.tabs) continue;
       const i = a.tabs.findIndex(([, r, c]) => r === route && (c ? c === comp : !(route === "competitors" && MOVED.has(comp))));
       if (i >= 0) return { area: a, index: i };
     }
+    // A screen inside the area's first one: that tab stays lit.
+    for (const a of AREAS) if ((a.inside || []).some(([, r, c]) => r === route && (c || "") === ((r === "competitors" && comp) || ""))) return { area: a, index: 0, inside: true };
     return null;
   };
-  const aiTab = () => (window.AISearch?.tab && window.AISearch.tabIds?.has(window.AISearch.tab) ? window.AISearch.tab : "brand");
+  const aiTab = () => { const id = window.AISearch?.tab && window.AISearch.tabIds?.has(window.AISearch.tab) ? window.AISearch.tab : "brand"; return AI_PART[id] || id; };
   const subOf = (route) => (route === "competitors" ? compTab() : route === "ai" ? aiTab() : null);
   const areaOf = (route) => tabOf(route, subOf(route))?.area || null;
   const mayRoute = (route, built) => built.has(route) && (!window.ACCESS || window.ACCESS.can(route));
-  // Google's AI report is a tab once one is uploaded (google-ai-report.js).
-  const shown = ([, r, c]) => !(r === "ai" && c === "report") || Boolean(window.GoogleAIReport?.has?.());
+  // Google's AI report is a tab once one is uploaded (google-ai-report.js); AI visits once Google Analytics is connected and
+  // Questions to win once a Clarity file is uploaded (ai-search-view.js AISearch.have).
+  const shown = ([, r, c]) => {
+    if (r !== "ai") return true;
+    if (c === "report") return Boolean(window.GoogleAIReport?.has?.());
+    if (c === "visits" || c === "questions") return Boolean(window.AISearch?.have?.(c));
+    return true;
+  };
   const tabsFor = (a, built) => a.tabs.filter((tab) => mayRoute(tab[1], built) && shown(tab));
 
   /* Open a tab: a Competitors tab is chosen first, then the screen opens as the side menu always did (go keeps the site). */
@@ -108,14 +126,91 @@
     return out;
   }
 
+  /* Tasks holds Notes and Resources (owner's menu, 2026-12-24): one switch on top of each of the three, Tasks · Notes ·
+     Resources. Each view is the screen it always was, at its own address, so a reload or an old link opens the same view. */
+  function workSwitch(page, route, built) {
+    if (!WORK_VIEWS.some(([, r]) => r === route)) return;
+    const views = WORK_VIEWS.filter(([, r]) => mayRoute(r, built));
+    if (views.length < 2) return;
+    const { t } = window.UI;
+    const row = document.createElement("div");
+    row.className = "work-views";
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", t("Tasks, notes and resources"));
+    views.forEach(([label, r]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.nmRoute = r;
+      b.setAttribute("aria-pressed", String(r === route));
+      b.textContent = t(label);
+      row.append(b);
+    });
+    const content = page.querySelector(".content");
+    if (content) content.prepend(row); else page.append(row);
+  }
+
+  /* An address that moved (LAND): the address bar is put right before the shell reads it, so Back never lands on it again. */
+  let jumpTo = null;
+  function landed() {
+    if (!on()) return;
+    const m = /^#([a-z-]+)([/?].*)?$/.exec(location.hash || "");
+    if (!m) return;
+    // #competitors with no tab named is the Competitors screen itself, never the tab of it last opened from Keywords, Links or AI search.
+    if ((m[1] === "competitors" && !(m[2] || "").startsWith("/")) || m[1] === "competitors-dash") {
+      const q = (m[2] || "").includes("?") ? m[2].slice(m[2].indexOf("?")) : "";
+      try { history.replaceState(null, "", `${location.pathname}${location.search}#competitors/summary${q}`); } catch { /* as it was */ }
+      return;
+    }
+    if (!LAND[m[1]]) return;
+    if (m[1] === "conversions") jumpTo = "tl-leads";
+    const rest = m[2] || "", q = rest.includes("?") ? rest.slice(rest.indexOf("?")) : "";
+    try { history.replaceState(null, "", `${location.pathname}${location.search}#${LAND[m[1]]}${q}`); } catch { /* the screen's own page still lands it */ }
+  }
+  landed();
+  window.addEventListener("popstate", landed);
+  window.addEventListener("hashchange", landed);
+  /* The part of the page an old address meant (#conversions: the leads, on Traffic and leads), once it is drawn. */
+  function jump() {
+    if (!jumpTo) return;
+    const id = jumpTo, until = Date.now() + 5000;
+    jumpTo = null;
+    const look = () => {
+      const el = document.getElementById(id);
+      if (el) { el.scrollIntoView({ block: "start" }); return; }
+      if (Date.now() < until) setTimeout(look, 150);
+    };
+    setTimeout(look, 0);
+  }
+  /* The same for a link or button inside the app that still names the old screen (data-go, ⌘K, a "See all"): its page
+     function opens the screen that holds it now. With the menu off, the old screen draws as it always did. */
+  Object.entries(LAND).forEach(([from, to]) => {
+    const screen = window.SCREENS?.[from];
+    if (!screen?.page) return;
+    const own = screen.page;
+    screen.page = function landedPage(...args) {
+      if (!on()) return own.apply(this, args);
+      const UI = window.UI;
+      UI.state.route = to;
+      if (from === "conversions") jumpTo = "tl-leads";
+      if (from === "ai-dash" && window.AISearch) window.AISearch.tab = "brand";
+      if (from === "competitors-dash" && window.COMP && MOVED.has(window.COMP.tab)) window.COMP.tab = "summary";
+      const target = window.SCREENS?.[to];
+      if (target?.page) return target.page();
+      setTimeout(() => UI.go(to), 0); // the shell's own screen (Keywords): it draws it
+      return "";
+    };
+  });
+
   /* The area's tabs, under the screen's head. One tab only: no row. */
   function decorate(page, route, built) {
     if (!on() || !page) return;
+    jump();
     const found = tabOf(route, subOf(route));
     if (!found) return;
+    const { t } = window.UI;
+    workSwitch(page, route, built);
     const tabs = tabsFor(found.area, built);
     if (tabs.length < 2) return;
-    const { t } = window.UI;
     const current = found.area.tabs[found.index];
     const row = document.createElement("nav");
     row.className = "page-tabs area-tabs";
@@ -152,7 +247,7 @@
 
   // Words for the areas and tabs that the app didn't have yet.
   window.FR = window.FR || {};
-  Object.entries({ Dashboard: "Tableau de bord", Results: "Résultats", Market: "Marché", Team: "Équipe", Traffic: "Trafic", Search: "Recherche", Links: "Liens", Work: "Travail", Leads: "Demandes", "Check any keyword": "Vérifier un mot-clé", "{n} to fix in Site health": "{n} à corriger dans Santé du site", "Open Site health": "Ouvrir Santé du site", "What AI says": "Ce que dit l'IA", "Assistants": "Assistants", "Page types": "Types de pages", "Landing pages": "Pages d'arrivée", "Cited pages": "Pages citées", "Questions to win": "Questions à gagner", "Google AI report": "Rapport IA de Google", "Queries & pages": "Requêtes et pages" })
+  Object.entries({ Dashboard: "Tableau de bord", Results: "Résultats", Market: "Marché", Team: "Équipe", Traffic: "Trafic", Search: "Recherche", Links: "Liens", Work: "Travail", Leads: "Demandes", "Check any keyword": "Vérifier un mot-clé", "{n} to fix in Site health": "{n} à corriger dans Santé du site", "Open Site health": "Ouvrir Santé du site", "What AI says": "Ce que dit l'IA", "Assistants": "Assistants", "Page types": "Types de pages", "Landing pages": "Pages d'arrivée", "Cited pages": "Pages citées", "Questions to win": "Questions à gagner", "Google AI report": "Rapport IA de Google", "Queries & pages": "Requêtes et pages", "Traffic and leads": "Trafic et demandes", "Content tracker": "Suivi des contenus", "AI Overviews": "Aperçus IA", "AI visits": "Visites IA", "Tasks, notes and resources": "Tâches, notes et ressources", "Back to positions": "Retour aux positions", Positions: "Positions", Tasks: "Tâches", Notes: "Notes", Resources: "Ressources" })
     .forEach(([k, v]) => { if (!(k in window.FR)) window.FR[k] = v; });
 
   /* The way back (owner, 2026-11-26: "we will have option to return to the old design"): one item in the account menu
@@ -172,15 +267,29 @@
   });
   Object.entries({ "Use the old design": "Revenir à l'ancien design", "Use the new design": "Passer au nouveau design" }).forEach(([k, v]) => { if (!(k in window.FR)) window.FR[k] = v; });
 
+  /* A reload keeps the Settings tab (#settings?tab=team). Settings keeps its tab to itself (settings-live.js), so the tab is
+     read from the screen and opened the way the app's own "Open Settings" links do: a click that names it. */
+  const settings = window.SCREENS?.settings;
+  if (settings && !settings.address) {
+    settings.address = () => { const id = document.querySelector('#page [data-lv-tab][aria-selected="true"]')?.dataset.lvTab; return id && id !== "connections" ? { tab: id } : {}; };
+    settings.fromAddress = (q) => {
+      const id = q.get("tab");
+      if (!["sites", "team", "domains"].includes(id)) return;
+      const b = document.createElement("button");
+      b.type = "button"; b.hidden = true; b.dataset.settingsTab = id;
+      document.body.append(b); b.click(); b.remove();
+    };
+  }
+
   /* Every tab this person may open, for ⌘K: { area, label, route, comp }. */
-  const tabList = (built) => AREAS.flatMap((a) => (a.tabs ? tabsFor(a, built).map(([label, route, comp]) => ({ area: a.label, label, route, comp: comp || null })) : []));
+  const tabList = (built) => AREAS.flatMap((a) => (a.tabs ? [...tabsFor(a, built), ...(a.inside || []).filter((tab) => mayRoute(tab[1], built))].map(([label, route, comp]) => ({ area: a.label, label, route, comp: comp || null })) : []));
   /* The name a screen goes by in the new menu: its tab's name ("Leads", "Queries & pages"), for the browser title and ⌘K
      (expert test 2026-12-05: tab "Leads" but title "Conversions"). Null when the menu is off or the route is no plain tab. */
   const tabName = (route) => {
     if (!on()) return null;
-    for (const a of AREAS) for (const [label, r, c] of a.tabs || []) if (r === route && !c && label !== "Dashboard") return label;
+    for (const a of AREAS) for (const [label, r, c] of [...(a.tabs || []), ...(a.inside || [])]) if (r === route && !c && label !== "Dashboard") return label;
     return null;
   };
 
-  window.NEWMENU = { on, designOn, AREAS, MOVED, areaOf, sideItems, decorate, open, tabList, tabName, isMoved: (id) => MOVED.has(id) };
+  window.NEWMENU = { on, designOn, AREAS, MOVED, LAND, areaOf, sideItems, decorate, open, tabList, tabName, isMoved: (id) => MOVED.has(id) };
 })();

@@ -6,6 +6,7 @@
 // page, that page starts on its Changes tab, Back to competitors returns to the cards (also from another tab, by keyboard,
 // and with the browser's Back), and Activity no longer repeats the list. Made-up sites only.
 const { open } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const fs = require("fs");
 const path = require("path");
 const BASE = (process.argv[2] || "http://127.0.0.1:8463/").replace(/\/?$/, "/");
@@ -47,11 +48,11 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   const rows = await page.locator("#cl-timeline tbody tr").count();
   check("it lists this competitor's changes", rows > 0, rows);
 
-  // ---- Activity no longer repeats it --------------------------------------------------------------------------------
-  await page.click('[data-pt-tab="activity"]');
-  await settle(400);
-  check("Activity has no changes list", !(await page.$("#cl-timeline")));
-  check("Activity still shows how fast they publish", (await page.locator("#pt-panel .card").count()) > 0);
+  // ---- Activity is part of Changes (2026-12-24, the owner: four tabs; Activity folded into Changes) -------------------
+  // Was: "Activity has no changes list" and "Activity still shows how fast they publish", on an Activity tab of its own.
+  check("four tabs: Changes, Keywords, Pages, Links", order.map((x) => x.replace("*", "")).join(" ") === "changes keywords pages links", order.join(" "));
+  check("the changes list is there once", (await page.locator("#cl-timeline").count()) === 1);
+  check("how fast they publish and how often they edit sit under it", (await page.locator("#pt-panel .pt-rhythm .card").count()) === 2);
   await page.screenshot({ path: OUT + "3-activity.png" });
 
   // ---- back ----------------------------------------------------------------------------------------------------------

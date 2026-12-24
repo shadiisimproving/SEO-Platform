@@ -4,6 +4,7 @@
 // Usage: node tests/ui/flow_site_map.cjs [base url] [folder for screenshots]
 const fs = require("fs");
 const { open, menu } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const base = process.argv[2] || "http://127.0.0.1:8277/";
 const shots = process.argv[3] || "var/ui-site-map";
 fs.mkdirSync(shots, { recursive: true });
@@ -189,9 +190,9 @@ const check = (name, ok, extra = "") => { results.push(ok); console.log(`${ok ? 
   await settle(2000);
   await page.evaluate(() => { const row = document.querySelector("[data-cl-open], [data-cs-open], .cc-card, tr[data-comp-open]"); row?.click(); });
   await settle(400);
-  if (!(await page.$('[data-pt-tab="map"]'))) { await page.goto(`${base}?simple=1#competitors/list?site=site-one.example`); await settle(1500); await page.locator(".cc-card, [data-cl-open]").first().click(); }
-  await page.waitForSelector('[data-pt-tab="map"]');
-  await page.click('[data-pt-tab="map"]');
+  if (!(await page.$('[data-pt-tab="pages"]'))) { await page.goto(`${base}?simple=1#competitors/list?site=site-one.example`); await settle(1500); await page.locator(".cc-card, [data-cl-open]").first().click(); }
+  await page.waitForSelector('[data-pt-tab="pages"]');
+  await openProfileTab(page, "map");
   await page.waitForSelector(".sm[data-sm-competitor] .sm-home");
   await settle(700);
   check("a competitor's profile has a Site map tab that draws its pages", (await boxes()) >= 3);

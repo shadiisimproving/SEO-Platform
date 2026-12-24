@@ -150,6 +150,8 @@
     // The period on screen (UI.range.search), so the file holds Today's numbers for that period, not always 28 days.
     today: () => ({ view: "today", params: { ...Object.fromEntries(new URLSearchParams(ui().range.search())), site_id: site() } }),
     channels: traffic("channels", [["channels", "channels", (r) => r.channel], ["referrers", "referrers", (r) => r.domain]]),
+    // Traffic and leads (the new menu's one Traffic screen): the head's button exports the channels, the leads card has its own.
+    "traffic-dash": traffic("channels", [["channels", "channels", (r) => r.channel], ["referrers", "referrers", (r) => r.domain]]),
     conversions: traffic("conversions", [["types", "page_types", (r) => r.type], ["converting", "pages", pageKey]]),
     // Content tracker is its own export (seo/exports/views_traffic.py content_tracker), with the rows as filtered on screen.
     content: () => (window.LV?.contentTab?.() === "published"
@@ -168,10 +170,12 @@
     resources: () => ({ view: "resources", params: { site_id: site() }, seen: lvSeen([["resources", "resources", (r) => r.id]]), words: [...chipWords("[data-rs-filter]", "rsFilter", "Tag"), ...sortWords()] }),
     settings: () => ({ view: "connections", params: {} }),
   };
+  // A button inside a screen that holds two exports names its own (data-export-screen: the leads on Traffic and leads).
+  let forced = null;
   function current() {
     const U = ui();
     if (!U || !U.state.served) return null; // opened as a plain file there is no server to make a file
-    const make = SCREENS[U.state.route];
+    const make = SCREENS[forced || U.state.route];
     try { return make ? make() : null; } catch { return null; }
   }
   function address(fmt, target) {
@@ -210,6 +214,7 @@
   }
   function open(button) {
     if (document.getElementById("export-menu")) { close({ focus: true }); return; }
+    forced = button?.dataset?.exportScreen || null;
     const target = current();
     if (!target) return;
     document.getElementById("popover")?.remove(); // one small menu at a time

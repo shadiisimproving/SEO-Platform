@@ -9,16 +9,23 @@
 (() => {
   "use strict";
   const COMP = window.COMP;
-  /* Questions has its own tab since 2026-11-12 (UI critique): as the third card under Pages, the questions they answer and I
-     don't were hard to find. */
-  const TABS = [["changes", "Changes", "clock"], ["keywords", "Keywords", "key-round"], ["pages", "Pages", "file-text"], ["questions", "Questions", "message-circle-question"], ["activity", "Activity", "activity"], ["site", "Their site", "globe"], ["map", "Site map", "network"],
-    /* 2026-11-23, the owner: Link gaps, Page vs page and the AI watch for this competitor alone, after the tabs above. Each is the
-       Competitors tab of the same name, drawn by its own file with this competitor fixed (competitors.js COMP.embed). */
-    ["gaps", "Link gaps", "link-2-off"], ["pairs", "Page vs page", "columns-3"], ["ai", "AI", "sparkles"]];
-  const EMBEDDED = new Set(["gaps", "pairs", "ai"]);
+  /* Four tabs (2026-12-24, the owner: "exactly four: Changes, Keywords, Pages, Links"). The ten there were fold into them:
+       Changes   the timeline, then how fast they publish and edit (was Activity)
+       Keywords  the keyword list; its row of choices ends with AI Overviews (was the AI tab) and Questions (was Questions)
+       Pages     Their pages, Their site (was Their site, plus the site's age from Activity) and Site map, behind one switch
+       Links     this competitor's Link gaps, drawn by comp-gaps.js with the competitor fixed (competitors.js COMP.embed)
+     Page vs page is a button in the profile's head (comp-list.js): it opens the Page vs page view on this competitor. */
+  const TABS = [["changes", "Changes", "clock"], ["keywords", "Keywords", "key-round"], ["pages", "Pages", "file-text"], ["links", "Links", "link-2"]];
+  /* An old tab's name, in an address or a button written for the ten tabs, opens where it went: [tab, part]. */
+  const OLD = { questions: ["keywords", "questions"], ai: ["keywords", "ai"], activity: ["changes"], site: ["pages", "site"], map: ["pages", "map"], gaps: ["links"], pairs: ["changes"] };
+  const KW_VIEWS = ["list", "ai", "questions"], PG_VIEWS = ["pages", "site", "map"];
+  const place = (id, part = "") => {
+    const [tab, oldPart] = OLD[id] || [TABS.some(([x]) => x === id) ? id : "changes"];
+    return { tab, part: oldPart || part || "" };
+  };
   if (window.ICONS && !window.ICONS["message-circle-question"]) window.ICONS["message-circle-question"] = '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>';
   const TAB_KEY = "competitor-tab";
-  const S = { tab: null, p: null, ins: null, parts: null, buildMore: false, strengthBusy: false, strengthError: "", shownId: null, bestSort: null };
+  const S = { tab: null, kwView: "list", pgView: "pages", want: null, p: null, ins: null, parts: null, buildMore: false, strengthBusy: false, strengthError: "", shownId: null, bestSort: null };
   /* Long lists here have pages and a search, like every long table in the app (table-pages.js, loaded after this file). */
   const BEST = "pt-best", QS = "pt-q", QO = "pt-q-other", ALL = "pt-all";
   const TP = () => window.TP;
@@ -166,16 +173,37 @@
 
   function panel() {
     const tab = currentTab(), p = S.p, ins = S.ins, parts = S.parts;
-    if (EMBEDDED.has(tab)) return embeddedPanel(tab, p);
+    if (tab === "links") return embeddedPanel("gaps", p);
+    if (tab === "keywords") return keywordsTab(p, ins, parts);
     COMP.embed = null; // none of the Competitors tabs is shown in here now
-    if (tab === "changes") return changesTab(p, parts);
-    if (tab === "pages") return pagesTab(p, ins);
-    if (tab === "questions") return questionsTab(p, ins);
-    if (tab === "activity") return activityTab(p, ins, parts);
-    if (tab === "site") return siteTab(p, ins);
-    if (tab === "map") return window.SiteMap ? window.SiteMap.block({ competitorId: p.id, host: p.host, mine: { id: typeof COMP.siteId === "number" ? COMP.siteId : p.site?.id ?? null, host: COMP.site?.()?.host || p.site?.host || "" } }) : unavailable(); // site-map.js draws it by itself
+    if (tab === "pages") return pagesWrap(p, ins);
+    return `${changesTab(p, parts)}${activityTab(p, ins, parts)}`;
+  }
+
+  /* Keywords: the list, with AI Overviews and Questions as two more choices at the end of its row (comp-list.js draws the
+     row, so the counts stay beside the names). AI Overviews is the AI watch for this competitor alone, drawn by comp-ai.js. */
+  function keywordsTab(p, ins, parts) {
+    const view = KW_VIEWS.includes(S.kwView) ? S.kwView : "list";
     const off = p.tracking && p.tracking !== "on";
-    return `<section class="card"><div class="cl-section-body" id="cl-keywords">${off ? COMP.trackingNote?.(p) ?? "" : parts.keywordsBody(p)}</div></section>`;
+    if (view === "list") {
+      COMP.embed = null;
+      return `<section class="card"><div class="cl-section-body" id="cl-keywords">${off ? `${parts.keywordsSeg(p)}${COMP.trackingNote?.(p) ?? ""}` : parts.keywordsBody(p)}</div></section>`;
+    }
+    const seg = `<section class="card pt-kw-switch"><div class="cl-section-body">${parts.keywordsSeg(p)}</div></section>`;
+    if (view === "ai") return `${seg}${embeddedPanel("ai", p)}`;
+    COMP.embed = null;
+    return `${seg}${questionsTab(p, ins)}`;
+  }
+
+  /* Pages: their pages first; their site (how strong, who links, how they build, how old) and the site map are one press away. */
+  const PG_WORDS = { pages: "Their pages", site: "Their site", map: "Site map" };
+  function pagesWrap(p, ins) {
+    const view = PG_VIEWS.includes(S.pgView) ? S.pgView : "pages";
+    const seg = `<div class="seg cl-seg pt-view-seg" role="group" aria-label="${esc(t("Which part"))}">${PG_VIEWS.map((id) => `<button type="button" data-pt-pgview="${id}" aria-pressed="${view === id}">${esc(t(PG_WORDS[id]))}</button>`).join("")}</div>`;
+    const body = view === "site" ? `${siteTab(p, ins)}${ins ? historyBlock(ins) : ""}`
+      : view === "map" ? (window.SiteMap ? window.SiteMap.block({ competitorId: p.id, host: p.host, mine: { id: typeof COMP.siteId === "number" ? COMP.siteId : p.site?.id ?? null, host: COMP.site?.()?.host || p.site?.host || "" } }) : unavailable()) // site-map.js draws it by itself
+      : pagesTab(p, ins);
+    return `${seg}${body}`;
   }
 
   /* Link gaps, Page vs page or AI: the Competitors tab's own screen in a box, for this competitor only. Its file draws into the
@@ -475,11 +503,10 @@
         { who: "them", host: p.host, cells: busyMonths.map((m) => num(m.theirs || 0)) },
       ])}</div>` : "")
       : monthChart(months, showMine);
-    const years = historyBlock(ins);
     const edits = editsCard(r, showMine, p);
-    return `<section class="card"><div class="card-head"><h2>${t("How fast they publish")}</h2><span class="end small muted">${t("New pages each month")}${UI().tip("Counted from the dates on their pages.")}</span></div><div class="cl-section-body">${lead}${chart}${showMine || !months.length ? "" : notReadNote()}</div></section>
-      ${edits}
-      ${years}`;
+    // Side by side under the timeline (the Changes tab), so the tab stays one short scroll.
+    return `<div class="pt-grid pt-rhythm"><section class="card"><div class="card-head"><h2>${t("How fast they publish")}</h2><span class="end small muted">${t("New pages each month")}${UI().tip("Counted from the dates on their pages.")}</span></div><div class="cl-section-body">${lead}${chart}${showMine || !months.length ? "" : notReadNote()}</div></section>
+      ${edits}</div>`;
   }
 
   /* Edits to pages they already had, per month, beside mine. The app only sees edits from the day it started watching,
@@ -753,10 +780,12 @@
   function body(p, ins, parts) {
     Object.assign(S, { p, ins, parts });
     if (S.shownId !== p.id) {
-      S.shownId = p.id; S.tab = "changes"; S.buildMore = false; S.qOpen = new Set(); S.qPicked = new Set(); S.qOthers = false; S.bestSort = null; S.allKind = "all";
+      S.shownId = p.id; S.tab = "changes"; S.kwView = "list"; S.pgView = "pages"; S.buildMore = false; S.qOpen = new Set(); S.qPicked = new Set(); S.qOthers = false; S.bestSort = null; S.allKind = "all";
       [BEST, QS, QO, ALL].forEach((key) => { TP().state(key).q = ""; TP().reset(key); }); // another competitor starts on page 1, unsearched
     }
     [BEST, QS, QO, ALL].forEach((key) => TP().on(key, () => repaint()));
+    // The tab an address named (a reload, a link, Back): shown once, on the competitor it opens.
+    if (S.want) { const w = S.want; S.want = null; show(w.tab, w.part); queueMicrotask(() => UI().syncUrl?.()); }
     return `${tabBar()}<div class="pt-panel" id="pt-panel" role="tabpanel" aria-labelledby="pt-tab-${currentTab()}">${panel()}</div>`;
   }
   /* comp-list.js puts this inside the header card, under the name: the answer, then the figures. */
@@ -776,15 +805,35 @@
     focus?.();
   }
 
-  function pickTab(id, { focus = true } = {}) {
-    S.tab = id;
+  /* Sets the tab and, inside Keywords or Pages, the part of it. Old names land where they went (OLD). */
+  function show(id, part = "") {
+    const at = place(id, part);
+    S.tab = at.tab;
+    if (at.tab === "keywords") S.kwView = KW_VIEWS.includes(at.part) ? at.part : "list";
+    if (at.tab === "pages") S.pgView = PG_VIEWS.includes(at.part) ? at.part : "pages";
     // Opening one of the Competitors tabs in here reads it again: it may have changed on its own tab since.
-    if (EMBEDDED.has(id)) { const tab = COMP.tabs?.find((x) => x.id === id); if (tab) tab.loadedFor = undefined; }
-    UI().$$("[data-pt-tab]").forEach((b) => { const on = b.dataset.ptTab === id; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
-    repaint();
-    if (focus) UI().$(`[data-pt-tab="${id}"]`)?.focus({ preventScroll: true });
+    const embedded = at.tab === "links" ? "gaps" : at.tab === "keywords" && S.kwView === "ai" ? "ai" : null;
+    if (embedded) { const tab = COMP.tabs?.find((x) => x.id === embedded); if (tab) tab.loadedFor = undefined; }
+    return at;
   }
-
+  function pickTab(id, { focus = true, part = "" } = {}) {
+    const at = show(id, part);
+    UI().$$("[data-pt-tab]").forEach((b) => { const on = b.dataset.ptTab === at.tab; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
+    repaint();
+    UI().syncUrl?.(); // the tab is in the address, so a reload keeps it
+    if (focus) UI().$(`[data-pt-tab="${at.tab}"]`)?.focus({ preventScroll: true });
+  }
+  /* The tab in the address: #competitors/list/4?site=…&tab=keywords&part=ai. Changes, the first tab, is left out. */
+  function address() {
+    if (S.want) return { tab: place(S.want.tab, S.want.part).tab === "changes" ? undefined : S.want.tab, part: S.want.part || undefined };
+    if (!S.p) return {};
+    const tab = currentTab();
+    const part = tab === "keywords" && S.kwView !== "list" ? S.kwView : tab === "pages" && S.pgView !== "pages" ? S.pgView : undefined;
+    return { tab: tab === "changes" ? undefined : tab, part };
+  }
+  function fromAddress(q) {
+    S.want = { tab: (q.get("tab") || "changes").slice(0, 20), part: (q.get("part") || "").slice(0, 20) };
+  }
 
   /* Puts both domains on the Important domains list, then asks Moz and Cloudflare for just these two. */
   async function fetchStrength() {
@@ -836,13 +885,17 @@
       let el;
       if ((el = hit("[data-pt-tab]"))) { pickTab(el.dataset.ptTab); return; }
       if ((el = hit("[data-pt-card]"))) {
-        if (el.dataset.ptGoKind === "kw") { S.parts?.showKeywords?.(el.dataset.ptGoTo); pickTab("keywords", { focus: false }); UI().$(`[data-cl-kw="${el.dataset.ptGoTo}"]`)?.focus({ preventScroll: false }); }
+        if (el.dataset.ptGoKind === "kw") { S.parts?.showKeywords?.(el.dataset.ptGoTo); pickTab("keywords", { focus: false, part: "list" }); UI().$(`[data-cl-kw="${el.dataset.ptGoTo}"]`)?.focus({ preventScroll: false }); }
         else pickTab(el.dataset.ptGoTo);
         return;
       }
-      if (hit("[data-pt-only-them]")) { S.parts?.showKeywords?.("theirs_only"); pickTab("keywords", { focus: false }); UI().$('[data-cl-kw="theirs_only"]')?.focus({ preventScroll: false }); return; }
+      if (hit("[data-pt-only-them]")) { S.parts?.showKeywords?.("theirs_only"); pickTab("keywords", { focus: false, part: "list" }); UI().$('[data-cl-kw="theirs_only"]')?.focus({ preventScroll: false }); return; }
       if ((el = hit("[data-pt-go]"))) { UI().go?.(el.dataset.ptGo); return; }
-      if (hit("[data-pt-gaps]")) { pickTab("gaps"); UI().$("#pt-panel")?.scrollIntoView?.({ block: "start" }); return; } // this competitor's own Link gaps, a tab away
+      if (hit("[data-pt-gaps]")) { pickTab("links"); UI().$("#pt-panel")?.scrollIntoView?.({ block: "start" }); return; } // this competitor's own Link gaps, a tab away
+      // Keywords' row of choices: AI Overviews and Questions show their part; a keyword choice (comp-list.js) goes back to the list.
+      if ((el = hit("[data-pt-kwview]"))) { const part = el.dataset.ptKwview; pickTab("keywords", { focus: false, part }); UI().$(`[data-pt-kwview="${part}"]`)?.focus({ preventScroll: true }); return; }
+      if ((el = hit("#pt-panel [data-cl-kw]")) && S.kwView !== "list" && currentTab() === "keywords") { const kind = el.dataset.clKw; S.parts?.showKeywords?.(kind); pickTab("keywords", { focus: false, part: "list" }); UI().$(`[data-cl-kw="${kind}"]`)?.focus({ preventScroll: true }); return; }
+      if ((el = hit("[data-pt-pgview]"))) { const part = el.dataset.ptPgview; pickTab("pages", { focus: false, part }); UI().$(`[data-pt-pgview="${part}"]`)?.focus({ preventScroll: true }); return; }
       if ((el = hit("[data-pt-best-sort]"))) {
         const id = el.dataset.ptBestSort, first = BEST_SORT[id][1];
         S.bestSort = S.bestSort?.id !== id ? { id, dir: first } : S.bestSort.dir === first ? { id, dir: first === "asc" ? "desc" : "asc" } : null;
@@ -1110,11 +1163,15 @@
     "Languages (hreflang)": "Langues (hreflang)", "With a table": "Avec un tableau",
   });
 
+  // Four tabs (24 Dec): the parts inside Keywords and Pages.
+  Object.assign(window.FR, { "Which part": "Quelle partie" });
+
   bind();
   COMP.profileTabs = {
     /* The page was left: opened again, even the same competitor starts on Changes. */
-    leave() { S.shownId = null; COMP.embed = null; },
-    headBlock, load, body, factsLine, keywordMarks, sampleInsights,
+    leave() { S.shownId = null; S.p = null; COMP.embed = null; },
+    headBlock, load, body, factsLine, keywordMarks, sampleInsights, address, fromAddress,
+    kwView: () => (currentTab() === "keywords" && KW_VIEWS.includes(S.kwView) ? S.kwView : "list"),
     keywordsWhy: () => (kwUnknown() ? t(KW_WHY[kwUnknown()]) : "") };
   // The banner's answer can land after the profile is drawn: redraw once, so 0 becomes — the moment it's known there's no list.
   window.addEventListener("comp:setup-painted", () => { if (S.p && UI().$("#pt-panel") && UI().$(".cl-head .pt-strip") && S.kwShown !== kwUnknown()) COMP.paint(); });

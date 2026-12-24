@@ -121,9 +121,9 @@ def same_place(country: str, real_location: str, language: str = "") -> bool:
 
 
 def counts_for_keyword(engine: str, country: str, real_location: str, language: str = "") -> bool:
-    """Whether a check can fill a keyword's row. Bright Data and SerpApi can't pick a country on Yandex, so a blank there
-    means "no set location", not "somewhere else". Comparisons still stay within one tool, location and depth."""
-    return same_place(country, real_location, language) or (engine == "yandex" and not real_location)
+    """Whether a check can fill a keyword's row: it searched from the keyword's country. Comparisons still stay within one
+    tool, location and depth."""
+    return same_place(country, real_location, language)
 
 
 # ---- DuckDuckGo direct: no key, no credits ----------------------------------------------------
@@ -163,25 +163,13 @@ MAIN_LANGUAGE = {
 }
 
 
-# Yandex's own region numbers (lr) per country: Yandex takes no country code. Bright Data's Yandex page lists 84 USA,
-# 95 Canada, 134 China; the rest are Yandex's published country regions. A country not listed searches with no region.
-YANDEX_REGIONS = {
-    "RU": 225, "UA": 187, "BY": 149, "KZ": 159, "UZ": 171, "TR": 983, "US": 84, "CA": 95, "CN": 134, "GB": 102,
-    "DE": 96, "FR": 124, "IT": 205, "ES": 204, "AE": 210,
-}
-
-
-def yandex_region(country: str) -> int | None:
-    return YANDEX_REGIONS.get((country or "").upper())
-
-
 def main_language(country: str) -> str:
     return MAIN_LANGUAGE.get((country or "").upper(), "en")
 
 
 def parse_ddg(body: bytes) -> list[Found]:
     """Normal results only: adverts and DuckDuckGo's own links are left out. Reads both of DuckDuckGo's layouts: the plain
-    HTML page DuckDuckGo direct asks for, and the drawn page a service that runs its script (Bright Data) sends back."""
+    HTML page DuckDuckGo direct asks for, and the drawn page once its script has run."""
     try:
         doc = lxml_html.document_fromstring(body)
     except (etree.ParserError, ValueError, TypeError):  # an empty or broken page has no results to read
@@ -206,28 +194,6 @@ def parse_ddg(body: bytes) -> list[Found]:
         if not href.startswith(("http://", "https://")):
             continue
         found.append(Found(len(found) + 1, href, anchor.text_content().strip()[:500]))
-    return found
-
-
-# Bright Data's DuckDuckGo page as Markdown (data_format "markdown"): each result's title is a level-2 heading that links to
-# the page, in order, as DuckDuckGo shows them. Sub-links are level 3, and related searches are plain links, so neither counts.
-_DDG_MD_RESULT = re.compile(r"^[ \t]*##[ \t]+\[(?P<title>[^\]\n]*)\]\((?P<url>https?://[^\s)]+)\)", re.MULTILINE)
-
-
-def parse_ddg_markdown(text: str) -> list[Found]:
-    """Normal results only: a heading that links back to DuckDuckGo (its adverts go through duckduckgo.com/y.js) is left out."""
-    found: list[Found] = []
-    seen: set[str] = set()
-    for match in _DDG_MD_RESULT.finditer(text or ""):
-        url = match.group("url")
-        try:
-            host = urlsplit(url).hostname or ""
-        except ValueError:
-            continue
-        if not host or host == "duckduckgo.com" or host.endswith(".duckduckgo.com") or url in seen:
-            continue
-        seen.add(url)
-        found.append(Found(len(found) + 1, url, match.group("title").replace("**", "").strip()[:500]))
     return found
 
 
@@ -275,7 +241,7 @@ class DuckDuckGoDirect:
         return Answer(self.name, region, saved, results[:saved], NOT_CAPTURED, [], 0)  # position and depth always agree
 
 
-# ---- SerpApi: all four engines, AI Overview on Google. Written from its documentation: no key has been tried yet --------
+# ---- SerpApi: Google and Bing, AI Overview on Google. Written from its documentation: no key has been tried yet --------
 
 # SerpApi's own location names and Google's domain per country, so a search never runs from SerpApi's default place.
 # A country not listed sends gl alone, as before.
@@ -297,7 +263,7 @@ GOOGLE_PLACES = {
 
 class SerpApi:
     name = "SerpApi"
-    engines = ("google", "duckduckgo", "bing", "yandex")
+    engines = ("google", "duckduckgo", "bing")  # only the engines in connections.ENGINE_ORDER are ever asked for
     free_monthly = 250
     per_hour = 50
     gives_ai = True
@@ -337,7 +303,7 @@ class SerpApi:
         return data
 
     def _other_engine(self, keyword: str, engine: str, country: str, language: str, device: str, depth: int) -> Answer:
-        """Bing, DuckDuckGo and Yandex: each extra page is another search. AI Overviews are Google's, so "not captured"."""
+        """Bing and DuckDuckGo: each extra page is another search. AI Overviews are Google's, so "not captured"."""
         found: list[Found] = []
         charged = 0
         for page in range(pages_for(depth)):
@@ -345,10 +311,6 @@ class SerpApi:
                 params = {"engine": "bing", "q": keyword, "first": page * 10 + 1}
                 if country:
                     params["cc"] = country.lower()
-            elif engine == "yandex":
-                params = {"engine": "yandex", "text": keyword, "p": page}
-                if yandex_region(country):
-                    params["lr"] = yandex_region(country)
             else:
                 params = {"engine": "duckduckgo", "q": keyword, "kl": ddg_region(country, language)}
             with _so_far(charged):
@@ -358,7 +320,7 @@ class SerpApi:
             found += [Found(len(found) + i + 1, item["link"], str(item.get("title") or "")[:500]) for i, item in enumerate(rows)]
             if not rows or engine == "duckduckgo":  # its next page needs a token from this one, so it stops at the first page
                 break
-        location = (country.upper() if country and (engine == "bing" or yandex_region(country)) else "") if engine != "duckduckgo" else ddg_region(country, language)
+        location = (country.upper() if country else "") if engine != "duckduckgo" else ddg_region(country, language)
         # DuckDuckGo read one page only: the depth saved is what that page answers. An empty list is the end of the results.
         read = depth_read(depth, len(found)) if engine == "duckduckgo" and found else depth
         return Answer(self.name, location, read, found[:read], NOT_CAPTURED, [], charged)  # nothing kept past the depth saved
@@ -452,8 +414,8 @@ class SerpApi:
 # unknown. One whose site isn't shown either is unknown, and an answer holding one is refused (_refuse_hidden).
 
 _GOOGLE = re.compile(r"^(?:www\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?$")  # google.com, google.fr, google.co.uk; not support.google.com
-# Where each tool puts the address Google shows under a title: Searlo, Bright Data, SerpApi, HasData.
-_SHOWN = ("domain", "display_link", "displayed_link", "displayedLink")
+# Where each tool puts the address Google shows under a title: Semscraper, the browser backup, SerpApi.
+_SHOWN = ("domain", "display_link", "displayed_link")
 # A post on a big platform shows numbers there ("Plus de 1,7 k abonnés", "3 \"J'aime\" · il y a 7 mois") and its source names the
 # platform. Only these names are trusted, each for its own domain: any other source is a site's own name, and stays unknown.
 _PLATFORMS = {
@@ -533,11 +495,10 @@ def _refuse_hidden(tool: str, rows: list[Found], charged: int) -> None:
 # ---- Shared by the tools below -------------------------------------------------------------------
 
 def _what_came_back(reply: httpx.Response) -> str:
-    """A reply that isn't data, in a few words for the check's error: its type and size, the vendor's own headers about it,
-    and its first words. The key never comes back: it only goes out, in the request."""
+    """A reply that isn't data, in a few words for the check's error: its type and size, and its first words. The key
+    never comes back: it only goes out, in the request."""
     kind = (reply.headers.get("content-type") or "no content type").split(";")[0].strip()
-    said = sorted(((name.lower(), value) for name, value in reply.headers.items() if name.lower().startswith(("x-brd-", "x-luminati-"))), key=lambda pair: ("error" not in pair[0], "status" not in pair[0], pair[0]))
-    parts = [kind, f"{len(reply.content)} bytes" if reply.content else "empty", *[f"{name}: {value[:80]}" for name, value in said[:3]]]
+    parts = [kind, f"{len(reply.content)} bytes" if reply.content else "empty"]
     words = " ".join(reply.text[:2000].split())[:120] if reply.content else ""
     return f"({'; '.join(parts)})" + (f": {words}" if words else "")
 
@@ -579,262 +540,8 @@ def _request(call, who: str) -> httpx.Response:
         raise SearchFailed(f"The request failed: {type(exc).__name__}") from exc
 
 
-# ---- Bright Data ---------------------------------------------------------------------------------
-# Written from docs.brightdata.com (checked 2026-11-05): POST /request with a zone and the search page's address, and
-# brd_json=1 for parsed JSON. NEVER RUN ON A REAL KEY. Yandex's and DuckDuckGo's parameters are the least documented.
-
-class BrightData:
-    name = "Bright Data"
-    engines = ("google", "duckduckgo", "bing", "yandex")
-    free_monthly = 5000
-    paid_per = 0.0015  # dollars per credit: $1.50 per 1,000
-
-    def __init__(self, key: str, zone: str, client: httpx.Client | None = None):
-        self.key, self.zone = key, zone
-        self.client = client or httpx.Client(timeout=TIMEOUT, headers={"User-Agent": BOT_NAME})
-
-    @staticmethod
-    def page_address(keyword: str, engine: str, country: str, language: str, device: str, page: int) -> str:
-        mobile = {"brd_mobile": "1"} if device == "mobile" else {}
-        if engine == "google":
-            base, params = "https://www.google.com/search", {"q": keyword, "start": page * 10, **({"gl": country.lower()} if country else {}), **({"hl": language.lower()} if language else {})}
-        elif engine == "bing":
-            base, params = "https://www.bing.com/search", {"q": keyword, "first": page * 10 + 1, **({"cc": country.lower()} if country else {}), **({"setLang": language.lower()} if language else {})}
-        elif engine == "duckduckgo":
-            # The address Bright Data's own DuckDuckGo examples use, without brd_json: there's no parsed JSON for DuckDuckGo
-            # (live, 2026-11-11: brd_json=1 "No parser found", brd_json=0 "JSON output is not supported"). _duckduckgo asks
-            # for it as Markdown, the one way that answered. html.duckduckgo.com was refused too, so it isn't asked for.
-            return f"https://duckduckgo.com/?{urlencode({'q': keyword, 'kl': ddg_region(country, language), **mobile})}"
-        else:
-            region = yandex_region(country)
-            base, params = "https://yandex.com/search/", {"text": keyword, "p": page, **({"lr": region} if region else {}), **({"lang": language.lower()} if language else {})}
-        return f"{base}?{urlencode({**params, **mobile, 'brd_json': '1'})}"
-
-    def _reply(self, address: str, country: str = "", **extra) -> httpx.Response:
-        # country: the proxy's own country (docs.brightdata.com POST /request, checked 2026-12-04), so the search goes out
-        # from the keyword's country as well as asking for it with gl / cc / lr in the address.
-        where = {"country": country.lower()} if country and len(country) == 2 else {}
-        reply = _request(lambda: self.client.post(
-            "https://api.brightdata.com/request",
-            headers={"Authorization": f"Bearer {self.key}"},
-            json={"zone": self.zone, "url": address, "format": "raw", **where, **extra},
-        ), self.name)
-        if reply.status_code in (401, 403):
-            raise ToolStopped("Bright Data refused the key or the zone name.")
-        if reply.status_code in (402, 429):
-            raise ToolStopped("Bright Data has no free searches left for now.")
-        if reply.status_code != 200:
-            raise SearchFailed(f"Bright Data answered {reply.status_code}")
-        return reply
-
-    def _page(self, address: str, country: str = "") -> dict:
-        """A parsed results page (Google, Bing, Yandex). DuckDuckGo's HTML page reads its own refusal, in _duckduckgo."""
-        reply = self._reply(address, country)
-        # It answers 200 even when it couldn't get the page, and says why in its own headers. Seen on 2026-11-11: an empty body,
-        # x-brd-error-code "captcha", x-brd-error "redirect location was rejected", x-brd-status-code 502. A failed search,
-        # never "not ranked", and one more toward dropping the tool.
-        why = f"{reply.headers.get('x-brd-error-code', '')} {reply.headers.get('x-brd-error', '')}".strip()
-        if "captcha" in why.lower():
-            engine = "Bing" if "bing.com" in address else "Yandex" if "yandex." in address else "Google"
-            raise SearchFailed(f"{engine} showed Bright Data a captcha, so this search failed. The app doesn't try to get past it.")
-        if why:
-            raise SearchFailed(f"Bright Data couldn't get the results page {_what_came_back(reply)}")
-        return _json_or_fail(reply, self.name)
-
-    def _duckduckgo(self, keyword: str, country: str, language: str, device: str, depth: int) -> Answer:
-        """DuckDuckGo's page as Markdown, one heading per result. One page, one credit.
-
-        DuckDuckGo shows the hosting server a bot check (live, 2026-11-11), so this is how the server gets DuckDuckGo's
-        results without SerpApi (owner, 2026-11-11). Live that day, the owner's zone answered "No parser found for this
-        resource" (parse_no_parser) to DuckDuckGo as raw HTML or with brd_json, and the page itself once asked for as
-        Markdown. A page with nothing readable is one failed search: it was still billed. An empty answer with Bright
-        Data's own error code is a refusal, not a page: it stops the tool, and isn't counted as a credit.
-        """
-        with _so_far(0):
-            reply = self._reply(self.page_address(keyword, "duckduckgo", country, language, device, 0), country, data_format="markdown")
-            refused = reply.headers.get("x-brd-error-code")
-            if refused and not reply.content:
-                raise ToolStopped(f"Bright Data can't read DuckDuckGo with this zone: {reply.headers.get('x-brd-error') or refused}.")
-        body = reply.content
-        text = body.decode("utf-8", "replace")
-        every = parse_ddg_markdown(text) or parse_ddg(body)  # an HTML page, should the zone ever send one
-        results = every[:depth]
-        if not results and b"no-results" not in body and "No results found" not in text:
-            failed = SearchFailed("Bright Data's DuckDuckGo page had no results the app could read.")
-            failed.charged = 1
-            raise failed
-        saved = depth_read(depth, len(every)) if every else depth
-        return Answer(self.name, ddg_region(country, language), saved, results[:saved], NOT_CAPTURED, [], 1)  # position and depth agree
-
-    def search(self, keyword: str, engine: str, country: str, language: str, device: str, depth: int) -> Answer:
-        if engine == "duckduckgo":
-            return self._duckduckgo(keyword, country, language, device, depth)
-        found: list[Found] = []
-        seen: set[str] = set()
-        charged = 0
-        for page in range(pages_for(depth)):
-            with _so_far(charged):
-                data = self._page(self.page_address(keyword, engine, country, language, device, page), country)
-            charged += 1
-            rows = _rows(data.get("organic"), len(found), seen)
-            _refuse_hidden(self.name, rows, charged)  # before a deeper page is asked for, so nothing more is spent
-            found += rows
-            if not rows:
-                break
-        location = country.upper() if country and (engine != "yandex" or yandex_region(country)) else ""
-        # brd_ai_overview exists, but its answer's fields aren't documented, so nothing is claimed about AI Overviews yet.
-        return Answer(self.name, location, depth, found[:depth], NOT_CAPTURED, [], charged)
-
-
-# ---- HasData -------------------------------------------------------------------------------------
-# Written from docs.hasdata.com and hasdata.com (checked 2026-11-05). NEVER RUN ON A REAL KEY. Its docs show Google and
-# Bing only, at 10 credits a request, so DuckDuckGo isn't claimed here even though an earlier note listed it.
-
-class HasData:
-    name = "HasData"
-    engines = ("google", "bing")
-    free_monthly = 1000
-    credits_per_page = 10
-    most_per_search = 10
-    paid_per = 0.00083
-
-    def __init__(self, key: str, client: httpx.Client | None = None):
-        self.key = key
-        self.client = client or httpx.Client(timeout=TIMEOUT, headers={"User-Agent": BOT_NAME})
-
-    def _page(self, engine: str, params: dict) -> dict:
-        reply = _request(lambda: self.client.get(f"https://api.hasdata.com/scrape/{engine}/serp", params=params, headers={"x-api-key": self.key}), self.name)
-        if reply.status_code in (401, 403):
-            raise ToolStopped("HasData refused the key.")
-        if reply.status_code in (402, 429):
-            raise ToolStopped("HasData has no free searches left for now.")
-        if reply.status_code != 200:
-            raise SearchFailed(f"HasData answered {reply.status_code}")
-        return _json_or_fail(reply, self.name)
-
-    def search(self, keyword: str, engine: str, country: str, language: str, device: str, depth: int) -> Answer:
-        found: list[Found] = []
-        seen: set[str] = set()
-        charged = 0
-        for page in range(pages_for(depth)):
-            params: dict = {"q": keyword, "deviceType": device}
-            if engine == "bing":
-                params["first"] = page * 10 + 1
-                if country:
-                    params["cc"] = country.lower()
-                if language:
-                    params["setLang"] = language.lower()
-            else:
-                params["start"] = page * 10
-                if country:
-                    params["gl"] = country.lower()
-                if language:
-                    params["hl"] = language.lower()
-            with _so_far(charged):
-                data = self._page(engine, params)
-            charged += self.credits_per_page
-            rows = _rows(data.get("organicResults"), len(found), seen)
-            _refuse_hidden(self.name, rows, charged)
-            found += rows
-            if not rows:
-                break
-        return Answer(self.name, country.upper() if country else "", depth, found[:depth], NOT_CAPTURED, [], charged)
-
-
-# ---- Searlo --------------------------------------------------------------------------------------
-# Written from searlo.tech/docs (checked 2026-11-05). NEVER RUN ON A REAL KEY. /search/web is 1 credit a page. /serp has the
-# AI Overview at 3 credits, but its answer's fields aren't documented, so this stays on /search/web and says "not captured".
-
-class Searlo:
-    name = "Searlo"
-    engines = ("google",)
-    free_monthly = None
-    free_once = 3000  # never refills
-    paid_per = 0.0008
-
-    def __init__(self, key: str, client: httpx.Client | None = None):
-        self.key = key
-        self.client = client or httpx.Client(timeout=TIMEOUT, headers={"User-Agent": BOT_NAME})
-
-    def _page(self, params: dict) -> dict:
-        reply = _request(lambda: self.client.get("https://api.searlo.tech/api/v1/search/web", params=params, headers={"x-api-key": self.key}), self.name)
-        if reply.status_code in (401, 403):
-            raise ToolStopped("Searlo refused the key.")
-        if reply.status_code == 402:
-            raise ToolStopped("Searlo has no credits left.")
-        if reply.status_code == 429:
-            raise ToolStopped("Searlo asked us to slow down, so this tool stopped.")
-        if reply.status_code != 200:
-            data = {}
-            try:
-                data = reply.json()
-            except ValueError:
-                pass
-            code = data.get("code") or data.get("errorCode") if isinstance(data, dict) else None
-            raise SearchFailed(f"Searlo answered {reply.status_code}{f' ({code})' if code else ''}")
-        return _json_or_fail(reply, self.name)
-
-    def search(self, keyword: str, engine: str, country: str, language: str, device: str, depth: int) -> Answer:
-        found: list[Found] = []
-        seen: set[str] = set()
-        charged = 0
-        for page in range(pages_for(depth)):
-            params: dict = {"q": keyword, "limit": 10, "page": page + 1}
-            if country:
-                params["gl"] = country.lower()
-            if language:
-                params["hl"] = language.lower()
-            with _so_far(charged):
-                data = self._page(params)
-            charged += 1
-            rows = _rows(data.get("organic"), len(found), seen)  # on a hidden row its link stays Google's, and its domain names the site
-            _refuse_hidden(self.name, rows, charged)
-            found += rows
-            if not rows:
-                break
-        return Answer(self.name, country.upper() if country else "", depth, found[:depth], NOT_CAPTURED, [], charged)
-
-
-# ---- SearXNG -------------------------------------------------------------------------------------
-# Tested on 2026-11-04 by scripts/test_searxng.py against a local instance, not through this class. Bing and Yandex only:
-# Google denied it, and DuckDuckGo direct is better for DuckDuckGo. It's an address, not a key, and nothing is charged.
-
-class SearXNG:
-    name = "SearXNG"
-    engines = ("bing", "yandex")
-    free_monthly = None
-    time_limit = 15
-
-    def __init__(self, address: str, client: httpx.Client | None = None):
-        self.address = address.rstrip("/")
-        self.client = client or httpx.Client(timeout=self.time_limit + 5, headers={"User-Agent": BOT_NAME})
-
-    def search(self, keyword: str, engine: str, country: str, language: str, device: str, depth: int) -> Answer:
-        if engine not in self.engines:  # an unknown engine makes SearXNG fall back to its defaults, which include Google
-            raise SearchFailed(f"SearXNG isn't used for {engine}.")
-        language = language or (main_language(country) if country else "")  # a country alone still sets the place
-        locale = f"{language.lower()}-{country.upper()}" if language and country else (language or "all")
-        found: list[Found] = []
-        seen: set[str] = set()
-        for page in range(pages_for(depth)):
-            reply = _request(lambda: self.client.get(f"{self.address}/search", params={"q": keyword, "format": "json", "language": locale, "engines": engine, "pageno": page + 1, "timeout_limit": self.time_limit}), self.name)
-            if reply.status_code in (403, 429):
-                raise ToolStopped(f"SearXNG answered {reply.status_code}, so this tool stopped.")
-            if reply.status_code != 200:
-                raise SearchFailed(f"SearXNG answered {reply.status_code}")
-            data = _json_or_fail(reply, self.name)
-            rows = _rows(data.get("results"), len(found), seen)
-            found += rows
-            if not rows:
-                if not found and data.get("unresponsive_engines"):
-                    # An engine it suspended, for a captcha or a denial. That's not "nobody ranks".
-                    raise ToolStopped(f"{engine} isn't answering SearXNG for now, so this tool stopped.")
-                break
-        return Answer(self.name, country.upper() if language and country else "", depth, found[:depth], NOT_CAPTURED, [], 0)
-
-    def test(self) -> None:
-        self.search("test", "bing", "", "", "desktop", 10)
-
+# Bright Data, HasData, Searlo and SearXNG were removed (owner, 2026-12-24): Semscraper is the main tool and SerpApi the
+# spare. Their saved checks stay in serp_checks, under their own names.
 
 # ---- A real browser on the Mac -------------------------------------------------------------------
 # The owner's exception to the bot-name rule, for the backup only. It waits a moment for a captcha to clear by itself, then
@@ -861,10 +568,8 @@ def read_browser_page(engine: str, page: bytes) -> list[Found]:
         return []
     if engine == "google":
         anchors = doc.xpath("//div[@id='search']//a[.//h3]")
-    elif engine == "bing":
-        anchors = doc.xpath("//li[contains(concat(' ', normalize-space(@class), ' '), ' b_algo ')]//h2/a")
     else:
-        anchors = doc.xpath("//li[contains(concat(' ', normalize-space(@class), ' '), ' serp-item ')]//a[contains(@class, 'organic__url') or contains(@class, 'OrganicTitle-Link')]")
+        anchors = doc.xpath("//li[contains(concat(' ', normalize-space(@class), ' '), ' b_algo ')]//h2/a")
     items = []
     for anchor in anchors:
         item = {"link": (anchor.get("href") or "").strip(), "title": anchor.text_content().strip()}
@@ -878,7 +583,7 @@ def read_browser_page(engine: str, page: bytes) -> list[Found]:
 
 class BrowserBackup:
     name = "Browser on this Mac"
-    engines = ("google", "bing", "yandex")
+    engines = ("google", "bing")
     free_monthly = None
     manual_only = True  # only when ticked in Refresh: never down the automatic order, and never on an upload
     gap_seconds = 20.0  # one keyword at a time, spaced out
@@ -927,10 +632,8 @@ class BrowserBackup:
         if engine == "google":
             params = {"q": keyword, "start": page * 10, **({"gl": country.lower()} if country else {}), **({"hl": language.lower()} if language else {})}
             return f"https://www.google.com/search?{urlencode(params)}"
-        if engine == "bing":
-            params = {"q": keyword, "first": page * 10 + 1, **({"cc": country.lower()} if country else {}), **({"setLang": language.lower()} if language else {})}
-            return f"https://www.bing.com/search?{urlencode(params)}"
-        return f"https://yandex.com/search/?{urlencode({'text': keyword, 'p': page})}"
+        params = {"q": keyword, "first": page * 10 + 1, **({"cc": country.lower()} if country else {}), **({"setLang": language.lower()} if language else {})}
+        return f"https://www.bing.com/search?{urlencode(params)}"
 
     def search(self, keyword: str, engine: str, country: str, language: str, device: str, depth: int) -> Answer:
         if engine not in self.engines:

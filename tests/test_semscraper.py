@@ -228,12 +228,12 @@ def world(engine, monkeypatch, tmp_path):
     w.api = FakeSemscraper(serp([organic(10, mine_at=2), *CITED], OVERVIEW))
     w.serpapi = Fake("SerpApi", free_monthly=250, position=5)
     w.serpapi.gives_ai = True
-    w.bright = Fake("Bright Data", free_monthly=5000, position=7, paid_per=0.0015)
+    w.plain = Fake(connections.BROWSER, free_monthly=5000, position=7)  # a free tool that reads no AI Overview, last in Google's order
     monkeypatch.setattr(connections, "tool_factory", lambda eng, name: list(w.tools.get(name, [])))
     w.site = links.add_site(engine, f"https://{ME}/", "own", is_allowed=ALLOW)["id"]
     w.drain = lambda: tick(engine, "refresh", lock_dir=tmp_path, budget_seconds=20, db_wait_seconds=1)
     w.sem = semscraper(w.api)
-    w.tools["google"] = [w.sem, w.bright, w.serpapi]
+    w.tools["google"] = [w.sem, w.serpapi, w.plain]
     return w
 
 
@@ -284,10 +284,10 @@ def test_it_reuses_the_semscraper_app_key_and_has_no_key_field_of_its_own(engine
 
 def test_semscraper_is_first_in_googles_default_order_only(engine):
     assert connections.DEFAULT_ORDER["google"][0] == "Semscraper"
-    assert all("Semscraper" not in connections.DEFAULT_ORDER[name] for name in ("bing", "yandex"))
+    assert "Semscraper" not in connections.DEFAULT_ORDER["bing"] and set(connections.DEFAULT_ORDER) == {"google", "bing"}
     assert connections.get_setting(engine, "main_tool") == ""  # the main tool setting is left as it is
     connections.save_setting(engine, "main_tool", "Semscraper")
-    assert connections.order_for(engine, "google")[0] == "Semscraper" and connections.order_for(engine, "bing")[0] == "Bright Data"
+    assert connections.order_for(engine, "google")[0] == "Semscraper" and connections.order_for(engine, "bing")[0] == "SerpApi"
 
 
 def test_paid_use_is_one_switch(world):
@@ -361,11 +361,11 @@ def test_first_check_of_new_keywords_uses_semscraper_only_when_switched_on(world
     connections.save_setting(world.engine, "main_tool", "Semscraper")
     keywords.upload(world.engine, world.site, "coffee beans", "FR", "fr")
     world.drain()
-    assert world.api.posts == [] and len(world.bright.calls) == 1  # off: the free tools do it
+    assert world.api.posts == [] and len(world.serpapi.calls) == 1  # off: the free tools do it
     connections.set_paid(world.engine, "Semscraper", True)
     keywords.upload(world.engine, world.site, "decaf coffee", "FR", "fr")
     world.drain()
-    assert len(world.api.posts) == 1 and len(world.bright.calls) == 1
+    assert len(world.api.posts) == 1 and len(world.serpapi.calls) == 1 and world.plain.calls == []
     amount, cost, paid = ledger(world, "Semscraper")
     assert amount == 1 and paid == 1 and Decimal(str(cost)) == Decimal("0.0003")
 
@@ -398,7 +398,7 @@ def test_check_ai_overviews_uses_semscraper_and_shows_its_euro_price(world):
     started = world.client.post("/api/refresh/runs", json={"keyword_ids": ids[:2], "engines": ["google"], "depth": 10, "mode": "ai", "picked": [], "allow_paid": True, "paid_cap": 0.01, "token": "aio-token-1"})
     assert started.status_code == 202
     world.drain()
-    assert len(world.api.posts) == 2 and world.serpapi.calls == [] and world.bright.calls == []
+    assert len(world.api.posts) == 2 and world.serpapi.calls == [] and world.plain.calls == []
 
 
 def test_check_ai_overviews_falls_back_to_serpapi_and_says_semscraper_is_off(world):
@@ -407,7 +407,7 @@ def test_check_ai_overviews_falls_back_to_serpapi_and_says_semscraper_is_off(wor
     assert [p["name"] for p in seen["tools"] if p["checks"]] == ["SerpApi"] and seen["paid_off"] == ["Semscraper"] and seen["cost_eur"] == 0
     world.client.post("/api/refresh/runs", json={"keyword_ids": ids, "engines": ["google"], "depth": 10, "mode": "ai", "picked": [], "token": "aio-token-2"})
     world.drain()
-    assert world.api.posts == [] and len(world.serpapi.calls) == 2 and world.bright.calls == []  # never a tool that can't read AI Overviews
+    assert world.api.posts == [] and len(world.serpapi.calls) == 2 and world.plain.calls == []  # never a tool that can't read AI Overviews
 
 
 def test_check_ai_overviews_moves_to_serpapi_when_semscraper_breaks_mid_run(world):

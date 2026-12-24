@@ -12,9 +12,49 @@ from seo.core.errors import NotFound, Refused
 from seo.insights import rules
 
 GROUPS = ("first", "changed", "decline", "wins", "leads", "technical", "impact", "mix")
+# The screen's three tabs (owner, 2026-12-24), each a question; the groups above stay as stored (search_findings.grp) and
+# as filters inside a tab. Every finding is in exactly one tab:
+#   falling  what lost clicks: everything in What changed and Slow decline, and the losses (LOSS_KINDS) of the other groups
+#   win      what can be won: the rest of Quick wins, Leads, Technical and Rank and clicks
+#   worked   did my fixes work: the results of done tasks and dated notes (impact)
+TABS = ("falling", "win", "worked")
 FIRST_SHOWN = 15
 LIST_ROWS = 300
 UNCERTAIN_SQL = "COALESCE(JSON_VALUE(f.evidence, '$.uncertain'), 'false') = 'true'"
+
+# Findings that restate the site's own change (a country, brand searches, one day, data gaps): their clicks are already in
+# the findings about its queries and pages, so the total at stake leaves them out.
+SITE_WIDE = frozenset({"change", "segment", "brand_split", "odd_day", "data_gaps", "long_drop"})
+# Findings about clicks already lost; the rest are clicks that could be won.
+LOSS_KINDS = frozenset({"page_down", "dropped_out", "query_down", "ctr_drop", "decay", "slide", "shown_broken", "lead_page", "rank_drop", "rival_passed", "page_switch"})
+# Kinds that count no clicks a month by design (their "Clicks a month" shows "—"), with the site-wide ones, whose clicks
+# are left out of the totals. They can't be judged by clicks, so their severity says whether they are small.
+NO_STAKE = SITE_WIDE | frozenset({"duplicate", "wrong_domain", "no_leads", "questions", "track", "page_up", "rank_rise", "no_demand", "task_result", "note_result"})
+
+_TAB_SQL = {
+    "falling": "AND f.grp <> 'impact' AND (f.grp IN ('changed', 'decline') OR f.kind IN :loss) ",
+    "win": "AND f.grp NOT IN ('changed', 'decline', 'impact') AND f.kind NOT IN :loss ",
+    "worked": "AND f.grp = 'impact' ",
+}
+# A smaller finding (rules.LIST_MIN_STAKE): its kind counts clicks and it is worth under 10 a month, or its kind counts
+# none and it is only information. Never one that raises an alert (big), and never the result of a task or note.
+_SMALL_SQL = "(f.severity <> 'big' AND f.grp <> 'impact' AND ((f.kind IN :nostake AND f.severity = 'info') OR (f.kind NOT IN :nostake AND f.at_stake < :min_stake)))"
+
+
+def tab_of(row) -> str:
+    """The tab a finding is listed under: the same rule as _TAB_SQL, for rows already read."""
+    if row["grp"] == "impact":
+        return "worked"
+    return "falling" if row["grp"] in ("changed", "decline") or row["kind"] in LOSS_KINDS else "win"
+
+
+def is_small(row) -> bool:
+    """The same rule as _SMALL_SQL, for rows already read."""
+    if row["severity"] == "big" or row["grp"] == "impact":
+        return False
+    if row["kind"] in NO_STAKE:
+        return row["severity"] == "info"
+    return float(row["at_stake"] or 0) < rules.LIST_MIN_STAKE
 
 
 def _sites(engine: Engine, site_id) -> list[int]:
@@ -70,36 +110,58 @@ def _one_per_subject(rows: list[dict]) -> list[dict]:
     return kept
 
 
-def listing(engine: Engine, site_id, group: str = "first", status: str = "open") -> dict:
-    if group not in GROUPS:
+def listing(engine: Engine, site_id, group: str = "first", status: str = "open", small: bool = False) -> dict:
+    """One tab (TABS) or one stored group (GROUPS) of findings. Open findings leave the smaller ones out (rules.LIST_MIN_STAKE):
+    `hidden` says how many, and with `small` they come too, apart, in `smaller`. The other states list everything."""
+    if group not in GROUPS and group not in TABS:
         raise Refused("That isn't a group of insights.")
     if status not in ("open", "dismissed", "gone", "done"):
         raise Refused("That isn't a state of an insight.")
     sites = _sites(engine, site_id)
     if not sites:
-        return {"group": group, "rows": [], "counts": {}, "summary": None}
+        return {"group": group, "rows": [], "counts": {}, "summary": None, "hidden": 0, "min_stake": rules.LIST_MIN_STAKE}
     where = "WHERE f.site_id IN :sites AND f.status = :st AND f.kind <> 'change' "
     values = {"sites": sites, "st": status}
-    if group == "first":
+    lists: tuple[str, ...] = ()
+    if group in TABS:
+        where += _TAB_SQL[group]
+        if ":loss" in _TAB_SQL[group]:
+            values["loss"], lists = sorted(LOSS_KINDS), ("loss",)
+    elif group == "first":
         where += "AND f.severity <> 'info' "
-    elif group != "first":
+    else:
         where += "AND f.grp = :g "
         values["g"] = group
     # A drop that could be chance comes last, whatever its clicks at stake.
-    rows = _fetch(engine, where + f"ORDER BY {UNCERTAIN_SQL}, f.at_stake DESC, f.id LIMIT {LIST_ROWS}", values)
+    order = f"ORDER BY {UNCERTAIN_SQL}, f.at_stake DESC, f.id LIMIT {LIST_ROWS}"
+    hidden, smaller = 0, None
+    if status == "open":
+        small_values = {**values, "nostake": sorted(NO_STAKE), "min_stake": rules.LIST_MIN_STAKE}
+        rows = _fetch(engine, where + f"AND NOT {_SMALL_SQL} " + order, small_values, (*lists, "nostake"))
+        if small:
+            smaller = _fetch(engine, where + f"AND {_SMALL_SQL} " + order, small_values, (*lists, "nostake"))
+            hidden = len(smaller)
+        if smaller is None or len(smaller) >= LIST_ROWS:  # the count is the true one, past what a list holds
+            statement = text(f"SELECT COUNT(*) FROM search_findings f {where}AND {_SMALL_SQL}")
+            for name in ("sites", *lists, "nostake"):
+                statement = statement.bindparams(bindparam(name, expanding=True))
+            with engine.connect() as conn:
+                hidden = int(conn.execute(statement, small_values).scalar() or 0)
+    else:
+        rows = _fetch(engine, where + order, values, lists)
     if group == "first":
         rows = _one_per_subject(rows)[:FIRST_SHOWN]
-    found = {"group": group, "status": status, "rows": rows, "counts": counts(engine, sites), "summary": summary(engine, sites)}
+    found = {
+        "group": group, "status": status, "rows": rows, "counts": counts(engine, sites), "summary": summary(engine, sites),
+        "hidden": hidden, "min_stake": rules.LIST_MIN_STAKE,
+    }
+    if smaller is not None:
+        found["smaller"] = smaller
     if group == "mix":
         from seo.insights import mix
 
         found["coverage"] = mix.coverage(engine, sites)
     return found
-
-
-# Findings that restate the site's own change (a country, brand searches, one day, data gaps): their clicks are already in
-# the findings about its queries and pages, so the total at stake leaves them out.
-SITE_WIDE = frozenset({"change", "segment", "brand_split", "odd_day", "data_gaps", "long_drop"})
 
 
 def stake_total(rows) -> float:
@@ -137,7 +199,7 @@ def stake_total(rows) -> float:
 
 def _stake_rows(engine: Engine, sites: list[int], where: str) -> list[dict]:
     statement = text(
-        f"SELECT site_id, kind, grp, query, page, finding_key, at_stake FROM search_findings WHERE site_id IN :sites AND status = 'open' AND kind <> 'change' {where}"
+        f"SELECT site_id, kind, grp, query, page, finding_key, at_stake, severity FROM search_findings WHERE site_id IN :sites AND status = 'open' AND kind <> 'change' {where}"
     ).bindparams(bindparam("sites", expanding=True))
     with engine.connect() as conn:
         return [dict(r) for r in conn.execute(statement, {"sites": sites}).mappings().all()]
@@ -150,10 +212,6 @@ _DONE_TASK = (
     "EXISTS (SELECT 1 FROM tasks t WHERE t.deleted_at IS NULL AND t.status = 'done' AND JSON_UNQUOTE(JSON_EXTRACT(t.source, '$.type')) = 'search' "
     "AND JSON_UNQUOTE(JSON_EXTRACT(t.source, '$.key')) = g.finding_key)"
 )
-
-# Findings about clicks already lost; the rest are clicks that could be won.
-LOSS_KINDS = frozenset({"page_down", "dropped_out", "query_down", "ctr_drop", "decay", "slide", "shown_broken", "lead_page", "rank_drop", "rival_passed", "page_switch"})
-
 
 def recover_and_win(rows: list[dict]) -> tuple[int, int]:
     """The two figures on top. A query or page counted as a loss isn't counted again as something to win."""
@@ -172,11 +230,25 @@ def _days(engine: Engine, change: dict) -> list[dict]:
 
 
 def counts(engine: Engine, sites: list[int]) -> dict:
+    """Open findings per stored group and per tab: `open` is what the list shows, `small` the smaller findings it leaves
+    out (rules.LIST_MIN_STAKE). `at_stake` stays the clicks of all of them, as the cards on top count them."""
     rows = _stake_rows(engine, sites, "")
     found: dict = {}
+
+    def entry(mine: list[dict]) -> dict:
+        small = sum(1 for r in mine if is_small(r))
+        return {"open": len(mine) - small, "small": small, "at_stake": round(stake_total(mine))}
+
     for grp in sorted({r["grp"] for r in rows}):
-        mine = [r for r in rows if r["grp"] == grp]
-        found[grp] = {"open": len(mine), "at_stake": round(stake_total(mine))}
+        found[grp] = entry([r for r in rows if r["grp"] == grp])
+    for tab in TABS:
+        mine = [r for r in rows if tab_of(r) == tab]
+        found[tab] = entry(mine)
+        by: dict = {}  # the smaller ones by stored group, for the count under a filter (Technical, Leads, Rank and clicks)
+        for r in mine:
+            if is_small(r):
+                by[r["grp"]] = by.get(r["grp"], 0) + 1
+        found[tab]["small_by"] = by
     return found
 
 

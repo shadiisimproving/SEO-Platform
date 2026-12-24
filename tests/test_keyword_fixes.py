@@ -83,26 +83,26 @@ def test_mixed_moves_add_up_to_the_hand_count(world):
 
 def test_the_main_tools_result_wins_while_it_is_14_days_old_or_less(world):
     [k] = track(world, "a")
-    connections.save_setting(world.engine, "main_tool", "Bright Data")
-    save(world, k, tool="Bright Data", position=3, at=None)
+    connections.save_setting(world.engine, "main_tool", "Semscraper")
+    save(world, k, tool="Semscraper", position=3, at=None)
     with world.engine.begin() as conn:
         conn.execute(text("UPDATE serp_checks SET checked_at = UTC_TIMESTAMP(3) - INTERVAL 13 DAY"))
     save(world, k, tool="SerpApi", position=15, depth=20)
     view = row_of(world, k)
-    assert view["main"]["tool"] == "Bright Data" and "passed_over" not in view["main"] and view["main"]["old"] is False
+    assert view["main"]["tool"] == "Semscraper" and "passed_over" not in view["main"] and view["main"]["old"] is False
 
 
 def test_a_main_tool_result_older_than_14_days_gives_way_to_a_newer_one_and_says_so(world):
     [k] = track(world, "a")
-    connections.save_setting(world.engine, "main_tool", "Bright Data")
-    save(world, k, tool="Bright Data", position=3)
+    connections.save_setting(world.engine, "main_tool", "Semscraper")
+    save(world, k, tool="Semscraper", position=3)
     with world.engine.begin() as conn:
         conn.execute(text("UPDATE serp_checks SET checked_at = UTC_TIMESTAMP(3) - INTERVAL 120 DAY"))
     save(world, k, tool="SerpApi", position=5)
     view = row_of(world, k)
     assert view["main"]["tool"] == "SerpApi" and view["main"]["p"] == 5 and view["main"]["old"] is False
-    assert view["main"]["passed_over"]["tool"] == "Bright Data" and 119.9 < view["main"]["passed_over"]["age_days"] < 120.1
-    assert [o["tool"] for o in view["others"]] == ["Bright Data"]
+    assert view["main"]["passed_over"]["tool"] == "Semscraper" and 119.9 < view["main"]["passed_over"]["age_days"] < 120.1
+    assert [o["tool"] for o in view["others"]] == ["Semscraper"]
     # Every other screen reads the same choice (store.latest_checks).
     [check] = store.latest_checks(world.engine, world.site, "google")
     assert check.tool == "SerpApi"
@@ -110,11 +110,11 @@ def test_a_main_tool_result_older_than_14_days_gives_way_to_a_newer_one_and_says
 
 def test_an_old_main_result_with_nothing_newer_stays_and_is_marked_old(world):
     [k] = track(world, "a")
-    save(world, k, tool="Bright Data", position=3)
+    save(world, k, tool="Semscraper", position=3)
     with world.engine.begin() as conn:
         conn.execute(text("UPDATE serp_checks SET checked_at = UTC_TIMESTAMP(3) - INTERVAL 30 DAY"))
     view = row_of(world, k)
-    assert view["main"]["tool"] == "Bright Data" and view["main"]["old"] is True
+    assert view["main"]["tool"] == "Semscraper" and view["main"]["old"] is True
 
 
 # ---- #15 the page that ranked, apart from Search Console's most-shown page --------------------------------------------
@@ -287,11 +287,11 @@ def test_serpapi_duckduckgo_reads_one_page_and_saves_what_it_read():
 def test_an_engine_with_no_tool_is_skipped_with_a_sentence_and_the_run_finishes(world):
     world.tools["google"] = [Fake("SerpApi", free_monthly=250)]
     ids = track(world, "one", "two")
-    preview = refresh.preview(world.engine, ask(ids, engines=["google", "yandex"]))
-    assert preview["checks"] == 2 and preview["unassigned"] == 0 and preview["runs_out_after"] is None and preview["no_tools_for"] == ["yandex"]
-    started = refresh.start(world.engine, ask(ids, engines=["google", "yandex"]))
+    preview = refresh.preview(world.engine, ask(ids, engines=["google", "bing"]))
+    assert preview["checks"] == 2 and preview["unassigned"] == 0 and preview["runs_out_after"] is None and preview["no_tools_for"] == ["bing"]
+    started = refresh.start(world.engine, ask(ids, engines=["google", "bing"]))
     assert started["total"] == 2
     world.drain()
     run = refresh.run_dict(world.engine, started["id"])
     assert run["status"] == "done" and run["done"] == 2 and run["not_run"] == 0
-    assert run["stop_reason"] == "No tool can search Yandex, so it was skipped. Connect one in Settings."
+    assert run["stop_reason"] == "No tool can search Bing, so it was skipped. Connect one in Settings."

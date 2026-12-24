@@ -92,7 +92,8 @@
         ${list.length ? `<ul class="cb-feed">${list.map(row).join("")}</ul>` : `<p class="cb-s">${t("No changes in this period.")}</p>`}`;
     }
     const total = d?.total;
-    return card("cbm-moved", "Competitors moved", total ? `${fill("last {n} days", { n: num(st.moveDays) })} · ${num(total)} ${t("changes")}` : "", `<button type="button" class="cb-more" data-cs-jump="moves">${t("All changes")}${icon("chevron-right")}</button>`, body, "cbm-moved-card");
+    // The period only: how many changes is the Changes card's number, just above (2026-12-24, no number twice on the page).
+    return card("cbm-moved", "Competitors moved", total ? fill("last {n} days", { n: num(st.moveDays) }) : "", `<button type="button" class="cb-more" data-cs-jump="moves">${t("All changes")}${icon("chevron-right")}</button>`, body, "cbm-moved-card");
   }
 
   /* The engines the ranking moves come from, by name ("DuckDuckGo", "Google and Bing"). */

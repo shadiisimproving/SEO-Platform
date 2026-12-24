@@ -91,7 +91,7 @@ def keyword_run(run_id: int):
 @competitors_api.get("/competitors")
 def list_competitors():
     site_id = _site_arg()
-    return jsonify(competitors=tracking.apply_to_overview(_engine(), site_id, profile.overview(_engine(), site_id)))
+    return jsonify(competitors=tracking.apply_to_overview(_engine(), site_id, profile.overview(_engine(), site_id)), checked=tracking.checked(_engine(), site_id))
 
 
 @competitors_api.post("/competitors")
@@ -535,8 +535,8 @@ def connection_status(tool: str):
 @competitors_api.put("/connections/<tool>")
 def connection_save(tool: str):
     require_admin()
-    body = _body({"key", "zone"})
-    saved = connections.save_key(_engine(), tool, body.get("key", ""), zone=body.get("zone"))
+    body = _body({"key"})
+    saved = connections.save_key(_engine(), tool, body.get("key", ""))
     keywords.resume_waiting(_engine())  # lists that were waiting for a tool carry on
     return jsonify(saved)
 

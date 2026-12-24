@@ -3,6 +3,7 @@
 //   DB_NAME_TEST=test_x_test .venv/bin/python tests/ui/app_server.py --port 8264
 //   node tests/ui/flow_question_my_page.cjs http://127.0.0.1:8264/ [folder for screenshots]
 const { open } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const fs = require("fs"), path = require("path");
 const BASE = process.argv[2] || "http://127.0.0.1:8264/";
 const OUT = path.resolve(process.argv[3] || "var/ui-question-my-page") + "/";
@@ -39,7 +40,7 @@ function reshape(d, host) {
   await page.goto(BASE + "?simple=1#competitors/list"); await settle(1500);
   if (await page.$("#comp-site")) { await page.selectOption("#comp-site", String(site.id)); await settle(); }
   await page.click(`[data-cs-open="${one.id}"]`); await settle(1500);
-  await page.click('[data-pt-tab="questions"]'); await settle();
+  await openProfileTab(page, "questions"); await settle();
   const rows = page.locator("#pt-questions > li");
   check("every row offers a way to choose my page", (await page.locator("[data-pt-mine-pick]").count()) === 3);
   check("a row with no page of mine says Pick a page", /Pick a page/.test(await rows.nth(2).innerText()));

@@ -355,7 +355,20 @@
   /* The new side menu (new-menu.js) lists these tabs as the area's own tabs (Dashboard · What AI says · … · Questions to win):
      the screen then shows the picked tab's full content, and the answer, cards and charts live on the Dashboard (dash-market.js). */
   const areaTabs = () => simple() && Boolean(window.NEWMENU?.on?.());
-  const TAB_IDS = new Set([...TABS.map(([id]) => id), "report"]);
+  const TAB_IDS = new Set([...TABS.map(([id]) => id), "report", "visits"]);
+  /* The owner's menu of 2026-12-24: AI visits is one tab holding Assistants, Page types and Landing pages; Questions to win
+     holds Cited pages too. An old tab's address opens the tab that holds it now. */
+  const GROUPS = { visits: ["assistants", "types", "pages"], questions: ["cited", "questions"] };
+  const groupOf = (id) => (GROUPS.visits.includes(id) ? "visits" : id === "cited" ? "questions" : id);
+  /* What the menu may show (new-menu.js `shown`): AI visits once Google Analytics is connected, Questions to win once a
+     Clarity file is uploaded. Kept per site in this browser, so the tab row is right before the answer lands. */
+  const haveKey = () => `aiHave:${UI?.siteIdPicked?.() || "all"}`;
+  function noteHave(d) {
+    const now = { visits: !NOT_ON.includes(stateOf(d, "ga4").state), questions: Boolean(d.copilot?.sites?.length) };
+    try { UI.store.set(haveKey(), JSON.stringify(now)); } catch { /* nothing to keep */ }
+    return now;
+  }
+  A.have = (id) => { try { return Boolean(JSON.parse(UI?.store?.get?.(haveKey()) || "{}")[id]); } catch { return false; } };
   let tabInfo = [];
   const plainOf = (html) => {
     const doc = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
@@ -567,15 +580,29 @@
   function tabsCardSimple(d) {
     const report = window.GoogleAIReport?.has?.();
     const tabs = report ? [...TABS, ["report", "Google AI report"]] : TABS;
-    if (!tabs.some(([id]) => id === A.tab)) A.tab = "brand";
+    if (areaTabs()) A.tab = groupOf(A.tab);
+    if (!tabs.some(([id]) => id === A.tab) && !(areaTabs() && GROUPS[A.tab])) A.tab = "brand";
     tabInfo = [];
-    const body = A.tab === "report" ? window.GoogleAIReport.tab() : { assistants: assistantsTab, types: typesTab, pages: pagesTab, cited: citedTab, questions: questionsTab, brand: brandTab }[A.tab](d);
+    const body = areaTabs() && GROUPS[A.tab] ? "" : A.tab === "report" ? window.GoogleAIReport.tab() : { assistants: assistantsTab, types: typesTab, pages: pagesTab, cited: citedTab, questions: questionsTab, brand: brandTab }[A.tab](d);
     // Each tab's count is its badge (the table then needs no "1–5 of 5" under it: data-tt-own-count).
     const ga4On = !NOT_ON.includes(stateOf(d, "ga4").state) && !notReady(stateOf(d, "ga4")), c = d.copilot;
     const counts = { brand: window.AIBrand?.count?.() ?? null, assistants: ga4On ? d.sources.length : null, types: ga4On ? (d.page_types || []).length : null, pages: ga4On ? d.pages.length : null, cited: c.sites.length ? c.sites.reduce((n, x) => n + x.pages.length, 0) : null, questions: c.sites.some((x) => x.queries) ? c.sites.reduce((n, x) => n + (x.queries?.length || 0), 0) : null };
     const badge = (id) => (counts[id] ? ` <span class="n-badge">${num(counts[id])}</span>` : "");
     const info = A.tab === "report" ? tabInfo : A.tab === "brand" ? window.AIBrand?.info?.() || [] : ["Some AI visits show as Direct or Organic Search.", "AI apps often send no referrer, so their visits show as Direct. Clicks from Google's AI Overviews count as Organic Search.", ...tabInfo];
     // The new side menu: the area's tab row (new-menu.js) holds these tabs, so the card shows the picked one's name and its tools only.
+    if (areaTabs() && GROUPS[A.tab]) {
+      const draw = { assistants: assistantsTab, types: typesTab, pages: pagesTab, cited: citedTab, questions: questionsTab };
+      // Opened from an old address before its source is in: the one card that says what to connect or upload.
+      const ids = A.have(A.tab) ? GROUPS[A.tab] : [A.tab === "visits" ? "assistants" : "questions"];
+      return ids.map((id) => {
+        tabInfo = [];
+        const part = draw[id](d), word = TABS.find(([x]) => x === id)[1];
+        const tips = ["Some AI visits show as Direct or Organic Search.", "AI apps often send no referrer, so their visits show as Direct. Clicks from Google's AI Overviews count as Organic Search.", ...tabInfo];
+        return `<section class="card ai-tabs-card ai-tabs-simple ai-tabs-area" id="ai-part-${id}"><div class="card-head ai-tabs-head"><h2 class="ai-tab-title">${t(word)}${badge(id)}</h2>
+      <span class="end ai-tabs-tools">${UI.info(tips)}${GROUPS.visits.includes(id) && id === "assistants" ? `<button class="link-btn" data-ai-list>${t("Edit the AI list")}</button>` : ""}<span data-tt-slot=""></span></span></div>
+      <div data-tt-own-count>${part}</div></section>`;
+      }).join("");
+    }
     if (areaTabs()) {
       const word = tabs.find(([id]) => id === A.tab)?.[1] || "";
       return `<section class="card ai-tabs-card ai-tabs-simple ai-tabs-area"><div class="card-head ai-tabs-head"><h2 class="ai-tab-title">${t(word)}${badge(A.tab)}</h2>
@@ -754,7 +781,7 @@
     const entry = SD() ? SD().entry(`metrics/ai?${lastKey}`, { route: "ai" }) : LVx().load("metrics/ai");
     const sub = t("Do AI assistants send you leads, and do AI answers cite you?");
     const wrap = (main, body, d = null) => (simple() && UI.head
-      ? `${UI.head({ title: t("AI search"), source: d ? headSources(d) : null, info: ["Do AI assistants send you leads, and do AI answers cite you?", ...(d?.hid_rows ? ["Google Analytics hid some rows with few visits, so small numbers may be missing. A longer period may show them."] : [])], main })}<div class="content page-enter ai-page">${body}</div>`
+      ? `${UI.head({ title: t("AI search"), period: !areaTabs() || groupOf(A.tab) === "visits", source: d ? headSources(d) : null, info: ["Do AI assistants send you leads, and do AI answers cite you?", ...(d?.hid_rows ? ["Google Analytics hid some rows with few visits, so small numbers may be missing. A longer period may show them."] : [])], main })}<div class="content page-enter ai-page">${body}</div>`
       : `${UI.topbar(t("AI search"), sub, main)}<div class="content page-enter ai-page">${body}</div>`);
     if (entry.loading || entry.error || entry.noServer) return wrap("", LVx().stateCard(entry, "ga4"));
     const d = entry.data;
@@ -766,7 +793,16 @@
         const want = A.refocus.tab;
         setTimeout(() => { const a = document.activeElement; if (!a || a === document.body) UI.$(`[data-ai-tab="${want}"]`)?.focus({ preventScroll: true }); }, 0);
       }
-      if (areaTabs()) return wrap(refreshOne(), `<div class="ai-depth">${tabsCard(d)}${A.tab === "brand" ? aioCard(d) : ""}</div>`, d);
+      if (areaTabs()) {
+        const have = noteHave(d), W = window.OceanAIWork;
+        const card = tabsCard(d); // settles A.tab first: an old tab's address opens the tab that holds it now
+        // AI visits: its numbers and the weekly chart on top, the three lists under them.
+        const top = A.tab === "visits" && have.visits && W?.aiKpis ? `<div class="ow-ai ai-visits-top">${W.aiKpis(d, A.parts)}${W.aiHero(d, A.parts)}</div>` : "";
+        // With no Dashboard tab, the two things still to set up are one quiet line here; each tab appears once its source is in.
+        const todo = [have.visits ? "" : `<button type="button" class="link-btn" data-lv-connect="google">${t("Connect Google Analytics")}</button> ${t("to see AI visits")}`, have.questions ? "" : `<button type="button" class="link-btn" data-lv-connect="clarity">${t("Upload a Clarity AI download")}</button> ${t("to see the questions to win")}`].filter(Boolean);
+        const quiet = A.tab === "brand" && todo.length ? `<p class="ai-setup-line small muted">${icon("info")}<span>${todo.join(" · ")}</span></p>` : "";
+        return wrap(refreshOne(), `<div class="ai-depth">${top}${card}${quiet}${A.tab === "brand" ? `${aioCard(d)}${actionsCard(d)}` : ""}</div>`, d);
+      }
       // The new design (Cobalt, ocean-ai-work.js) lays the same parts out its own way: number cards, bars, you vs them.
       if (document.documentElement.dataset.brand === "ocean" && window.OceanAIWork?.ai) {
         return wrap(refreshOne(), window.OceanAIWork.ai(d, { answer, actionsCard, tabsCard, aioCard, ga4Half, clarityHalf, chartCard, stateOf, notReady, mark, pct, share, copilotSpan, NOT_ON }), d);
@@ -897,6 +933,7 @@
   };
 
   const fr = {
+    "Connect Google Analytics": "Connecter Google Analytics", "to see AI visits": "pour voir les visites IA", "to see the questions to win": "pour voir les questions à gagner",
     "Too few visits before ({n}) for a percentage.": "Trop peu de visites avant ({n}) pour un pourcentage.",
     "Not on Google yet: get this page indexed first.": "Pas encore sur Google : faites d'abord indexer cette page.",
     "Hide off-topic questions": "Masquer les questions hors sujet", "Show 1 off-topic question": "Voir 1 question hors sujet", "Show {n} off-topic questions": "Voir {n} questions hors sujet",

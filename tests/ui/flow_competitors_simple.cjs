@@ -7,6 +7,7 @@
 // With the switch on only: the head (Add a competitor), page tabs, the row's ⋯ (Tracking and Remove), the lower card's three
 // tabs, the keyword panel, and the profile header's Tracking button and ⋯. Made-up sites only.
 const { open } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const fs = require("fs");
 const path = require("path");
 const BASE = (process.argv[2] || "http://127.0.0.1:8452/").replace(/\/?$/, "/");
@@ -124,7 +125,7 @@ const inPage = (page, fn, arg) => page.evaluate(fn, arg);
   }
 
   // Recheck: a row's own button, and ticked rows in the bar. Both open the Refresh dialog; the flow cancels, so nothing is spent.
-  await page.click('[data-pt-tab="keywords"]'); await settle(500);
+  await openProfileTab(page, "keywords"); await settle(500);
   await page.click('[data-cl-kw="shared"]'); await settle(500);
   await page.hover("tr[data-cl-kw-row]");
   await page.click("[data-cl-recheck] >> nth=0"); await settle(2500);
@@ -139,7 +140,7 @@ const inPage = (page, fn, arg) => page.evaluate(fn, arg);
   await page.click("[data-cl-kw-clear]"); await settle(300);
 
   // Changes (Activity until 2026-11-20): compact rows in pages, repeats grouped, kind and period filters.
-  await page.click('[data-pt-tab="changes"]'); await page.waitForSelector("#cl-timeline"); await settle(800); // the timeline moved from Activity to Changes (2026-11-20)
+  await openProfileTab(page, "changes"); await page.waitForSelector("#cl-timeline"); await settle(800); // the timeline moved from Activity to Changes (2026-11-20)
   const tl = await inPage(page, () => ({ rows: document.querySelectorAll("#cl-timeline .cl-tl-table tbody tr").length, pager: !!document.querySelector("#cl-timeline [data-tp-foot]"), more: !!document.querySelector("[data-cl-tl-more]"), grouped: document.querySelectorAll("#cl-timeline .cl-tl-times").length, height: document.querySelector("#cl-timeline").getBoundingClientRect().height }));
   check("the timeline is compact rows, 25 a page at most, with the shared pager and no Show more", tl.rows > 0 && tl.rows <= 25 && tl.pager && !tl.more, JSON.stringify(tl));
   check("repeated changes of one page are one row with a count", tl.grouped > 0, tl.grouped);

@@ -1,6 +1,7 @@
 // A competitor's Wayback history and the Their site tab, filled as soon as it's added. Made-up sites only.
 // Run against the demo world: DB_NAME_TEST=test_x_test .venv/bin/python tests/ui/app_server.py --port 8233
 const { open } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const fs = require("fs");
 const path = require("path");
 const BASE = process.argv[2] || "http://127.0.0.1:8233/";
@@ -14,7 +15,7 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   page.on("response", (r) => { if (r.status() === 404) missing.push(r.url()); });
   const call = (method, p, body) => page.evaluate(([m, u, b]) => fetch(u, { method: m, headers: { "content-type": "application/json" }, body: b ? JSON.stringify(b) : undefined }).then((r) => r.json()), [method, BASE + "api/" + p, body]);
   const settle = () => page.waitForTimeout(1200);
-  const tab = async (id) => { await page.click(`[data-pt-tab="${id}"]`); await page.waitForTimeout(400); };
+  const tab = async (id) => { await openProfileTab(page, id); await page.waitForTimeout(400); };
   await page.goto(BASE + "#today");
   const site = (await call("GET", "links/sites")).sites.find((s) => s.kind === "own" || s.kind === undefined) || {};
 
@@ -32,10 +33,10 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   await page.goto("about:blank"); await page.goto(BASE + "#competitors/list"); await settle();
   await page.click(`[data-cs-open="${added.id}"]`); await settle();
   check("the header says since when they're online", /Online since/.test(await page.locator(".pt-facts").innerText().catch(() => "")));
-  await tab("activity");
+  await tab("site"); // 2026-12-24: the age card moved from Activity to Pages, Their site (four tabs)
   const grew = page.locator("section.card", { hasText: "How old their site is" });
   const grewText = await grew.innerText();
-  check("Activity shows how old their site is, with the years folded", (await grew.locator(".pt-years li").count()) >= 3, grewText.slice(0, 100));
+  check("Their site shows how old their site is, with the years folded", (await grew.locator(".pt-years li").count()) >= 3, grewText.slice(0, 100));
   check("no 'waiting' text once it's known", !/Looking them up|Waiting for/.test(grewText));
   check("the domain's dates show", /\bregistered\b/i.test(grewText));
   await page.screenshot({ path: OUT + "1-activity.png", fullPage: true });

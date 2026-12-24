@@ -3,6 +3,7 @@
 //   DB_NAME_TEST=test_tabletools_test .venv/bin/python tests/ui/app_server.py --port 8291
 // Run: node tests/ui/flow_table_tools_inventory.cjs [http://127.0.0.1:8291/]
 const { open } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const BASE = process.argv[2] || "http://127.0.0.1:8291/";
 
 const inventory = () => [...document.querySelectorAll("table.data, table.lc-table, table.mini")].filter((table) => table.offsetParent !== null).map((table) => {
@@ -64,7 +65,7 @@ const inventory = () => [...document.querySelectorAll("table.data, table.lc-tabl
   for (const tab of compTabs) { await page.evaluate(([x, s]) => window.COMP.open(x, {}, s), [tab, compSite]); await settle(2500); await note(`comp:${tab}`); }
   await page.goto("about:blank"); await page.goto(BASE + "#competitors/summary"); await page.waitForSelector("#cs-rivals-table tbody tr", { timeout: 20000 }); await settle(2500);
   await page.locator("#cs-rivals-table tbody tr[data-cs-row] td:nth-child(3)").first().click(); await page.waitForSelector("[data-pt-tab]", { timeout: 20000 }); await settle(2500);
-  for (const tab of ["keywords", "pages", "activity", "site"]) { await page.click(`[data-pt-tab="${tab}"]`).catch(() => {}); await settle(2000); await note(`profile:${tab}`); }
+  for (const tab of ["keywords", "pages", "activity", "site"]) { await openProfileTab(page, tab).catch(() => {}); await settle(2000); await note(`profile:${tab}`); }
 
   let gaps = 0;
   for (const [where, row] of seen) {

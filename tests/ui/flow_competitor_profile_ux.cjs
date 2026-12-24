@@ -2,6 +2,7 @@
 // a chart that keeps its size, honest "You" values, questions with Show more and a Task, and links added from the profile.
 // Run against the demo world: DB_NAME_TEST=test_x_test .venv/bin/python tests/ui/app_server.py --port 8263
 const { open } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const fs = require("fs");
 const path = require("path");
 const BASE = process.argv[2] || "http://127.0.0.1:8263/";
@@ -15,7 +16,7 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   const missing = [];
   page.on("response", (r) => { if (r.status() === 404 && !r.url().endsWith("/api/auth/me")) missing.push(r.url()); }); // the demo world has no sign-in
   const settle = (ms = 1200) => page.waitForTimeout(ms);
-  const tab = async (id) => { await page.click(`[data-pt-tab="${id}"]`); await settle(500); };
+  const tab = async (id) => { await openProfileTab(page, id); await settle(500); };
   const onProfile = () => page.evaluate(() => Boolean(document.querySelector("[data-pt-tab]")));
   const count = (sel) => page.evaluate((s) => document.querySelectorAll(s).length, sel);
 
@@ -143,10 +144,10 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   await tab("activity");
   const lone = await page.evaluate(() => ({ you: document.querySelectorAll(".pt-bar-you").length, note: document.querySelector(".pt-panel .pt-note")?.textContent || "", youWord: /You\b/.test(document.querySelector(".pt-facts-row")?.textContent || "") }));
   check("not read: no 'You' bars or figures, and the note says why", lone.you === 0 && !lone.youWord && /yours are read tonight for the first time/.test(lone.note), JSON.stringify(lone));
-  await page.locator(".pt-panel section.card").first().screenshot({ path: OUT + "6-activity-not-read.png" });
+  await page.locator(".pt-panel .pt-rhythm section.card").first().screenshot({ path: OUT + "6-activity-not-read.png" });
   await tab("questions");
   // 25 pages of questions, 15 on my topics: all 15 on the first page (pages of 25), one Task each, the 10 off-topic pages folded.
-  const q = { rows: await count("#pt-questions > li"), tasks: await count("#pt-questions > li .pt-act button"), lead: await page.locator(".pt-panel section.card").nth(0).locator(".pt-lead").innerText(), badge: await page.locator(".pt-panel .pt-count-tag").innerText().catch(() => "") };
+  const q = { rows: await count("#pt-questions > li"), tasks: await count("#pt-questions > li .pt-act button"), lead: await page.locator(".pt-panel section.card:has(#pt-questions) .pt-lead").first().innerText(), badge: await page.locator(".pt-panel .pt-count-tag").innerText().catch(() => "") };
   check("questions: the 15 pages on my topics first, one Task each", q.rows === 15 && q.tasks === 15, JSON.stringify(q));
   check("questions: a badge counts the ones on my topics; the lead says my pages aren't read", /^\d+ on your topics$/.test(q.badge.trim()) && /15 pages of theirs/.test(q.lead) && /Your pages aren't read yet/.test(q.lead), JSON.stringify(q));
   check("questions: a page shows 3 questions, then +n more", (await page.locator("#pt-questions > li").first().locator(".pt-qlist li").count()) === 3 && /\+2 more/.test(await page.locator("#pt-questions > li").first().innerText()));
@@ -155,11 +156,11 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   await page.click("[data-pt-q-others]");
   await settle(300);
   check("that button shows the 10 off-topic pages", (await count(".pt-qpages-other > li")) === 10);
-  await page.locator(".pt-panel section.card").nth(0).screenshot({ path: OUT + "8-questions.png" });
+  await page.locator(".pt-panel section.card:has(#pt-questions)").screenshot({ path: OUT + "8-questions.png" });
   await tab("pages");
-  const sec = await page.evaluate(() => ({ lead: document.querySelector(".pt-panel .pt-lead")?.textContent || "", first: document.querySelector(".pt-panel section:nth-of-type(2) tbody tr")?.textContent || "", heads: [...document.querySelectorAll(".pt-panel section:nth-of-type(2) thead th")].map((th) => th.textContent) }));
+  const sec = await page.evaluate(() => ({ lead: document.querySelector(".pt-panel .pt-lead")?.textContent || "", first: document.querySelector(".pt-panel section.card:last-of-type tbody tr")?.textContent || "", heads: [...document.querySelectorAll(".pt-panel section.card:last-of-type thead th")].map((th) => th.textContent) }));
   check("sections: biggest folder first, no sentence, no 'Your pages' or empty 'Last change' column", !sec.lead && /new-article/.test(sec.first) && !sec.heads.includes("Your pages") && !sec.heads.includes("Last change"), JSON.stringify(sec));
-  await page.locator(".pt-panel section.card").nth(1).screenshot({ path: OUT + "7-sections-not-read.png" });
+  await page.locator(".pt-panel section.card").last().screenshot({ path: OUT + "7-sections-not-read.png" });
   await tab("questions");
   const firstTask = page.locator("#pt-questions > li .pt-act button").first();
   await firstTask.click();

@@ -2,11 +2,15 @@
 //   1. the folded rail of logos (under 1600 px wide) gives each logo its own Open, by mouse, keyboard and touch; the logo
 //      still only filters Changes, and the two tooltips say which does what;
 //   2. a competitor's page has Link gaps, Page vs page and AI tabs after the others, each for that competitor alone.
+// 2026-12-24, the owner: a competitor's page has four tabs (Changes, Keywords, Pages, Links). Link gaps is the Links tab,
+//   AI is a part of Keywords, and Page vs page is a button on the page that opens the Page vs page screen on that
+//   competitor. The checks of part 2 follow that shape; what each one proves (this competitor alone) is unchanged.
 // Driven by hand:
 //   DB_NAME_TEST=test_ec1_test DB_POOL_SIZE=2 .venv/bin/python tests/ui/app_server.py --port 8901
 //   node tests/ui/flow_competitor_rail_open_and_tabs.cjs http://127.0.0.1:8901/ [folder for screenshots]
 // Made-up sites only (the demo world).
 const { open, menu } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs");
 const fs = require("fs");
 const path = require("path");
 const BASE = (process.argv[2] || "http://127.0.0.1:8901/").replace(/\/?$/, "/");
@@ -70,10 +74,11 @@ const SCREEN = `${BASE}?simple=1#competitors/summary?site=site-one.example`;
 
   // ---- 2. the three tabs in a competitor's page -------------------------------------------------------------------
   const order = await page.$$eval("[data-pt-tab]", (b) => b.map((x) => x.dataset.ptTab));
-  check("Changes first, then Link gaps, Page vs page and AI last", order[0] === "changes" && order.slice(-3).join(",") === "gaps,pairs,ai", order.join(" "));
-  const tabCheck = async (id, api, menuSel, shot) => {
+  check("four tabs: Changes, Keywords, Pages, Links", order.join(",") === "changes,keywords,pages,links", order.join(" "));
+  // id is the old name; openProfileTab opens where it lives now (gaps: the Links tab, ai: Keywords, AI Overviews).
+  const tabCheck = async (id, tab, api, menuSel, shot) => {
     asked.length = 0;
-    await page.click(`[data-pt-tab="${id}"]`);
+    await openProfileTab(page, id);
     await page.waitForSelector("#pt-embed", { timeout: 10000 });
     await settle(1800);
     const sent = asked.find((u) => u.includes(api));
@@ -81,26 +86,14 @@ const SCREEN = `${BASE}?simple=1#competitors/summary?site=site-one.example`;
     check(`${id}: no competitor menu inside the page`, !(await page.$(`#pt-embed ${menuSel}`)));
     const text = (await page.textContent("#pt-embed")).trim();
     check(`${id}: shows something (rows or a plain empty state)`, text.length > 10, text.slice(0, 90));
-    check(`${id}: the tab is marked as open`, (await page.getAttribute(`[data-pt-tab="${id}"]`, "aria-selected")) === "true");
+    check(`${id}: the ${tab} tab is marked as open`, (await page.getAttribute(`[data-pt-tab="${tab}"]`, "aria-selected")) === "true");
     await page.screenshot({ path: OUT + shot, fullPage: true });
     return text;
   };
-  await tabCheck("gaps", "link-gaps", "#cg-filter", "tab-gaps-1440.png");
-  await tabCheck("pairs", "page-pairs", "#cp-filter", "tab-pairs-1440.png");
-  // A pair opens inside the page, and its Back returns to this competitor's list.
-  const compare = await page.$("#pt-embed [id^='cp-open-']");
-  if (compare) {
-    await compare.click();
-    await page.waitForSelector("#pt-embed #cp-back", { timeout: 15000 }).catch(() => {});
-    check("pairs: Compare opens the pair inside the page", Boolean(await page.$("#pt-embed #cp-back")) && Boolean(await page.$("#cl-profile-title")));
-    await page.screenshot({ path: OUT + "tab-pairs-detail-1440.png", fullPage: true });
-    await page.click("#pt-embed #cp-back");
-    await settle(1200);
-    check("pairs: Back returns to this competitor's pairs", !(await page.$("#pt-embed #cp-back")) && Boolean(await page.$("#pt-embed [id^='cp-open-']")));
-  } else check("pairs: has a pair to open", false);
-  await tabCheck("ai", "ai-watch", "#ca-rival", "tab-ai-1440.png");
+  await tabCheck("gaps", "links", "link-gaps", "#cg-filter", "tab-gaps-1440.png");
+  await tabCheck("ai", "keywords", "ai-watch", "#ca-rival", "tab-ai-1440.png");
   // Link gaps' own chips work inside the page.
-  await page.click('[data-pt-tab="gaps"]');
+  await openProfileTab(page, "gaps");
   await page.waitForSelector("#pt-embed", { timeout: 10000 });
   await settle(1800);
   const chip = await page.$('#pt-embed [data-cg-shared="2"]');
@@ -110,20 +103,49 @@ const SCREEN = `${BASE}?simple=1#competitors/summary?site=site-one.example`;
     check("gaps: Shared links chip works in here", (await page.getAttribute('#pt-embed [data-cg-shared="2"]', "aria-pressed")) === "true");
   } else check("gaps: an empty state offers Upload a CSV", Boolean(await page.$("#pt-embed [data-cg-upload]")));
   // Keyboard: arrows move along the tabs, into and out of the new ones.
-  await page.focus('[data-pt-tab="map"]');
+  await page.click('[data-pt-tab="pages"]');
+  await settle(1200);
+  await page.focus('[data-pt-tab="pages"]');
   await page.keyboard.press("ArrowRight");
   await settle(1500);
-  check("keyboard: ArrowRight from Site map opens Link gaps", (await page.getAttribute('[data-pt-tab="gaps"]', "aria-selected")) === "true" && Boolean(await page.$("#pt-embed")));
-  await page.keyboard.press("End");
-  await settle(1500);
-  check("keyboard: End opens AI", (await page.getAttribute('[data-pt-tab="ai"]', "aria-selected")) === "true");
+  check("keyboard: ArrowRight from Pages opens Links", (await page.getAttribute('[data-pt-tab="links"]', "aria-selected")) === "true" && Boolean(await page.$("#pt-embed")));
   await page.keyboard.press("Home");
   await settle(600);
   check("keyboard: Home goes back to Changes, no embedded screen left", (await page.getAttribute('[data-pt-tab="changes"]', "aria-selected")) === "true" && !(await page.$("#pt-embed")));
+  await page.keyboard.press("End");
+  await settle(1500);
+  check("keyboard: End opens Links", (await page.getAttribute('[data-pt-tab="links"]', "aria-selected")) === "true");
+
+  // Page vs page: a button on the page, which opens the Page vs page screen on this competitor.
+  const pairsFromProfile = async (shot) => {
+    asked.length = 0;
+    await page.click("[data-cl-pairs]");
+    await page.waitForSelector("#cp-filter", { timeout: 15000 }).catch(() => {});
+    await settle(1800);
+    const picked = await run(() => document.querySelector("#cp-filter")?.value ?? null);
+    if (shot) await page.screenshot({ path: OUT + shot, fullPage: true });
+    return picked;
+  };
+  check("pairs: the page has a Page vs page button", Boolean(await page.$("[data-cl-pairs]")));
+  const picked = await pairsFromProfile("tab-pairs-1440.png");
+  check("pairs: the button opens Page vs page", /#competitors\/pairs/.test(page.url()), page.url());
+  check("pairs: on this competitor", picked === String(first), `${picked} | ${first}`);
+  check("pairs: asked the server for the pairs", asked.some((u) => u.includes("page-pairs")), asked.join(" "));
+  const compare = await page.$("[id^='cp-open-']");
+  if (compare) {
+    await compare.click();
+    await page.waitForSelector("#cp-back", { timeout: 15000 }).catch(() => {});
+    check("pairs: Compare opens the pair", Boolean(await page.$("#cp-back")));
+    await page.screenshot({ path: OUT + "tab-pairs-detail-1440.png", fullPage: true });
+    await page.click("#cp-back");
+    await settle(1200);
+    check("pairs: Back returns to the pairs", !(await page.$("#cp-back")) && Boolean(await page.$("[id^='cp-open-']")));
+  } else check("pairs: has a pair to open", false);
 
   // The collective Link gaps tab is whole again after the profile.
   asked.length = 0;
-  await page.click("[data-cl-back]");
+  await page.goto("about:blank");
+  await page.goto(SCREEN);
   await page.waitForSelector(".cs-cards", { timeout: 20000 });
   await page.click('[data-comp-tab="gaps"]');
   await settle(2500);
@@ -153,13 +175,10 @@ const SCREEN = `${BASE}?simple=1#competitors/summary?site=site-one.example`;
   await page.waitForSelector("#cl-profile-title", { timeout: 20000 }).catch(() => {});
   check("keyboard: Enter on the rail's Open opens the page", Boolean(await page.$("#cl-profile-title")));
   await settle();
-  await page.click('[data-pt-tab="pairs"]');
-  await settle(1800);
-  await page.screenshot({ path: OUT + "tab-pairs-1600.png", fullPage: true });
-  await page.click('[data-pt-tab="gaps"]');
+  await openProfileTab(page, "gaps");
   await settle(1800);
   await page.screenshot({ path: OUT + "tab-gaps-1600.png", fullPage: true });
-  await page.click('[data-pt-tab="ai"]');
+  await openProfileTab(page, "ai");
   await settle(1800);
   await page.screenshot({ path: OUT + "tab-ai-1600.png", fullPage: true });
   await run(() => { try { localStorage.removeItem("seocc-cs-slim"); } catch { /* no storage */ } });
@@ -168,16 +187,17 @@ const SCREEN = `${BASE}?simple=1#competitors/summary?site=site-one.example`;
   await page.setViewportSize({ width: 1440, height: 950 });
   await menu(page, "lang");
   await settle(1500);
-  const labels = await page.$$eval("[data-pt-tab]", (b) => b.slice(-3).map((x) => x.textContent.trim()));
-  check("French: the three tabs are named in French", labels.join("|") === "Liens manquants|Page contre page|IA", labels.join("|"));
-  await page.click('[data-pt-tab="gaps"]');
+  const labels = await page.$$eval("[data-pt-tab]", (b) => b.map((x) => x.textContent.trim()));
+  check("French: the four tabs are named in French", labels.join("|") === "Changements|Mots-clés|Pages|Liens", labels.join("|"));
+  const frPairs = (await page.textContent("[data-cl-pairs]")).trim();
+  check("French: the Page vs page button is in French", frPairs === "Page contre page", frPairs);
+  await openProfileTab(page, "gaps");
   await settle(1800);
   await page.screenshot({ path: OUT + "fr-tab-gaps-1440.png", fullPage: true });
-  await page.click('[data-pt-tab="pairs"]');
+  await openProfileTab(page, "ai");
   await settle(1800);
-  await page.screenshot({ path: OUT + "fr-tab-pairs-1440.png", fullPage: true });
-  await page.click('[data-pt-tab="ai"]');
-  await settle(1800);
+  const frAi = await page.$$eval("[data-pt-kwview]", (b) => b.map((x) => x.textContent.trim()).join("|"));
+  check("French: the Keywords parts are in French", !/AI Overviews|Questions\b.*Questions/.test(frAi) && frAi !== "", frAi);
   await page.screenshot({ path: OUT + "fr-tab-ai-1440.png", fullPage: true });
   await page.goto("about:blank");
   await page.goto(SCREEN);
@@ -197,7 +217,7 @@ const SCREEN = `${BASE}?simple=1#competitors/summary?site=site-one.example`;
   await page.click(`${card} .cs-card-open`);
   await page.waitForSelector("#cl-profile-title", { timeout: 20000 });
   await settle();
-  await page.click('[data-pt-tab="gaps"]');
+  await openProfileTab(page, "gaps");
   await settle(1800);
   check("phone: no sideways scroll on the page with Link gaps open", !(await run(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
   await page.screenshot({ path: OUT + "fr-tab-gaps-390.png", fullPage: true });
@@ -206,11 +226,11 @@ const SCREEN = `${BASE}?simple=1#competitors/summary?site=site-one.example`;
   await settle(1500);
   await page.setViewportSize({ width: 390, height: 844 });
   await settle(800);
-  await page.click('[data-pt-tab="ai"]');
+  await openProfileTab(page, "ai");
   await settle(1800);
   check("phone: no sideways scroll with AI open", !(await run(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
   await page.screenshot({ path: OUT + "tab-ai-390.png", fullPage: true });
-  await page.click('[data-pt-tab="pairs"]');
+  await page.click("[data-cl-pairs]");
   await settle(1800);
   check("phone: no sideways scroll with Page vs page open", !(await run(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
   await page.screenshot({ path: OUT + "tab-pairs-390.png", fullPage: true });

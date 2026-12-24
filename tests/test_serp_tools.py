@@ -16,7 +16,7 @@ from seo.competitors.suggest import looks_like_platform
 from seo.serp import store
 from seo.serp.rankings import Seen, engine_view
 from seo.serp.tools import (
-    ABSENT, NOT_CAPTURED, PRESENT, BrightData, BrowserBackup, DuckDuckGoDirect, HasData, SearchFailed, Searlo, SearXNG, SerpApi, TimedOut, ToolStopped,
+    ABSENT, NOT_CAPTURED, PRESENT, BrowserBackup, DuckDuckGoDirect, SearchFailed, SerpApi, TimedOut, ToolStopped,
     ddg_region, looks_like_captcha, most_cost, pages_for, parse_ddg, same_place,
 )
 
@@ -323,61 +323,18 @@ def _mock(status=200, body=None, seen=None, raises=None):
 ROWS = [{"link": f"https://site{i}.example/", "title": f"T{i}"} for i in range(10)]
 
 
-def test_bright_data_sends_the_zone_and_a_json_search_page_and_reads_the_results():
-    seen = []
-    tool = BrightData("KEY", "serp_api1", client=_mock(body={"organic": ROWS[:3]}, seen=seen))
-    found = tool.search("café seville", "google", "FR", "fr", "desktop", 10)
-    sent = json.loads(seen[0].content)
-    assert seen[0].headers["authorization"] == "Bearer KEY" and str(seen[0].url) == "https://api.brightdata.com/request"
-    assert sent["zone"] == "serp_api1" and sent["format"] == "raw"
-    query = parse_qs(urlsplit(sent["url"]).query)
-    assert query["q"] == ["café seville"] and query["gl"] == ["fr"] and query["hl"] == ["fr"] and query["brd_json"] == ["1"]
-    assert [row.position for row in found.results] == [1, 2, 3] and found.real_location == "FR" and found.ai_state == NOT_CAPTURED and found.charged == 1
-
-
-def test_bright_data_builds_each_engines_own_address():
-    assert "bing.com/search" in BrightData.page_address("x", "bing", "FR", "fr", "desktop", 1) and "first=11" in BrightData.page_address("x", "bing", "FR", "fr", "desktop", 1)
-    assert "kl=fr-fr" in BrightData.page_address("x", "duckduckgo", "FR", "fr", "desktop", 0)
-    assert "yandex.com/search/" in BrightData.page_address("x", "yandex", "", "", "desktop", 0) and "text=x" in BrightData.page_address("x", "yandex", "", "", "desktop", 0)
-    assert "brd_mobile=1" in BrightData.page_address("x", "google", "", "", "mobile", 0)
-
-
-def test_a_deeper_check_reads_further_pages_each_one_charged():
-    pages = [ROWS, [{"link": f"https://more{i}.example/", "title": "M"} for i in range(10)]]
-    seen = []
-
-    def answer(request):
-        seen.append(request)
-        return httpx.Response(200, content=json.dumps({"organic": pages[len(seen) - 1]}).encode())
-
-    tool = BrightData("KEY", "z", client=httpx.Client(transport=httpx.MockTransport(answer)))
-    found = tool.search("x", "google", "", "", "desktop", 20)
-    assert len(seen) == 2 and found.charged == 2 and [row.position for row in found.results] == list(range(1, 21))
-    assert "start=10" in json.loads(seen[1].content)["url"]
-
-
-@pytest.mark.parametrize("status", [401, 403, 402, 429])
-def test_vendors_saying_no_stop_the_tool(status):
-    for tool in (BrightData("K", "z", client=_mock(status)), HasData("K", client=_mock(status)), Searlo("K", client=_mock(status))):
-        with pytest.raises(ToolStopped):
-            tool.search("x", "google", "", "", "desktop", 10)
-
-
-@pytest.mark.parametrize("make", [
-    lambda c: BrightData("K", "z", client=c), lambda c: HasData("K", client=c), lambda c: Searlo("K", client=c),
-    lambda c: SerpApi("K", client=c), lambda c: SearXNG("https://s.example", client=c), lambda c: DuckDuckGoDirect(client=c, sleep=lambda s: None),
-])
+@pytest.mark.parametrize("make", [lambda c: SerpApi("K", client=c), lambda c: DuckDuckGoDirect(client=c, sleep=lambda s: None)])
 def test_every_tool_reports_a_timeout_as_a_timeout(make):
     tool = make(_mock(raises=httpx.ReadTimeout("slow")))
-    engine = "bing" if tool.name == "SearXNG" else "duckduckgo" if tool.name == "DuckDuckGo direct" else "google"
+    engine = "duckduckgo" if tool.name == "DuckDuckGo direct" else "google"
     with pytest.raises(TimedOut):
         tool.search("x", engine, "FR", "fr", "desktop", 10)
 
 
-@pytest.mark.parametrize("make", [lambda c: BrightData("K", "z", client=c), lambda c: HasData("K", client=c), lambda c: Searlo("K", client=c), lambda c: SearXNG("https://s.example", client=c)])
+@pytest.mark.parametrize("make", [lambda c: SerpApi("K", client=c)])
 def test_a_server_error_or_garbage_is_one_failed_search(make):
     tool = make(_mock(500))
-    engine = "bing" if tool.name == "SearXNG" else "google"
+    engine = "google"
     with pytest.raises(SearchFailed):
         tool.search("x", engine, "", "", "desktop", 10)
 
@@ -389,46 +346,13 @@ def test_a_server_error_or_garbage_is_one_failed_search(make):
         tool.search("x", engine, "", "", "desktop", 10)
 
 
-def test_hasdata_uses_its_own_field_names_and_each_engines_parameters():
-    seen = []
-    tool = HasData("KEY", client=_mock(body={"organicResults": [{"position": 1, "title": "A", "link": "https://a.example/"}]}, seen=seen))
-    found = tool.search("x", "google", "FR", "fr", "desktop", 10)
-    assert seen[0].url.path == "/scrape/google/serp" and seen[0].headers["x-api-key"] == "KEY"
-    assert seen[0].url.params["gl"] == "fr" and seen[0].url.params["deviceType"] == "desktop" and found.charged == 10
-    tool.search("x", "bing", "FR", "fr", "desktop", 10)
-    assert seen[1].url.path == "/scrape/bing/serp" and seen[1].url.params["cc"] == "fr" and seen[1].url.params["setLang"] == "fr"
-
-
-def test_searlo_is_one_credit_a_page_and_says_not_captured():
-    seen = []
-    tool = Searlo("KEY", client=_mock(body={"organic": ROWS[:2]}, seen=seen))
-    found = tool.search("x", "google", "FR", "fr", "desktop", 10)
-    assert seen[0].url.path == "/api/v1/search/web" and seen[0].headers["x-api-key"] == "KEY" and seen[0].url.params["limit"] == "10"
-    assert found.charged == 1 and found.ai_state == NOT_CAPTURED
-
-
-def test_searxng_only_asks_for_the_engine_named_and_stops_when_it_is_suspended():
-    seen = []
-    tool = SearXNG("https://s.example/", client=_mock(body={"results": [{"url": "https://a.example/", "title": "A"}, {"url": "https://a.example/", "title": "again"}]}, seen=seen))
-    found = tool.search("x", "bing", "FR", "fr", "desktop", 10)
-    assert str(seen[0].url).startswith("https://s.example/search?") and seen[0].url.params["engines"] == "bing" and seen[0].url.params["language"] == "fr-FR"
-    assert len(found.results) == 1 and found.charged == 0
-    with pytest.raises(SearchFailed):
-        tool.search("x", "google", "", "", "desktop", 10)  # an unknown engine would fall back to its defaults, Google included
-    stuck = SearXNG("https://s.example", client=_mock(body={"results": [], "unresponsive_engines": [["bing", "CAPTCHA"]]}))
-    with pytest.raises(ToolStopped):
-        stuck.search("x", "bing", "", "", "desktop", 10)
-
-
 def test_serpapi_covers_the_other_engines_and_never_claims_an_overview_there():
     seen = []
     tool = SerpApi("KEY", client=_mock(body={"organic_results": ROWS[:2]}, seen=seen))
     found = tool.search("x", "bing", "FR", "", "desktop", 10)
     assert seen[0].url.params["engine"] == "bing" and seen[0].url.params["cc"] == "fr" and found.ai_state == NOT_CAPTURED and found.real_location == "FR"
-    tool.search("x", "yandex", "", "", "desktop", 10)
-    assert seen[1].url.params["engine"] == "yandex" and seen[1].url.params["text"] == "x"
     answered = tool.search("x", "duckduckgo", "FR", "fr", "desktop", 20)
-    assert seen[2].url.params["kl"] == "fr-fr" and answered.real_location == "fr-fr" and answered.charged == 1
+    assert seen[1].url.params["kl"] == "fr-fr" and answered.real_location == "fr-fr" and answered.charged == 1
 
 
 def test_serpapi_reads_deeper_on_google_page_by_page():
@@ -448,7 +372,6 @@ def test_serpapi_reads_deeper_on_google_page_by_page():
 GOOGLE_PAGE = b"""<html><body><div id="tads"><a href="https://ad.example/"><h3>Ad</h3></a></div><div id="search">
 <div><a href="https://one.example/"><h3>One</h3></a></div><div><a href="https://two.example/"><h3>Two</h3></a></div><a href="https://nav.example/">no heading</a></div></body></html>"""
 BING_PAGE = b"""<html><body><ol id="b_results"><li class="b_ad"><h2><a href="https://ad.example/">Ad</a></h2></li><li class="b_algo"><h2><a href="https://one.example/">One</a></h2></li></ol></body></html>"""
-YANDEX_PAGE = b"""<html><body><ul><li class="serp-item"><a class="Link OrganicTitle-Link" href="https://one.example/">One</a></li></ul></body></html>"""
 
 
 def browser(pages, country="AE"):
@@ -463,7 +386,8 @@ def test_the_browser_reads_each_engine_and_says_it_searched_from_the_macs_countr
     found = browser([("https://www.google.com/search", GOOGLE_PAGE)]).search("x", "google", "FR", "fr", "desktop", 10)
     assert [row.url for row in found.results] == ["https://one.example/", "https://two.example/"] and found.real_location == "AE" and found.charged == 0
     assert [row.url for row in browser([("https://bing", BING_PAGE)]).search("x", "bing", "FR", "fr", "desktop", 10).results] == ["https://one.example/"]
-    assert [row.url for row in browser([("https://yandex", YANDEX_PAGE)]).search("x", "yandex", "", "", "desktop", 10).results] == ["https://one.example/"]
+    with pytest.raises(SearchFailed):  # Yandex was removed (owner, 2026-12-24): it isn't searched at all
+        browser([]).search("x", "yandex", "", "", "desktop", 10)
 
 
 def test_a_captcha_that_clears_by_itself_carries_on_with_nothing_clicked():
@@ -473,9 +397,9 @@ def test_a_captcha_that_clears_by_itself_carries_on_with_nothing_clicked():
 
 
 def test_a_captcha_that_stays_stops_the_tool_at_once():
-    tool = browser([("https://yandex.com/showcaptcha?x", b"<html></html>"), ("https://yandex.com/showcaptcha?x", b"<html></html>")])
+    tool = browser([("https://www.bing.com/captcha?x", b"<html></html>"), ("https://www.bing.com/captcha?x", b"<html></html>")])
     with pytest.raises(ToolStopped, match="captcha"):
-        tool.search("x", "yandex", "", "", "desktop", 10)
+        tool.search("x", "bing", "", "", "desktop", 10)
 
 
 def test_a_keyword_about_captchas_is_not_a_captcha():
@@ -499,7 +423,7 @@ def test_without_playwright_the_browser_says_how_to_get_it(monkeypatch):
 
 def test_pages_and_costs():
     assert [pages_for(d) for d in (10, 20, 30, 50)] == [1, 2, 3, 5]
-    assert most_cost(HasData, 20) == 20 and most_cost(Searlo, 30) == 3 and most_cost(SerpApi, 10) == 2 and most_cost(SerpApi, 20) == 3 and most_cost(DuckDuckGoDirect, 10) == 0 and most_cost(BrowserBackup, 50) == 0
+    assert most_cost(SerpApi, 10) == 2 and most_cost(SerpApi, 20) == 3 and most_cost(DuckDuckGoDirect, 10) == 0 and most_cost(BrowserBackup, 50) == 0
 
 
 def test_same_place_knows_each_way_a_tool_reports_where_it_searched():
@@ -526,83 +450,39 @@ def test_serpapi_stops_at_the_first_empty_page():
     assert found.charged == 2 and len(found.results) == 10
 
 
-# ---- Yandex has no country to report ---------------------------------------------------------------
+# ---- a check that doesn't say where it searched ------------------------------------------------------
 def _seen(engine, location):
-    return Seen(1, 1, engine, "brightdata", location, 10, "ok", "not_captured", datetime(2026, 11, 5), rows=[(4, "https://mine.example/", "mine.example")])
+    return Seen(1, 1, engine, "SerpApi", location, 10, "ok", "not_captured", datetime(2026, 11, 5), rows=[(4, "https://mine.example/", "mine.example")])
 
 
-def test_a_yandex_check_with_no_location_fills_the_keyword_row():
-    view = engine_view([_seen("yandex", "")], "mine.example", "FR", "fr", ["brightdata"], 5, datetime(2026, 11, 5))
-    assert view["main"] is not None and view["away"] == []
-
-
-def test_a_yandex_check_from_another_country_is_still_away():
-    view = engine_view([_seen("yandex", "AE")], "mine.example", "FR", "fr", ["brightdata"], 5, datetime(2026, 11, 5))
+@pytest.mark.parametrize("engine", ["google", "bing"])
+def test_a_check_with_no_location_is_away(engine):
+    view = engine_view([_seen(engine, "")], "mine.example", "FR", "fr", ["SerpApi"], 5, datetime(2026, 11, 5))
     assert view["main"] is None and len(view["away"]) == 1
 
 
 def test_a_google_check_with_no_location_is_still_away():
-    view = engine_view([_seen("google", "")], "mine.example", "FR", "fr", ["brightdata"], 5, datetime(2026, 11, 5))
+    view = engine_view([_seen("google", "")], "mine.example", "FR", "fr", ["SerpApi"], 5, datetime(2026, 11, 5))
     assert view["main"] is None and len(view["away"]) == 1
 
 
 def test_a_failure_on_a_later_page_says_what_the_pages_before_it_used():
-    """F57: HasData at depth 30, pages 1 and 2 answer, page 3 answers 500. The 20 credits used stay counted."""
-    from seo.serp.tools import HasData
+    """F57: SerpApi at depth 30, pages 1 and 2 answer, page 3 answers 500. The 2 searches used stay counted."""
 
     def answer(request):
         start = int(request.url.params.get("start", "0"))
         if start >= 20:
             return httpx.Response(500, json={})
-        return httpx.Response(200, json={"organicResults": [{"link": f"https://r{start + i}.example/", "title": "T"} for i in range(10)]})
+        return httpx.Response(200, json={"organic_results": [{"link": f"https://r{start + i}.example/", "title": "T"} for i in range(10)]})
 
-    tool = HasData("KEY", client=httpx.Client(transport=httpx.MockTransport(answer)))
+    tool = SerpApi("KEY", client=httpx.Client(transport=httpx.MockTransport(answer)))
     with pytest.raises(SearchFailed) as caught:
         tool.search("k", "google", "FR", "fr", "desktop", 30)
-    assert caught.value.charged == 20
+    assert caught.value.charged == 2
 
 
 def test_a_failure_on_the_first_page_used_nothing():
-    from seo.serp.tools import BrightData
-
-    tool = BrightData("KEY", "zone", client=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500))))
+    tool = SerpApi("KEY", client=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500, json={}))))
     with pytest.raises(SearchFailed) as caught:
         tool.search("k", "google", "FR", "fr", "desktop", 30)
     assert caught.value.charged == 0
-
-
-# ---- every tool searches from the keyword's country (2026-12-04) ----------------------------------------------------------
-
-def test_bright_data_routes_each_search_through_the_keywords_country():
-    for engine in ("google", "bing", "yandex"):
-        seen = []
-        BrightData("KEY", "z", client=_mock(body={"organic": ROWS[:2]}, seen=seen)).search("coffee", engine, "FR", "fr", "desktop", 10)
-        assert json.loads(seen[0].content)["country"] == "fr", engine
-
-
-def test_bright_data_sends_no_country_for_a_keyword_without_one():
-    seen = []
-    BrightData("KEY", "z", client=_mock(body={"organic": ROWS[:2]}, seen=seen)).search("coffee", "google", "", "", "desktop", 10)
-    assert "country" not in json.loads(seen[0].content)
-
-
-def test_yandex_gets_its_region_number_and_says_where_it_searched():
-    seen = []
-    found = BrightData("KEY", "z", client=_mock(body={"organic": ROWS[:2]}, seen=seen)).search("coffee", "yandex", "FR", "fr", "desktop", 10)
-    query = parse_qs(urlsplit(json.loads(seen[0].content)["url"]).query)
-    assert query["lr"] == ["124"] and query["lang"] == ["fr"] and found.real_location == "FR"
-    seen = []
-    found = BrightData("KEY", "z", client=_mock(body={"organic": ROWS[:2]}, seen=seen)).search("coffee", "yandex", "SN", "fr", "desktop", 10)
-    assert "lr" not in parse_qs(urlsplit(json.loads(seen[0].content)["url"]).query) and found.real_location == ""  # no region known: as before
-
-
-def test_serpapi_yandex_sends_the_region():
-    seen = []
-    found = SerpApi("K", client=_mock(body={"organic_results": [{"link": "https://a.example/"}]}, seen=seen)).search("coffee", "yandex", "DE", "de", "desktop", 10)
-    assert seen[0].url.params["lr"] == "96" and found.real_location == "DE"
-
-
-def test_searxng_uses_the_countrys_language_when_the_keyword_has_none():
-    seen = []
-    SearXNG("https://s.example", client=_mock(body={"results": []}, seen=seen)).search("coffee", "bing", "FR", "", "desktop", 10)
-    assert seen[0].url.params["language"] == "fr-FR"

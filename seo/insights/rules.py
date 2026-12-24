@@ -180,3 +180,7 @@ INFO_BELOW = 3  # clicks a month at stake: below this a finding is only informat
 GONE_KEPT_DAYS = 90  # findings that went away are kept this long, then deleted
 DISMISS_COMES_BACK = 2.0  # "Not useful" comes back when the clicks at stake reach this many times what they were
 TODAY_SHOWN, TODAY_MIN_STAKE = 5, 5
+# Insights lists (owner, 2026-12-24): a finding worth under this many clicks a month is a "smaller finding", left out of
+# the lists and tab counts and kept one click away under each list. Kinds that count no clicks (service.NO_STAKE) are
+# judged by their severity instead. Today keeps its own TODAY_MIN_STAKE.
+LIST_MIN_STAKE = 10

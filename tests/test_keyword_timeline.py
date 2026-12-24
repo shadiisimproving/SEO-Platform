@@ -153,3 +153,21 @@ def test_two_tracked_spellings_each_keep_their_own_queries(engine, site):
     gsc(engine, site, "moulin a cafe", date(2026, 9, 1), 9, 20)
     assert kt.timeline(engine, site, accented, START, END)["series"][0]["p"] == 3.0
     assert kt.timeline(engine, site, bare, START, END)["series"][0]["p"] == 9.0
+
+
+def test_a_list_of_keywords_gets_the_spellings_each_gets_alone(engine, site):
+    """Keywords reads a site's queries once for all its keywords (Spellings.many, sorted by matching key since 2026-12-24):
+    each keyword still gets exactly the queries and hashes it gets when asked alone, shared spellings included."""
+    words = ["abonnement café", "moulin à café", "moulin a cafe", "thé vert"]
+    for word in words:
+        track(engine, site, word)
+    for query in ("abonnement cafe", "Abonnement Café", "ABONNEMENT  CAFÉ", "moulin à café", "moulin a cafe", "Moulin A Cafe", "abonnements", "the vert"):
+        gsc(engine, site, query, date(2026, 9, 1), 5, 10)
+    gsc(engine, site, "thé vert", date(2026, 9, 2), 5, 10, country="fra")
+    with engine.connect() as conn:
+        together = kt.Spellings.many(conn, site, words, START, END)
+        for word in words:
+            alone = kt.Spellings(conn, site, word, START, END)
+            assert (together[word].queries, together[word].hashes, together[word].want) == (alone.queries, alone.hashes, alone.want), word
+    assert "Moulin A Cafe" in together["moulin a cafe"].queries and "moulin à café" not in together["moulin a cafe"].queries
+    assert {"abonnement cafe", "Abonnement Café"} <= set(together["abonnement café"].queries) and "abonnements" not in together["abonnement café"].queries

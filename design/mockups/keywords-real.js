@@ -10,7 +10,7 @@
     "Different depth: can't compare.": "Profondeur différente : comparaison impossible.",
     "Different place: can't compare.": "Lieu différent : comparaison impossible.",
     "Not checked": "Pas encore contrôlé", "Unverified": "Non vérifié", "First check with this tool, and no engine data to compare.": "Premier contrôle avec cet outil, et aucune donnée du moteur pour comparer.", "Another location": "Autre lieu", "No free checks left.": "Plus de contrôles gratuits.", "Nothing changed": "Rien n'a changé",
-    "No free tools left for Google.": "Plus d'outil gratuit pour Google.","No free tools left for Bing.": "Plus d'outil gratuit pour Bing.", "No free tools left for Yandex.": "Plus d'outil gratuit pour Yandex.",
+    "No free tools left for Google.": "Plus d'outil gratuit pour Google.","No free tools left for Bing.": "Plus d'outil gratuit pour Bing.", 
     "Bright Data has no free checks left.": "Bright Data n'a plus de contrôles gratuits.", "SerpApi has no free checks left.": "SerpApi n'a plus de contrôles gratuits.", "HasData has no free checks left.": "HasData n'a plus de contrôles gratuits.", "Searlo has no free checks left.": "Searlo n'a plus de contrôles gratuits.",
     "A captcha didn't clear, so the browser backup stopped.": "Un captcha n'a pas disparu : la sauvegarde par navigateur s'est arrêtée.", "The app won't bypass captchas.": "L'application ne contourne pas les captchas.",
 "The app won't bypass it.": "L'application ne cherche pas à la contourner.", "Not in top": "Hors du top", "just now": "à l'instant", "today": "aujourd'hui", "Search Console impressions, last 28 days. Exact volume isn't available for free.": "Impressions Search Console, 28 derniers jours. Le volume exact n'est pas disponible gratuitement.", "No search volume yet, so impressions show here. Add a file or get Bing's in Volumes.": "Pas encore de volume de recherche : les impressions s'affichent ici. Ajoutez un fichier ou récupérez celui de Bing dans Volumes.",
@@ -45,7 +45,7 @@
     "Stop tracking this keyword here? Past checks stay.": "Ne plus suivre ce mot-clé ici ? Les anciens contrôles restent.", "Site": "Site",
     "Stop following this keyword on this site? Its past checks stay.": "Ne plus suivre ce mot-clé sur ce site ? Ses anciens contrôles restent.",
     "No Search Console data yet": "Pas encore de données Search Console", "Connect it in Settings; queries appear within 3 days.": "Connectez-la dans les réglages : les requêtes apparaissent sous 3 jours.",
-    "No Bing Webmaster data yet": "Pas encore de données Bing Webmaster", "No Yandex Webmaster data yet": "Pas encore de données Yandex Webmaster", "Connect it in Settings; queries appear here.": "Connectez-le dans les réglages : les requêtes apparaissent ici.",
+    "No Bing Webmaster data yet": "Pas encore de données Bing Webmaster", "Connect it in Settings; queries appear here.": "Connectez-le dans les réglages : les requêtes apparaissent ici.",
 
 "automatic check": "contrôle automatique",
     "Clicks": "Clics", "Click rate": "Taux de clic", "selected": "sélectionnés", "Clear selection": "Effacer la sélection", "{n} selected on this page": "{n} sélectionnés sur cette page", "Select all {n} keywords": "Sélectionner les {n} mots-clés", "All {n} keywords selected": "Les {n} mots-clés sont sélectionnés", "Create task": "Créer une tâche", "Export CSV": "Exporter en CSV", "Export ready": "Export prêt",
@@ -57,7 +57,7 @@
     "No pay-as-you-go price: paid use unavailable.": "Pas de prix à l'usage : usage payant indisponible.", "Connection saved": "Connexion enregistrée", "Disconnected": "Déconnecté", "Paste the key first.": "Collez d'abord la clé.", "Works.": "Fonctionne.",
     "Save the key first.": "Enregistrez d'abord la clé.", "Not checked, to save a credit. Save it; the first search shows if it works.": "Non vérifiée, pour économiser un crédit. Enregistrez-la : la première recherche montrera si elle fonctionne.",
     "The browser backup needs Playwright. Install it: .venv/bin/pip install playwright": "La sauvegarde par navigateur a besoin de Playwright. Installez-le : .venv/bin/pip install playwright",
-    "Add the zone name too.": "Ajoutez aussi le nom de la zone.", "Paste the whole address, starting with https://.": "Collez l'adresse entière, en commençant par https://.", "Paste the address first.": "Collez d'abord l'adresse.",
+    
     "Already refreshing.": "Actualisation déjà en cours.", "All checked just now. Tick Check them again to go ahead.": "Tous viennent d'être contrôlés. Cochez Les contrôler quand même pour continuer.",
     "No search tool can run these engines. Connect one in Settings.": "Aucun outil de recherche ne couvre ces moteurs. Connectez-en un dans les réglages.",
     "This run lost its background job. Everything checked so far is saved.": "Cette actualisation a perdu sa tâche de fond. Tout ce qui a été contrôlé est enregistré.",
@@ -97,7 +97,7 @@
     "3 months": "3 mois", "6 months": "6 mois", "12 months": "12 mois", "still rolling out": "encore en cours", "until": "jusqu'au", "Changed": "Modifié", "No date": "Sans date", "all countries": "tous pays", "weekly averages": "moyennes par semaine",
     "{a} ({d1}) → {b} ({d2})": "{a} ({d1}) → {b} ({d2})", "No Search Console impressions for this keyword in this period.": "Aucune impression Search Console pour ce mot-clé sur la période.",
     "Our checks started on 11 Nov 2026: too few to draw yet.": "Nos contrôles ont commencé le 11 nov. 2026 : trop peu pour tracer une courbe.",
-    "Nothing logged for this keyword in this period: bought links, page edits, finished tasks, boosts.": "Rien de noté pour ce mot-clé sur la période : liens achetés, modifications de page, tâches finies, boosts.",
+    "Nothing logged for this keyword in this period: bought links, page edits, finished tasks.": "Rien de noté pour ce mot-clé sur la période : liens achetés, modifications de page, tâches finies.", 
     "Positions from": "Positions venant de", "Our checks": "Nos contrôles", "Loading Search Console…": "Chargement de Search Console…", "Couldn't load Search Console positions.": "Impossible de charger les positions Search Console.",
     "7-day averages: {then} vs {now}": "Moyennes sur 7 jours : {then} vs {now}", "7-day average: {now}": "Moyenne sur 7 jours : {now}",
     "Search Console average: {n}": "Moyenne Search Console : {n}", "No Search Console impressions in these 7 days": "Aucune impression Search Console sur ces 7 jours",
@@ -156,7 +156,7 @@
     "{tool} checks the last {n}.": "{tool} vérifie les {n} derniers.",
     "Semscraper reads AI Overviews for €0.30 per 1,000. Paste its key in Settings to use it first.": "Semscraper lit les aperçus IA pour 0,30 € les 1 000. Collez sa clé dans les réglages pour l'utiliser en premier.",
     "Semscraper's paid use is off, so SerpApi checks them for free.": "L'usage payant de Semscraper est désactivé : SerpApi les vérifie gratuitement.",
-    "Use Semscraper (€0.30 per 1,000)": "Utiliser Semscraper (0,30 € les 1 000)",
+    "Switch Semscraper's paid use on for every check (€0.30 per 1,000)": "Activer l'usage payant de Semscraper pour toutes les vérifications (0,30 € les 1 000)",
     "Semscraper is resting after a block, so SerpApi checks them.": "Semscraper est en pause après un blocage : SerpApi les vérifie.",
     "If Semscraper fails, SerpApi takes over, on its free searches.": "Si Semscraper échoue, SerpApi prend le relais, sur ses recherches gratuites.",
     "{tool} costs money on every search: switch on its paid use in Settings, then allow paid use for this Refresh.": "{tool} est payant à chaque recherche : activez son usage payant dans les réglages, puis autorisez l'usage payant pour cette actualisation.",
@@ -209,11 +209,11 @@
     "The page our check found. Search Console's most-shown page over 28 days is another one.": "La page trouvée par notre contrôle. La page la plus affichée par Search Console sur 28 jours en est une autre.",
     "The ranking page changed since the last check.": "La page classée a changé depuis le dernier contrôle.", "URL changed": "URL changée", "URL": "URL",
     "Checked {age} ago.": "Contrôlé il y a {age}.", "{tool}'s check is {age} old, so this newer one is shown.": "Le contrôle de {tool} date de {age} : ce contrôle plus récent est affiché.",
-    "Google only": "Google uniquement", "Bing Webmaster": "Bing Webmaster", "Yandex Webmaster": "Yandex Webmaster",
+    "Google only": "Google uniquement", "Bing Webmaster": "Bing Webmaster", 
     "{engine} isn't checked: no tool can search it.": "{engine} n'est pas contrôlé : aucun outil ne peut y chercher.", "Connect one in Settings, then press Refresh.": "Connectez-en un dans les réglages, puis appuyez sur Actualiser.",
     "It will be skipped.": "Il sera ignoré.", "Includes other spellings of it, such as without accents.": "Inclut d'autres orthographes, par exemple sans accents.",
     "You already track “{kw}”.": "Vous suivez déjà « {kw} ».", "Track this spelling too": "Suivre aussi cette orthographe",
-    "No tool can search Yandex, so it was skipped.": "Aucun outil ne peut chercher sur Yandex : il a été ignoré.", "No tool can search Bing, so it was skipped.": "Aucun outil ne peut chercher sur Bing : il a été ignoré.",
+    "No tool can search Bing, so it was skipped.": "Aucun outil ne peut chercher sur Bing : il a été ignoré.",
 
     // Fix-all 2026-12-05 (SEO-expert test): sure positions only in Top 3 / Top 10, check age on the cards, Tools disagree in the cell.
     "Newest check just now": "Dernier contrôle à l'instant", "Newest check {age} ago": "Dernier contrôle il y a {age}", "only when sure": "seulement si sûr",
@@ -233,12 +233,12 @@
   window.TOOLS = [];
   sampleConnections.forEach((c) => { if (c.group === "serp") { c.status = c.auth === "none" || c.auth === "browser" ? "nokey" : "off"; c.last4 = ""; c.sites = "all"; c.note = ""; } });
 
-  const ENGINES = [["google", "Google"], ["bing", "Bing"], ["yandex", "Yandex"]];
-  const OWN_TOOL = { google: "Search Console", bing: "Bing Webmaster", yandex: "Yandex Webmaster" };
+  const ENGINES = [["google", "Google"], ["bing", "Bing"]];
+  const OWN_TOOL = { google: "Search Console", bing: "Bing Webmaster" };
   /* Why Search Console's average and our check differ (expert test 2026-12-05: 36.7 beside #7 looked like a bug). Said
      wherever the two sit side by side: the Positions table's two headings and the keyword panel. */
   const TWO_SOURCES = "Why two numbers: our check is one search, from one country and one device, on one day. Search Console averages every search that showed you, over all countries, devices and pages, across several days.";
-  const CONN_ID = { "Bright Data": "brightdata", SerpApi: "serpapi", HasData: "hasdata", Searlo: "searlo", Semscraper: "semscraper-serp", SearXNG: "searxng", "Browser on this Mac": "browser" };
+  const CONN_ID = { SerpApi: "serpapi", Semscraper: "semscraper-serp", "Browser on this Mac": "browser" };
   let UI, t, esc, icon, num, dec, status, logo, $, $$, state;
   const K = {
     data: null, error: "", loading: false, stale: true, tools: null, order: {}, settings: {}, selected: new Set(), queries: {},
@@ -296,7 +296,7 @@
   // The green OK on every normal row is a tick; Suspect result, Unverified and Failed keep their words, so they stand out.
   /* A brand that is the only label of a heading or a card line: its logo and its name, both shown (brand names decision,
      2026-11-12). brand-mention keeps brands.js from folding the name into the logo again. */
-  const LOGO_ID = { Google: "google", Bing: "bing", Yandex: "yandex", "Search Console": "searchconsole", "Bing Webmaster": "bing", "Yandex Webmaster": "yandex" };
+  const LOGO_ID = { Google: "google", Bing: "bing", "Search Console": "searchconsole", "Bing Webmaster": "bing" };
   const brandLabel = (label) => `<span class="brand-mention kw-brand">${logo(LOGO_ID[label] || label, 14)}<span>${esc(t(label))}</span></span>`;
   /* A page address that breaks only after a slash: the scheme and host stay on one line (a hyphen in a host isn't a place to wrap). */
   const pageAddress = (url) => {
@@ -321,14 +321,14 @@
   const otherPages = (row) => (row.pages || []).filter((p) => !/\?/.test(p.url) && (!row.page || p.url.replace(/\/$/, "") !== row.page.replace(/\/$/, "")));
   const shortPath = (url) => { try { const u = new URL(url); return decodeURI(u.pathname + u.search) || "/"; } catch { return url || ""; } };
   const allRows = () => { const host = UI.siteHostPicked(); return (K.data?.rows || []).filter((row) => !host || row.site === host); };
-  /* An engine nothing is known about is never named on the screen (owner, 2026-11-24: Bing and Yandex were two tabs of
+  /* An engine nothing is known about is never named on the screen (owner, 2026-11-24: Bing and another engine were two tabs of
      "Not checked" rows). Google always shows; another engine shows once one of these keywords has a check on it or a number
      from its webmaster tool. The Refresh dialog still offers an engine a connected tool can search: that is how it starts. */
   const engineKnown = (e) => allRows().some((row) => { const v = row.engines?.[e]; return Boolean(v && (v.main || v.away?.length || (v.own !== null && v.own !== undefined))); });
   const shownEngines = () => ENGINES.filter(([e]) => e === "google" || engineKnown(e));
   const offeredEngines = () => ENGINES.filter(([e]) => e === "google" || engineKnown(e) || (K.tools || []).some((tool) => tool.connected && (tool.engines || []).includes(e)));
   const engineTabs = () => { const shown = shownEngines(); return shown.length > 1 ? [...shown, ["all", t("All engines")]] : []; };
-  // A tab that is no longer there (a saved link to ?engine=yandex, or the last site had Bing and this one hasn't): Google.
+  // A tab that is no longer there (a saved link to a removed engine, or the last site had Bing and this one hasn't): Google.
   const keepEngineShown = () => { if (!engineTabs().some(([id]) => id === state.engine)) state.engine = "google"; };
   /* What the Keyword ideas card needs from here: the words already tracked, and the country and language used most. */
   const mostUsed = () => {
@@ -381,9 +381,7 @@
       if (!c) return;
       const keyless = tool.auth === "none" || tool.auth === "browser";
       c.status = keyless ? "nokey" : !tool.connected ? "off" : tool.last_error ? "failing" : "ok";
-      c.since = ""; c.last4 = tool.last4 ? tool.last4.replace("…", "") : ""; c.zone = tool.zone || ""; c.sites = "all"; c.error = tool.last_error || "";
-      if (tool.name === "HasData") c.desc = "Checks rankings on Google and Bing";
-      if (tool.name === "Searlo") c.desc = "Checks rankings on Google";
+      c.since = ""; c.last4 = tool.last4 ? tool.last4.replace("…", "") : ""; c.sites = "all"; c.error = tool.last_error || "";
       c.note = keyless && tool.auth === "browser" && K.browserMissing ? "The browser backup needs Playwright. Install it: .venv/bin/pip install playwright" : "";
       if (tool.auth === "browser") c.country = K.settings.mac_country || "";
     });
@@ -632,7 +630,7 @@
   };
   const worldCell = (view) => (view.own === null || view.own === undefined ? `<span class="muted dash">—</span>` : `<span class="tabular">${dec(Math.round(view.own * 10) / 10)}</span>`);
 
-  /* Each engine's own numbers only (2026-11-17): Google's impressions are Search Console's, Bing's and Yandex's their own
+  /* Each engine's own numbers only (2026-11-17): Google's impressions are Search Console's, Bing's its own
      webmaster tools'. The AI column and Search Console's pages are Google's, so other tabs leave them out. */
   const impressionsOf = (row, e = "google") => (e === "google" ? row.impressions ?? row.volume ?? null : OWN_TOOL[e] ? row.engines[e]?.impressions ?? null : null);
   const hasImpressions = (e) => Boolean(OWN_TOOL[e]);
@@ -1069,7 +1067,7 @@
     const host = UI.siteHostPicked();
     const rows = K.queries[key].filter((row) => !host || row.site === host);
     if (!rows.length) {
-      const words = e === "google" ? ["No Search Console data yet", "Connect it in Settings; queries appear within 3 days."] : [e === "bing" ? "No Bing Webmaster data yet" : "No Yandex Webmaster data yet", "Connect it in Settings; queries appear here."];
+      const words = e === "google" ? ["No Search Console data yet", "Connect it in Settings; queries appear within 3 days."] : ["No Bing Webmaster data yet", "Connect it in Settings; queries appear here."];
       return `<div class="table-wrap"><div class="empty"><h3>${t(words[0])}</h3><p>${t(words[1])}</p><button class="btn" data-go="settings">${t("Open Settings")}</button></div></div>`;
     }
     // Exact spellings tracked (any case), and the spelling tracked for each accent-free key: "cafe" isn't "café", but Track on
@@ -1222,7 +1220,7 @@
   // The head's line: where the engines' own numbers come from and how fresh, then the last check and its tool.
   function headLine(all) {
     const day = String(K.data.data_through || "").slice(0, 10), e = state.engine;
-    // Search Console's date is Google's: said on the Google and All engines tabs. Bing's and Yandex's tabs name their own tool.
+    // Search Console's date is Google's: said on the Google and All engines tabs. Bing's tab names its own tool.
     const own = e === "google" || e === "all"
       ? (/^\d{4}-\d{2}-\d{2}$/.test(day) ? `<span class="head-src">${brandLabel("Search Console")}, ${esc(t("through {day}").replace("{day}", UI.fmtDay(day, { day: "numeric", month: "short" })))}</span>` : "")
       : OWN_TOOL[e] && all.some((row) => row.engines[e]?.own !== null && row.engines[e]?.own !== undefined) ? `<span class="head-src">${brandLabel(OWN_TOOL[e])}</span>` : "";
@@ -1250,7 +1248,9 @@
     const chipRow = `<div class="chips kw-chips" role="group" aria-label="${esc(t("Show"))}">${chips.map(([id, label]) => `<button class="chip" data-filter="${id}" aria-pressed="${state.filter === id}"${moveTip(id) || topTip(id)}>${t(label)}<b>${num(counts[id])}</b></button>`).join("")}</div>`;
     const aio = e === "google" && state.engine !== "all" ? aioButton(all) : "";
     const vols = `<button type="button" class="btn btn-small" id="kw-volumes">${icon("activity")}${t("Volumes")}</button>`;
-    const bar = `<div class="kw-bar">${viewSwitch}${positions ? `<div class="kw-find">${TP.search(KW_PAGES, t("Search keywords"))}</div>` : ""}${positions ? `<span class="kw-bar-end">${aio}${vols}${filterButton}</span>` : ""}</div>${positions ? panel + chipRow : ""}`; // By bucket and Queries have nothing to filter
+    // Check any keyword is a button here since the owner's menu of 2026-12-24 (it was a tab of the area); new-menu.js opens it.
+    const checkAny = window.NEWMENU?.on?.() && (!window.ACCESS || window.ACCESS.can("competitors")) ? `<button type="button" class="btn btn-small" id="kw-check-any" data-nm-route="competitors" data-nm-comp="check">${icon("search")}${t("Check any keyword")}</button>` : "";
+    const bar = `<div class="kw-bar">${viewSwitch}${positions ? `<div class="kw-find">${TP.search(KW_PAGES, t("Search keywords"))}</div>` : ""}${positions ? `<span class="kw-bar-end">${checkAny}${aio}${vols}${filterButton}</span>` : ""}</div>${positions ? panel + chipRow : ""}`; // By bucket and Queries have nothing to filter
     const body = state.view === "bucket" ? bar + bucketView(all) : state.view === "queries" ? bar + queriesView() : `${bar}
       ${searchScope(chips)}${outOfChecks(all)}
       ${noToolCard(all) || `${table(shown)}${selectionBar()}`}`;
@@ -1502,7 +1502,7 @@
     // Semscraper is the main tool here: say why it isn't the one used, and offer the one click that changes it.
     if (main && !main.always_paid && sem) {
       if (!sem.connected) lines.push(`<p class="note" style="margin:0 0 8px">${icon("info")}<span>${t("Semscraper reads AI Overviews for €0.30 per 1,000. Paste its key in Settings to use it first.")} <button type="button" class="link-btn" data-kwr-connect="Semscraper">${t("Connect")}</button></span></p>`);
-      else if ((answer.paid_off || []).includes("Semscraper")) lines.push(`<p class="note" style="margin:0 0 8px">${icon("info")}<span>${t("Semscraper's paid use is off, so SerpApi checks them for free.")} <button type="button" class="link-btn" id="kwr-aio-paid-on">${t("Use Semscraper (€0.30 per 1,000)")}</button></span></p>`);
+      else if ((answer.paid_off || []).includes("Semscraper")) lines.push(`<p class="note" style="margin:0 0 8px">${icon("info")}<span>${t("Semscraper's paid use is off, so SerpApi checks them for free.")} <button type="button" class="link-btn" id="kwr-aio-paid-on">${t("Switch Semscraper's paid use on for every check (€0.30 per 1,000)")}</button></span></p>`);
       else if ((answer.blocked || []).some((b) => b.name === "Semscraper")) lines.push(`<p class="note warn" style="margin:0 0 8px">${icon("triangle-alert")}<span>${t("Semscraper is resting after a block, so SerpApi checks them.")}</span></p>`);
     }
     if (main?.always_paid && serp?.connected) lines.push(`<p class="small sec" style="margin:0">${icon("info")} ${t("If Semscraper fails, SerpApi takes over, on its free searches.")}</p>`);
@@ -1903,13 +1903,11 @@
 
   /* ---- Position over time, with what was done (plan step 2, Mickaz screenshots 2-3) ---------------------------------------
      Search Console's daily position (or our own checks) on a date axis, a dashed line on each day something was done
-     (a bought link, an edit to the keyword's page, a finished task) and a shaded band for each Google update and traffic
-     boost. Under it, "What we did": the same things as a list, with one chip per kind to hide or show it; pointing at a row
+     (a bought link, an edit to the keyword's page, a finished task) and a shaded band for each Google update. Under it, "What we did": the same things as a list, with one chip per kind to hide or show it; pointing at a row
      lights its line. Labels never sit on the chart itself: they collide, and a phone has no hover. */
   const TL_SPANS = [[90, "3 months"], [180, "6 months"], [365, "12 months"]];
-  window.KW_TIMELINE_RESET = () => { K.tl = {}; }; // a boost saved or deleted in Backlinks: the charts ask again
   /* Links are dashed lines in ink, never a series colour: blue, orange, teal and magenta belong to the pages' lines. */
-  const TL_KINDS = { link: ["Bought link", "var(--text-2)"], found: ["Backlink found", "var(--c-grey)"], edit: ["Page edit", "var(--series-3)"], task: ["Task done", "var(--good)"], boost: ["Boost URL", "var(--warn)"], google: ["Google update", "var(--crit)"] };
+  const TL_KINDS = { link: ["Bought link", "var(--text-2)"], found: ["Backlink found", "var(--c-grey)"], edit: ["Page edit", "var(--series-3)"], task: ["Task done", "var(--good)"], google: ["Google update", "var(--crit)"] };
   const isoDay = (d) => d.toISOString().slice(0, 10);
   /* One line per page that ranked (Track C): four at most, in this order (blue, orange, teal, magenta passed the
      colour-blindness check in both modes, dataviz validator 2026-11-20; violet is left out: it means a competitor), each
@@ -2066,14 +2064,14 @@
     const rowOf = (m, i, kind) => {
       const what = m.kind === "link" || m.kind === "found" ? `${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.text)}</a>` : esc(m.text)}${m.count > 1 ? ` <span class="muted">+${m.count - 1}</span>` : ""}${m.detail ? ` <span class="muted">· ${esc(m.detail)}</span>` : ""}`
         : m.kind === "edit" ? `${esc(t("Changed"))}: ${esc(m.text)}`
-          : m.kind === "google" || m.kind === "boost" ? `${m.url && m.kind === "google" ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.text)}</a>` : esc(m.text || m.url || "")}${m.rolling ? ` <span class="muted">· ${t("still rolling out")}</span>` : ` <span class="muted">· ${t("until")} ${esc(fmt(m.end))}</span>`}`
+          : m.kind === "google" ? `${m.url ? `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.text)}</a>` : esc(m.text || m.url || "")}${m.rolling ? ` <span class="muted">· ${t("still rolling out")}</span>` : ` <span class="muted">· ${t("until")} ${esc(fmt(m.end))}</span>`}`
             : esc(m.text);
       return `<li tabindex="0" data-kwt-row="${kind}${i}"><span class="kwt-day">${esc(fmt(m.day))}</span><span class="kwt-kind brand-mention"><i class="kwt-key" style="background:${TL_KINDS[m.kind][1]}" aria-hidden="true"></i>${t(TL_KINDS[m.kind][0])}</span><span class="kwt-what" dir="auto">${what}</span></li>`;
     };
     const all = [...marks.map((m, i) => [m, i, "m"]), ...bands.map((b, i) => [b, i, "b"])].sort((a, b) => (a[0].day < b[0].day ? 1 : -1));
     const undated = hidden.has("link") ? [] : tl.undated;
     const list = all.length || undated.length ? `<ul class="kwt-list">${all.map(([m, i, k]) => rowOf(m, i, k)).join("")}${undated.map((u) => `<li><span class="kwt-day muted">${t("No date")}</span><span class="kwt-kind brand-mention"><i class="kwt-key" style="background:${TL_KINDS.link[1]}" aria-hidden="true"></i>${t("Bought link")}</span><span class="kwt-what" dir="auto">${esc(u.text)}${u.placed ? ` <span class="muted">· ${esc(u.placed)}</span>` : ""}</span></li>`).join("")}</ul>`
-      : `<p class="small muted">${t("Nothing logged for this keyword in this period: bought links, page edits, finished tasks, boosts.")}</p>`;
+      : `<p class="small muted">${t("Nothing logged for this keyword in this period: bought links, page edits, finished tasks.")}</p>`;
     return `<h3>${t("Position over time")}</h3>${switches}${lead}${chartHtml}<h4 class="kwt-h">${t("What we did")}</h4>${chips}${list}`;
   }
 
@@ -2242,7 +2240,7 @@
         const free = tool.free_serps_left !== null && tool.free_serps_left !== undefined ? `<p class="help" style="margin:0 0 12px">${esc(t("About {n} of the first {of} free Semscraper searches left, by the app's count. Free ones cost nothing.").replace("{n}", num(tool.free_serps_left)).replace("{of}", num(tool.free_serps_of || 1000)))}</p>` : "";
         return `${error}<label class="opt" style="margin:0 0 4px"><input type="checkbox" class="chk" style="margin:0" id="kwr-paid-on" data-tool="${esc(tool.name)}" ${tool.paid_on ? "checked" : ""} ${tool.connected ? "" : "disabled"}>${t(c.group === "serp" ? "Allow paid use" : "Also check rankings and AI Overviews with it")}</label><p class="help" style="margin:0 0 12px">${t("Paid on every search: €0.30 per 1,000. Used only while this is on, and each Refresh shows its price in euros first.")}</p>${free}`;
       }
-      if (!tool.paid_per) return error + (tool.auth === "key" || tool.auth === "key+zone" ? `<p class="help" style="margin:0 0 12px">${t("No pay-as-you-go price: paid use unavailable.")}</p>` : "");
+      if (!tool.paid_per) return error + (tool.auth === "key" ? `<p class="help" style="margin:0 0 12px">${t("No pay-as-you-go price: paid use unavailable.")}</p>` : "");
       return `${error}<label class="opt" style="margin:0 0 4px"><input type="checkbox" class="chk" style="margin:0" id="kwr-paid-on" data-tool="${esc(tool.name)}" ${tool.paid_on ? "checked" : ""}>${t("Allow paid use")}</label><p class="help" style="margin:0 0 12px">${t("Refresh still uses free credits first; each run asks its own limit.")}</p>`;
     },
     /* The order is per engine, so the list says which engine it's showing. */
@@ -2283,10 +2281,10 @@
         if (changed) { await api("PUT", "app-keys/semscraper", { key }); window.LIVE?.reloadSources?.(); }
         else if (c.status === "off") { fail("Paste the key first."); button.disabled = false; $("#conn-key")?.focus(); return; }
       } else if (c.auth !== "none") {
-        const key = ($("#conn-key")?.value || $("#conn-url")?.value || "").trim(), zone = $("#conn-zone")?.value.trim();
-        changed = Boolean(key) || (c.auth === "key+zone" && c.status !== "off" && zone !== (c.zone || ""));
-        if (changed) await api("PUT", `connections/${encodeURIComponent(c.tool)}`, { key, ...(c.auth === "key+zone" ? { zone } : {}) });
-        else if (c.status === "off") { fail(c.auth === "url" ? "Paste the address first." : "Paste the key first."); button.disabled = false; $("[data-key-input]")?.focus(); return; }
+        const key = ($("#conn-key")?.value || "").trim();
+        changed = Boolean(key);
+        if (changed) await api("PUT", `connections/${encodeURIComponent(c.tool)}`, { key });
+        else if (c.status === "off") { fail("Paste the key first."); button.disabled = false; $("[data-key-input]")?.focus(); return; }
       }
     } catch (err) { fail(err.message); button.disabled = false; return; }
     await loadTools();

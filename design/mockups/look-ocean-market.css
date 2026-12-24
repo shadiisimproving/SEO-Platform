@@ -89,8 +89,12 @@ html[data-brand="ocean"] #cs-lower .cs-low-tabs { background: #fff; box-shadow: 
 html[data-brand="ocean"] #cs-lower .cs-low-tabs .page-tab { border-radius: 999px; height: 30px; font-size: 13px; }
 html[data-brand="ocean"] #cs-lower .cs-low-tabs .page-tab[aria-selected="true"] .n-badge { background: rgba(255, 255, 255, .16); color: #fff; }
 /* The site rail: white squares, a thin border, a cobalt ring on the one picked. */
-html[data-brand="ocean"] .cs-bench-slim .cs-card { width: 44px; height: 44px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); }
-html[data-brand="ocean"] .cs-bench-slim .cs-card-you { background: var(--c-blue-pale); box-shadow: inset 0 0 0 1px var(--cb-soft); }
+/* Only where the rail exists (comp-summary.css folds the cards from 901 px): on a phone the cards are a row of whole cards,
+   and the 44 px square squeezed each one to a blank box with its name spilling out (seen 2026-12-24). */
+@media (min-width: 901px) {
+  html[data-brand="ocean"] .cs-bench-slim .cs-card { width: 44px; height: 44px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); }
+  html[data-brand="ocean"] .cs-bench-slim .cs-card-you { background: var(--c-blue-pale); box-shadow: inset 0 0 0 1px var(--cb-soft); }
+}
 html[data-brand="ocean"] .cs-card.on, html[data-brand="ocean"] .cs-card.on:hover { box-shadow: inset 0 0 0 2px var(--cb-blue), var(--shadow-hover); }
 html[data-brand="ocean"] .cs-card { border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); padding: 12px 14px 8px; gap: 8px; }
 html[data-brand="ocean"] .cs-card-logo { width: 30px; height: 30px; border-radius: 8px; }
@@ -249,3 +253,36 @@ html[data-brand="ocean"] .ca-svg .ca-dot.ca-one { stroke: var(--cb-blue); }
 html[data-brand="ocean"] .ca-svg .ca-dot.ca-two { stroke: var(--cb-sky); }
 html[data-brand="ocean"] .ca-chart-wrap .legend i { border-top: 2.2px solid var(--cb-blue) !important; }
 html[data-brand="ocean"] .ca-chart-wrap .legend i.dash { border-top: 2.2px solid var(--cb-sky) !important; }
+
+/* ---- Competitors, 2026-12-24: no tab row on the screen, four tabs on a competitor's page ---- */
+/* Page vs page and Competitor notes sit at the end of the Changes / They beat you on / Shared links line. */
+.cs-low-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; }
+.cs-low-row .cs-low-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; padding-top: 2px; }
+/* A view opened from a button (Find competitors, Page vs page, Notes): the way back and its name, where the tab row was. */
+.comp-back { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; }
+.comp-back .btn { min-height: 32px; padding-inline-start: 6px; }
+.comp-back-title { margin: 0; font-size: 15px; font-weight: 600; }
+/* Add competitors: the way to the app's own suggestions. */
+.cl-add-find { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); }
+.cl-add-find > span { flex: 1 1 200px; }
+/* The profile: Keywords' row of choices ends with AI Overviews and Questions, set a little apart; Pages has its own switch. */
+.cl-seg button:not(.cl-seg-part) + .cl-seg-part { margin-inline-start: 10px; }
+.pt-panel .pt-kw-switch { margin-bottom: 14px; }
+.pt-panel .pt-kw-switch .cl-section-body { padding-top: 12px; padding-bottom: 12px; }
+.pt-panel .pt-kw-switch .cl-seg { margin-bottom: 0; }
+.pt-view-seg { margin: 0 0 14px; }
+.cs-low-row .cs-low-acts { padding-top: 5px; }
+@media (max-width: 640px) {
+  .cs-low-row { margin-bottom: 12px; }
+  .cs-low-row .cs-low-tabs { margin-bottom: 0; }
+  .cs-low-row .cs-low-acts { margin-inline-start: 0; padding-top: 0; }
+  .cl-seg button:not(.cl-seg-part) + .cl-seg-part { margin-inline-start: 0; }
+  /* Four tabs fit a phone's width without their icons. */
+  html[data-brand="ocean"] .pt-tabs .cp-tab svg.i { display: none; }
+}
+/* Changes: how fast they publish and how often they edit sit side by side under the timeline, so their small tables take
+   the card's width and their headings wrap instead of running out of it. */
+.pt-rhythm .cl-section-body { overflow-x: auto; }
+.pt-rhythm .data.pt-side-table { width: 100%; min-width: 0; }
+.pt-rhythm .data.pt-side-table :is(th, td) { padding: 9px 8px; }
+.pt-rhythm .data.pt-side-table thead th { white-space: normal; vertical-align: bottom; }

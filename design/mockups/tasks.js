@@ -256,6 +256,12 @@
     const task = taskId ? T.tasks.find((x) => x.id === taskId) : null;
     if (task) setTimeout(() => UI.toast(t("Here's the finding"), { kind: "info", undo: () => openTask({ task: T.tasks.find((x) => x.id === taskId) || task }), undoLabel: t("Back to task") }), 500);
     if (route === "settings") { UI.go("settings"); if (parts[0]) UI.openConnection(parts[0]); return; }
+    // An Insights finding opens its panel from its address (insights-view.js reads the number), on the site the task is about.
+    if (route === "insights" && /^\d+$/.test(parts[0] || "")) {
+      const host = task?.site_host || task?.source?.host || UI.siteHostPicked?.() || "";
+      location.hash = `#insights/${parts[0]}${host ? `?site=${encodeURIComponent(host)}` : ""}`;
+      return;
+    }
     if (route === "competitors" && parts[0]) {
       COMP.open(parts[0], parts[0] === "pairs" && parts[1] ? { openPairId: Number(parts[1]) } : parts[0] === "list" && parts[1] ? { competitorId: Number(parts[1]) } : {});
       return;

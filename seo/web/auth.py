@@ -72,7 +72,7 @@ def install(app, secret_key: str, https: bool = False) -> None:
             session.clear()
             if path.startswith("/api/"):
                 return jsonify(error="Please sign in.", signed_out=True), 401
-            return redirect("login")
+            return redirect("/login")  # from the root: a relative address loops on a nested path such as /a/b
         g.user = user
         if path.startswith("/api/") and request.method not in SAFE:
             sent = request.headers.get("X-CSRF-Token", "")

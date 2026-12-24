@@ -19,7 +19,7 @@ It covers any site added inside the app. It checks rankings with free tools firs
 
 ## Operating Context
 - Used on a Mac (desktop first), sometimes on a phone. Light and dark mode. French and English.
-- Data sources: Search Console, GA4, Clarity, Bing and Yandex webmaster tools, scraped rankings (Semscraper main, then Bright Data, SerpApi, HasData, Searlo, DuckDuckGo), Moz, Cloudflare Radar, Firecrawl, uploaded CSVs (Ubersuggest, link sellers).
+- Data sources: Search Console, GA4, Clarity, Bing Webmaster Tools, scraped rankings (Semscraper main, SerpApi as the one spare), Moz, Cloudflare Radar, Firecrawl, uploaded CSVs (Ubersuggest, link sellers).
 - Live at seo.my-emails.pro on o2switch shared hosting. A rate limit there (Tiger Protect) punishes pages that make many requests.
 - Several Claude sessions build the app at once and deploy from main.
 

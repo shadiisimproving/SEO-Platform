@@ -177,7 +177,7 @@ def fetch_popularity(engine: Engine, only: list | None = None, stale_only: bool 
 
 
 def indexnow(engine: Engine, site_id, urls) -> dict:
-    """Pushes new pages to Bing, Yandex and others. Google doesn't take part. Only addresses on this site go."""
+    """Pushes new pages to Bing and other search engines. Google doesn't take part. Only addresses on this site go."""
     key = sources.app_key(engine, "indexnow")
     if not key:
         raise Refused("Connect IndexNow in Settings first.")

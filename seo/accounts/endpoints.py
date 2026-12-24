@@ -47,7 +47,6 @@ OWNERS = {
     "page_id": "SELECT site_id FROM gsc_linked_pages WHERE id = :v",
     "competitor_id": "SELECT site_id FROM site_competitors WHERE competitor_id = :v",
     "keyword_id": "SELECT site_id FROM site_keywords WHERE keyword_id = :v",
-    "boost_id": "SELECT site_id FROM traffic_boosts WHERE id = :v",
     "brand_question_id": "SELECT site_id FROM brand_questions WHERE id = :v",
     "brand_run_id": "SELECT site_id FROM brand_runs WHERE id = :v",
 }
@@ -107,6 +106,9 @@ ENDPOINTS: dict[str, tuple[str, str, str]] = {
     "push_api.prefs": ("*", "read", "free"),
     "push_api.save_prefs": ("*", "self", "free"),
     "auth_api.change_password": ("*", "self", "free"),
+    "auth_api.forgot": ("*", "read", "free"),  # signed out: asks for a reset link by email
+    "auth_api.use_reset": ("*", "read", "free"),  # signed out: the link from that email
+    "auth_api.recovery_email": ("*", "self", "free"),
     "auth_api.team": ("*", "read", "free"),  # names only for anyone who isn't an admin (task assignees)
     "auth_api.create_user": ("*", "admin", ""),
     "auth_api.update_user": ("*", "admin", ""),
@@ -239,6 +241,7 @@ ENDPOINTS: dict[str, tuple[str, str, str]] = {
     "insights_api.listing": ("insights today", "read", "all"),
     "insights_api.one": ("insights today", "read", ""),
     "insights_api.rivals": ("insights today", "read", ""),
+    "insights_api.coverage": ("insights today", "read", ""),
     "insights_api.rivals_again": ("insights", "write", ""),
     "insights_api.dismiss": ("insights", "write", ""),
     "insights_api.run": ("insights", "write", "all"),
@@ -372,10 +375,6 @@ ENDPOINTS: dict[str, tuple[str, str, str]] = {
     "backlinks_api.budget_get": ("backlinks", "read", ""),
     "backlinks_api.budget_set": ("backlinks", "write", ""),
     "backlinks_api.bought_links": ("backlinks", "read", ""),
-    "backlinks_api.boosts_list": ("backlinks", "read", ""),
-    "backlinks_api.boosts_add": ("backlinks", "write", ""),
-    "backlinks_api.boosts_update": ("backlinks", "write", ""),
-    "backlinks_api.boosts_delete": ("backlinks", "write", ""),
     "backlinks_api.disavow_file": ("backlinks", "read", ""),
     "backlinks_api.gsc_import": ("backlinks", "write", ""),
     "backlinks_api.linking_sites": ("backlinks", "read", ""),

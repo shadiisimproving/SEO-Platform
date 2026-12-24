@@ -461,7 +461,7 @@
       if (UI.state.route !== "social") return;
       const hit = (sel) => e.target.closest?.(sel);
       let el;
-      if ((el = hit("[data-so-tab]"))) { S.tab = el.dataset.soTab; paint(); document.getElementById(`so-tab-${S.tab}`)?.focus({ preventScroll: true }); return; }
+      if ((el = hit("[data-so-tab]"))) { S.tab = el.dataset.soTab; paint(); UI.syncUrl?.(); document.getElementById(`so-tab-${S.tab}`)?.focus({ preventScroll: true }); return; }
       if (hit("#so-retry")) { load(); return; }
       if ((el = hit("[data-so-send]"))) { send(el.dataset.soSend); return; }
       if ((el = hit("[data-so-open]"))) { S.opened.add(Number(el.dataset.soOpen)); setTimeout(paint, 50); return; }
@@ -563,7 +563,12 @@
   }
 
   window.SCREENS = window.SCREENS || {};
-  window.SCREENS.social = { init(helpers) { UI = helpers; bind(); }, page, after };
+  window.SCREENS.social = {
+    init(helpers) { UI = helpers; bind(); }, page, after,
+    // A reload or a pasted link keeps Social's tab (#social?tab=guide); Today, the first, needs none.
+    address: () => (S.tab && S.tab !== "today" ? { tab: S.tab } : {}),
+    fromAddress: (q) => { const id = q.get("tab"); S.tab = id && tabsList().some(([x]) => x === id) ? id : "today"; },
+  };
   window.SocialView = {
     xLength,
     // Another file's tab inside Social (a teammate's Video transcripts, for one): drawn by its own html(), after() once it's on screen.

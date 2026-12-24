@@ -29,7 +29,7 @@ CHOICES = ("off", "daily", "weekly")
 DAILY_HOURS = 20  # a little under a day, so the hourly pass doesn't slip a day each time
 WEEKLY_HOURS = 156  # six and a half days, for the same reason
 DEPTH = 10  # the Refresh dialog's default: checks are only compared at the same depth
-AUTO_ENGINES = ("google", "bing", "yandex")
+AUTO_ENGINES = ("google", "bing")
 
 
 def _now() -> datetime:

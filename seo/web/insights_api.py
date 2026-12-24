@@ -16,7 +16,17 @@ def _engine():
 @insights_api.get("")
 def listing():
     args = request.args
-    return jsonify(service.listing(_engine(), args.get("site_id"), args.get("group", "first"), args.get("status", "open")))
+    # small=1: the smaller findings too (under 10 clicks a month, rules.LIST_MIN_STAKE), apart, in `smaller`.
+    return jsonify(service.listing(_engine(), args.get("site_id"), args.get("group", "first"), args.get("status", "open"), small=args.get("small") == "1"))
+
+
+@insights_api.get("/coverage")
+def coverage():
+    """How many tracked keywords have a fresh rank check: said above the Rank and clicks filter, so a thin list reads as thin data."""
+    from seo.insights import mix
+
+    sites = service._sites(_engine(), request.args.get("site_id"))
+    return jsonify(mix.coverage(_engine(), sites) if sites else {})
 
 
 @insights_api.get("/<int:finding_id>")

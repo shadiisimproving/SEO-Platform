@@ -8,7 +8,6 @@ reports/raw/
 __pycache__/
 *.pyc
 .pytest_cache/
-deploy/searxng/local/uwsgi.ini
 design/mockups/.axe.min.js
 # This computer's hosting, kept out of the repo: the app is for any account (deploy/DEPLOY.md).
 deploy/deploy.local.env

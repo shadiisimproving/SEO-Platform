@@ -7,6 +7,7 @@
 //   DB_NAME_TEST=test_uifix_t2_test .venv/bin/python tests/ui/app_server.py --port 8260
 //   node tests/ui/flow_competitors_critique_fixes.cjs http://127.0.0.1:8260/ [folder for screenshots]
 const { open, menu } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const fs = require("fs");
 const path = require("path");
 const BASE = (process.argv[2] || "http://127.0.0.1:8260/").replace(/\/?$/, "/");
@@ -46,16 +47,16 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   const answer = (await page.locator(".pt-answer").textContent().catch(() => "")).replace(/\s+/g, " ").trim();
   check("no packed sentence over the cards", !/beat you on|of \d+ shared keywords|published/i.test(answer), answer);
   // 2026-11-20: what changed left Activity for the profile's first tab, Changes, which is the one open.
-  await page.click('[data-pt-tab="changes"]'); await settle();
+  await openProfileTab(page, "changes"); await settle();
   const firstCard = (await page.locator(".pt-panel section.card h2").first().textContent()).trim();
   check("the Changes tab starts with what changed", firstCard === "What changed", firstCard);
-  await page.click('[data-pt-tab="activity"]'); await settle();
+  await openProfileTab(page, "activity"); await settle();
   const sentence = await page.evaluate(() => [...document.querySelectorAll(".pt-panel .pt-lead")].map((p) => p.textContent).join(" "));
   check("Activity has no sentence of numbers", !/They added|Last 30 days|they made/i.test(sentence), sentence);
   check("Activity shows a You/Them table", (await page.locator(".pt-side-table tr.pt-row-them").count()) >= 1);
-  await page.click('[data-pt-tab="questions"]'); await settle();
+  await openProfileTab(page, "questions"); await settle();
   check("their questions have their own tab", (await page.locator(".pt-panel h2", { hasText: "Questions they answer" }).count()) === 1);
-  await page.click('[data-pt-tab="site"]'); await settle();
+  await openProfileTab(page, "site"); await settle();
   const aheadBg = await page.evaluate(() => [...document.querySelectorAll(".pt-side-ahead")].map((el) => ({ who: el.classList.contains("pt-side-them") ? "them" : "you", bg: getComputedStyle(el).backgroundColor })));
   const purple = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--c-purple-pale").trim());
   check("a side ahead is coloured by whose it is", aheadBg.every((x) => x.who === "you" || x.bg !== "rgb(232, 243, 251)"), JSON.stringify(aheadBg) + " " + purple);

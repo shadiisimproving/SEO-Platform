@@ -20,23 +20,26 @@ from seo.worker.runner import Retry, RunAgain, handler
 
 LANE = "collectors"
 COLLECTORS = {
-    "gsc": gsc.collect, "ga4": ga4.collect, "bing": others.collect_bing, "yandex": others.collect_yandex,
+    "gsc": gsc.collect, "ga4": ga4.collect, "bing": others.collect_bing,
     "clarity": others.collect_clarity, "pagespeed": others.collect_pagespeed,
 }
 # Hours before a source is read again. Search Console goes every hourly cron run (50 minutes, so a run that started a little
 # late isn't skipped): only its spine and not-final days are read.
 EVERY_HOURS = {"gsc": 50 / 60, "pagespeed": 24 * 7}
-# Google Analytics, Bing, Yandex and Clarity are read three times in the owner's working day (09:00 to 18:00 in Dubai,
+# Google Analytics, Bing and Clarity are read three times in the owner's working day (09:00 to 18:00 in Dubai,
 # owner 2026-11-24): by the first cron run after 09:00, 13:00 and 17:00 Dubai time, which is UTC+4 all year. Hours in UTC.
 # Clarity: a pass is 2 of the 10 requests a project allows per UTC day, so three passes are 6, and a pass that failed waits
 # for the next of these hours, never an hourly retry.
 WORK_READS_UTC = (5, 9, 13)
-WORK_SOURCES = ("ga4", "bing", "yandex", "clarity")
+WORK_SOURCES = ("ga4", "bing", "clarity")
 # A source that failed is tried again after this, not after its usual wait. A fixed key (an API switched on, access given)
 # then shows its numbers within the hour, while a broken one costs at most one call an hour.
 RETRY_FAILED_HOURS = 1
 ALERT_KIND = "source_failing"
-NAMES = {"gsc": "Search Console", "ga4": "Google Analytics", "bing": "Bing Webmaster", "yandex": "Yandex Webmaster", "clarity": "Clarity", "pagespeed": "PageSpeed Insights"}
+NAMES = {"gsc": "Search Console", "ga4": "Google Analytics", "bing": "Bing Webmaster", "clarity": "Clarity", "pagespeed": "PageSpeed Insights"}
+
+
+_KNOWN = ", ".join(f"'{name}'" for name in COLLECTORS)
 
 
 def ready_to_run(row) -> bool:
@@ -47,7 +50,7 @@ def ready_to_run(row) -> bool:
         return bool(row["connection_id"] and row["property"])
     if row["source"] == "clarity":
         return bool(row["secret"])
-    if row["source"] in ("bing", "yandex"):
+    if row["source"] == "bing":
         return bool(row["has_key"])
     return True
 
@@ -60,8 +63,9 @@ def _rows(engine: Engine, site_id: int | None = None):
         return conn.execute(
             text(
                 f"SELECT ss.*, UTC_TIMESTAMP(3) AS now_utc, DATE(ss.last_attempt_at) = UTC_DATE() AS tried_today, "
-                f"(ss.source IN ('bing', 'yandex') AND EXISTS (SELECT 1 FROM connections c WHERE c.tool = IF(ss.source = 'bing', 'Bing Webmaster', 'Yandex Webmaster'))) AS has_key "
-                f"FROM site_sources ss JOIN sites s ON s.id = ss.site_id WHERE s.kind = 'own' {clause}"
+                f"(ss.source = 'bing' AND EXISTS (SELECT 1 FROM connections c WHERE c.tool = 'Bing Webmaster')) AS has_key "
+                # Only sources that still have a collector: a stored row of a removed one (Yandex) is never read again.
+                f"FROM site_sources ss JOIN sites s ON s.id = ss.site_id WHERE s.kind = 'own' AND ss.source IN ({_KNOWN}) {clause}"
             ),
             values,
         ).mappings().all()
@@ -188,8 +192,8 @@ def _clear_alert(engine: Engine, site_id: int, source: str) -> None:
 def run(job: queue.ClaimedJob, engine: Engine) -> None:
     site_id, source = job.payload["site_id"], job.payload["source"]
     row = common.source_row(engine, site_id, source)
-    if row is None or row["not_used"]:
-        return  # switched off or removed since it was queued
+    if row is None or row["not_used"] or source not in COLLECTORS:
+        return  # switched off or removed since it was queued (a Yandex read queued before Yandex was removed)
     common.started(engine, site_id, source)
     try:
         finished = COLLECTORS[source](engine, site_id)

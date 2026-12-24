@@ -335,3 +335,58 @@ def test_edits_are_unknown_when_reading_began_after_those_weeks(engine, site, fe
 def test_a_site_without_search_console_gets_no_bell(engine, site, feed):
     gu.refresh(engine)  # the site has no Search Console day at all
     assert gu.announce(engine, today=date(2026, 11, 8)) == 0
+
+
+def _two_updates_with_brand(engine, site):
+    _days(engine, site, date(2026, 3, 1), date(2026, 9, 30), 20, 5.0)
+    _days(engine, site, date(2026, 10, 1), END, 14, 5.0)
+    _rows(engine, site, "gsc_query", "shop one prices", date(2026, 9, 1), date(2026, 9, 30), 6, 1.0)
+    _rows(engine, site, "gsc_query", "Shop One", date(2026, 10, 1), END, 2, 1.0)
+    _rows(engine, site, "gsc_query", "visa dubai", date(2026, 9, 1), END, 3, 4.0)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO site_rules (site_id, kind, pattern) VALUES (:s, 'brand', 'Shop One')"), {"s": site})
+
+
+def test_the_list_reads_a_sites_searches_once_and_says_what_each_update_says_alone(engine, site, feed):
+    """The card read the site's whole query history again for every update (2.4 s for one site, 2026-12-24). It is read
+    once per site now (History), and every update still gets the answer it gets when asked alone."""
+    from sqlalchemy import event
+
+    _two_updates_with_brand(engine, site)
+    with engine.begin() as conn:
+        other = conn.execute(text("INSERT INTO sites (host, start_url, kind) VALUES ('shop-two.test', 'https://shop-two.test/', 'own')")).lastrowid
+        conn.execute(text("INSERT INTO site_sources (site_id, source, data_through) VALUES (:s, 'gsc', :d)"), {"s": other, "d": END})
+    _days(engine, other, date(2026, 3, 1), END, 20, 5.0)
+    gu.refresh(engine)
+    alone = {(s, u["id"]): gu.effect(Scope(engine, s, "2026-01-01", "2026-01-01"), u) for s in (site, other) for u in gu.parse([CORE, ROLLING])}
+    assert alone[(site, "core1")]["before"]["brand_clicks"] == 84 and alone[(site, "core1")]["after"]["brand_clicks"] == 28  # brand clicks really count here
+
+    scans = []
+
+    def seen(conn, cursor, statement, parameters, context, executemany):
+        if "FROM gsc_query" in statement and "GROUP BY query_hash" in statement:
+            scans.append(statement)
+
+    event.listen(engine, "before_cursor_execute", seen)
+    try:
+        one = gu.listing(engine, site, read=False)
+        assert len(scans) == 1  # two updates, one read of the site's searches
+        every = gu.listing(engine, "all", read=False)
+    finally:
+        event.remove(engine, "before_cursor_execute", seen)
+    assert {u["id"]: u for u in one["updates"]} == {"core1": alone[(site, "core1")], "core2": alone[(site, "core2")]}
+    for update in every["updates"]:
+        assert [(x["site_id"], x["verdict"], x["clicks_pct"]) for x in update["sites"]] == [(s, alone[(s, update["id"])]["verdict"], alone[(s, update["id"])].get("clicks_pct")) for s in (site, other)]
+
+
+def test_a_search_stored_under_two_texts_is_read_per_update_as_before(engine, site, feed):
+    """Rows saved before the utf8mb4 conversion can hold a search under another text ("?" for a letter). Which text a period
+    shows depends on its days, so the list then leaves the one read alone and each update reads its own days."""
+    _two_updates_with_brand(engine, site)
+    with engine.begin() as conn:  # the brand search's September rows, under a text that isn't the brand
+        conn.execute(text("UPDATE gsc_query SET query = 'sh?p ?ne prices' WHERE site_id = :s AND query = 'shop one prices' AND day < '2026-09-20'"), {"s": site})
+    gu.refresh(engine)
+    history = gu.History(Scope(engine, site, "2026-01-01", "2026-01-01"), ["shop one"])
+    assert history.brand is None
+    alone = {u["id"]: gu.effect(Scope(engine, site, "2026-01-01", "2026-01-01"), u) for u in gu.parse([CORE, ROLLING])}
+    assert {u["id"]: u for u in gu.listing(engine, site, read=False)["updates"]} == alone

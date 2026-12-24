@@ -1,10 +1,11 @@
-"""Google's hidden result links (https://www.google.com/goto?url=CAES…) and Bright Data's captcha replies, through every tool,
-reader and the cleanup script (plan-seo-command-center-bright-data-goto-links-fix.md).
+"""Google's hidden result links (https://www.google.com/goto?url=CAES…) and failed searches, through every tool, reader and
+the cleanup script (plan-seo-command-center-bright-data-goto-links-fix.md).
 
-The fake replies have the shape of three real Bright Data replies of 2026-11-11 (Google, gl=fr, hl=fr, brd_json=1, format raw):
-the same top-level keys, every field of an organic result, hidden rows whose display_link names the site with its path cut,
-social posts whose display_link is a count of followers or likes, and a captcha answered 200 with an empty body. Every site is
-made up, and nothing here contacts a search tool or Google.
+The fake replies copy what three real replies of 2026-11-11 showed (Google, gl=fr, hl=fr): hidden rows whose shown address
+names the site with its path cut, and social posts that show a count of followers or likes there. They were Bright Data's;
+Bright Data was removed on 2026-12-24, so the same pages are now answered in SerpApi's shape by a stand-in called "First tool".
+Checks saved under "Bright Data" below are old stored data, which stays. Every site is made up, and nothing here contacts a
+search tool or Google.
 """
 import json
 from types import SimpleNamespace
@@ -19,7 +20,7 @@ from seo.competitors import crawl, insights, keywords, pairs, probe, suggest
 from seo.links import service as links
 from seo.serp import connections, rankings, refresh, store
 from seo.serp.tools import (
-    ABSENT, NOT_CAPTURED, PRESENT, Answer, BrightData, BrowserBackup, Found, HasData, HiddenAddresses, SearchFailed, Searlo, SerpApi, ToolStopped,
+    ABSENT, NOT_CAPTURED, PRESENT, Answer, BrowserBackup, Found, HiddenAddresses, SearchFailed, Semscraper, SerpApi, ToolStopped,
     google_redirect, result_address, shown_site,
 )
 from seo.worker import queue
@@ -33,21 +34,19 @@ GOTO = "https://www.google.com/goto?url=CAESfakeToken"
 # ---- replies shaped like today's ----------------------------------------------------------------------------
 
 def organic(rank, link, display, title="A title", source="A site"):
-    """One organic result with every field Bright Data's replies had, in their order."""
+    """One organic result, with the address Google shows under its title where SerpApi puts it."""
     return {
-        "description": "Some words about the page.", "display_link": display, "extensions": [], "global_rank": rank + 1, "icon": "data:image/png;base64,AAAA",
+        "description": "Some words about the page.", "displayed_link": display, "extensions": [], "global_rank": rank + 1, "icon": "data:image/png;base64,AAAA",
         "link": link, "rank": rank, "snippet_highlighted_words": ["words"], "source": source, "title": title,
     }
 
 
 def page_body(rows, keyword="creer societe"):
-    """The whole parsed page: organic results among the other blocks Google showed."""
+    """The whole answer: organic results among the other blocks Google showed. No AI Overview on the page."""
     return {
-        "general": {"search_engine": "google", "query": keyword, "language": "fr", "location": "France", "mobile": False, "search_type": "text", "page_title": f"{keyword} - Recherche Google"},
-        "input": {"original_url": f"https://www.google.com/search?q={keyword}&gl=fr&hl=fr&start=0&brd_json=1", "request_id": "fake-request"},
-        "navigation": [{"title": "Images", "href": "https://www.google.com/search?tbm=isch"}],
-        "organic": rows, "videos": [{"title": "A video", "link": "https://videos.example/v"}], "knowledge": {"name": "Something"},
-        "pagination": {"current_page": 1}, "people_also_ask": [{"question": "A question?"}], "ai_overview": {"texts": [{"snippet": "An answer."}]},
+        "search_parameters": {"engine": "google", "q": keyword, "gl": "fr", "hl": "fr"}, "search_information": {"query_displayed": keyword},
+        "organic_results": rows, "inline_videos": [{"title": "A video", "link": "https://videos.example/v"}], "knowledge_graph": {"title": "Something"},
+        "related_questions": [{"question": "A question?"}],
     }
 
 
@@ -65,11 +64,18 @@ def today_page(me_hidden=True, posts_named=True):
     ]
 
 
-CAPTCHA = (200, b"", {"x-brd-error": "redirect location was rejected", "x-brd-error-code": "captcha", "x-brd-status-code": "502"})
+FAILED = (500, b"{}", {"content-type": "application/json"})  # one search that failed: never "not ranked"
+FIRST = "First tool"
 
 
-def bright(*replies, seen=None):
-    """Bright Data answering each request with the next reply (the last one again once they run out): organic rows, or
+class First(SerpApi):
+    """A second Google tool beside the fake SerpApi the tests below hand over to: the same reader, its own name."""
+
+    name = FIRST
+
+
+def first(*replies, seen=None):
+    """A tool answering each request with the next reply (the last one again once they run out): organic rows, or
     (status, body, headers)."""
     waiting = list(replies)
 
@@ -79,9 +85,9 @@ def bright(*replies, seen=None):
         reply = waiting.pop(0) if len(waiting) > 1 else waiting[0]
         if isinstance(reply, tuple):
             return httpx.Response(reply[0], content=reply[1], headers=reply[2])
-        return httpx.Response(200, content=json.dumps(page_body(reply)).encode(), headers={"content-type": "application/json", "x-brd-status-code": "200"})
+        return httpx.Response(200, content=json.dumps(page_body(reply)).encode(), headers={"content-type": "application/json"})
 
-    return BrightData("FAKEKEY", "serp_api1", client=httpx.Client(transport=httpx.MockTransport(answer)))
+    return First("FAKEKEY", client=httpx.Client(transport=httpx.MockTransport(answer)))
 
 
 def google(tool, depth=10):
@@ -95,21 +101,21 @@ def answered(body):
 # ---- the tools --------------------------------------------------------------------------------------------
 
 def test_a_hidden_link_counts_for_the_site_google_shows_and_keeps_its_place():
-    found = google(bright(today_page()))
+    found = google(first(today_page()))
     assert [(r.position, r.url, r.host) for r in found.results] == [
         (1, "https://rival-one.example/", ""), (2, "https://www.agency.example/mainland", ""), (3, "", "www.rival-two.example"), (4, "", "instagram.com"),
         (5, "", ME), (6, "", "blog-three.example"), (7, "", "www.partners.example"), (8, "", "facebook.com"),
     ]
-    assert found.charged == 1 and found.ai_state == NOT_CAPTURED
+    assert found.charged == 1 and found.ai_state == ABSENT
     assert [store.site_of(r) for r in found.results][2:4] == [("rival-two.example", "rival-two.example"), ("instagram.com", "instagram.com")]
     assert not any(store.site_of(r)[0].startswith("google.") for r in found.results)
 
 
 def test_a_post_whose_site_google_doesnt_show_is_unknown_and_the_whole_answer_is_refused():
     with pytest.raises(HiddenAddresses) as caught:
-        google(bright(today_page(posts_named=False)))
+        google(first(today_page(posts_named=False)))
     assert isinstance(caught.value, ToolStopped)  # every caller moves to the next tool, as at a bot check
-    assert "2 of the 8 results in Bright Data's answer" in str(caught.value) and caught.value.charged == 1
+    assert "2 of the 8 results in First tool's answer" in str(caught.value) and caught.value.charged == 1
 
 
 @pytest.mark.parametrize("shown", [
@@ -129,9 +135,6 @@ def test_only_a_known_platform_named_as_the_source_gives_a_site(source, site):
 
 
 TOOLS = {  # the tool, how its answer wraps the results, and where it puts the address shown under a title
-    "Bright Data": (lambda c: BrightData("K", "z", client=c), page_body, "display_link"),
-    "HasData": (lambda c: HasData("K", client=c), lambda items: {"organicResults": items}, "displayedLink"),
-    "Searlo": (lambda c: Searlo("K", client=c), lambda items: {"organic": items}, "domain"),
     "SerpApi": (lambda c: SerpApi("K", client=c), lambda items: {"organic_results": items}, "displayed_link"),
 }
 
@@ -140,8 +143,6 @@ TOOLS = {  # the tool, how its answer wraps the results, and where it puts the a
 def test_every_google_tool_reads_the_shown_site_the_same_way(name):
     make, wrap, field = TOOLS[name]
     hidden = {"position": 2, "link": GOTO, "title": "Theirs", field: "rival-two.example" if field == "domain" else "https://www.rival-two.example › some-path-cut-sh..."}
-    if name == "Searlo":
-        hidden.update(redirectUrl=GOTO, resolved=False, displayedLink="https://rival-two.example › x")
     found = google(make(answered(wrap([{"position": 1, "link": f"https://{ME}/page", "title": "Mine"}, hidden]))))
     assert [(r.position, r.url) for r in found.results] == [(1, f"https://{ME}/page"), (2, "")]
     assert store.site_of(found.results[1]) == ("rival-two.example", "rival-two.example")
@@ -153,19 +154,19 @@ def test_every_google_tool_refuses_a_result_with_no_site(name):
     post = {"position": 1, "link": GOTO, "title": "A post", field: "Plus de 1,7 k abonnés", "source": "Somebody (@someone)"}
     with pytest.raises(HiddenAddresses) as caught:
         google(make(answered(wrap([post]))))
-    assert name in str(caught.value) and caught.value.charged == (10 if name == "HasData" else 1)
+    assert name in str(caught.value) and caught.value.charged == 1
 
 
 def test_a_deeper_check_stops_at_the_first_page_with_an_unknown_result():
     seen = []
     with pytest.raises(HiddenAddresses) as caught:
-        google(bright(today_page(posts_named=False), seen=seen), depth=20)
+        google(first(today_page(posts_named=False), seen=seen), depth=20)
     assert len(seen) == 1 and caught.value.charged == 1  # page 2 is never asked for
 
 
 def test_a_url_redirect_that_names_the_page_is_read_as_that_page():
     assert result_address("https://www.google.com/url?q=https://shop.example/a&sa=U") == ("https://shop.example/a", False)
-    found = google(bright([organic(1, "https://www.google.fr/url?q=https://shop.example/a&sa=U", "https://shop.example › a")]))
+    found = google(first([organic(1, "https://www.google.fr/url?q=https://shop.example/a&sa=U", "https://shop.example › a")]))
     assert [(r.url, r.host) for r in found.results] == [("https://shop.example/a", "")]
 
 
@@ -177,7 +178,7 @@ def test_real_google_pages_are_not_taken_for_redirects():
 
 def test_two_hidden_rows_never_merge():
     rows = [organic(1, GOTO + "A", "https://rival-two.example › a"), organic(2, GOTO + "B", "https://rival-two.example › b"), organic(3, "https://rival-one.example/", "https://rival-one.example")]
-    found = google(bright(rows))
+    found = google(first(rows))
     assert [(r.position, r.url, r.host) for r in found.results] == [(1, "", "rival-two.example"), (2, "", "rival-two.example"), (3, "https://rival-one.example/", "")]
 
 
@@ -208,23 +209,13 @@ def test_the_browser_keeps_a_relative_goto_link_in_its_place():
         google(browser(BROWSER_PAGE.replace(b"<cite>https://www.two.example<span> &#8250; blog</span></cite>", b"")))
 
 
-def test_a_captcha_reply_is_a_failed_search_that_says_so():
-    with pytest.raises(SearchFailed) as caught:
-        google(bright(CAPTCHA))
-    assert not isinstance(caught.value, ToolStopped) and caught.value.charged == 0
-    assert str(caught.value).startswith("Google showed Bright Data a captcha, so this search failed.")
-
-
 def test_a_reply_that_isnt_json_says_what_came_back():
     page = b"<html><head><title>Un moment</title></head><body>Verifying   your\n request</body></html>"
     with pytest.raises(SearchFailed) as caught:
-        google(bright((200, page, {"content-type": "text/html; charset=utf-8", "x-brd-error": "some_code", "x-brd-status-code": "502"})))
+        google(Semscraper("FAKEKEY", client=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=page, headers={"content-type": "text/html; charset=utf-8"})))))
     message = str(caught.value)
-    assert "text/html" in message and "some_code" in message and "x-brd-status-code: 502" in message and "Verifying your request" in message
+    assert "Semscraper answered 200 without data (text/html; " in message and "Un moment" in message and "Verifying your request" in message
     assert "FAKEKEY" not in message
-    with pytest.raises(SearchFailed) as caught:  # the other tools say the same
-        google(HasData("FAKEKEY", client=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=page, headers={"content-type": "text/html"})))))
-    assert "HasData answered 200 without data (text/html; " in str(caught.value) and "Un moment" in str(caught.value)
 
 
 # ---- saving and Refresh, on the test database ----------------------------------------------------------------
@@ -249,6 +240,9 @@ class Fake:
 def world(engine, monkeypatch, tmp_path):
     w = SimpleNamespace(engine=engine, tools={})
     monkeypatch.setattr(connections, "tool_factory", lambda eng, name: list(w.tools.get(name, [])))
+    # The stand-in goes first in Google's order, where the tool these pages came from used to be.
+    monkeypatch.setitem(connections.TOOLS, FIRST, connections.Info(First, "key", "monthly"))
+    monkeypatch.setitem(connections.DEFAULT_ORDER, "google", [FIRST, *connections.DEFAULT_ORDER["google"]])
     monkeypatch.setattr(logos, "queue_for", lambda eng, domains: None)
     monkeypatch.setattr(crawl, "queue_own_if_never_read", lambda eng, site_id: False)
     w.site = links.add_site(engine, f"https://{ME}/", "own", is_allowed=ALLOW)["id"]
@@ -302,7 +296,7 @@ def add_rival(world, host="rival-one.example"):
 
 def test_a_hidden_result_is_saved_under_its_site_with_no_address(world):
     keyword_id = track(world, "creer societe")[0]
-    store.save_check(world.engine, keyword_id, "google", google(bright(today_page())))
+    store.save_check(world.engine, keyword_id, "google", google(first(today_page())))
     saved = rows(world, "SELECT position, url, host, domain FROM serp_results ORDER BY position")
     assert saved[4] == {"position": 5, "url": "", "host": ME, "domain": ME} and saved[2]["host"] == "rival-two.example"
     assert not any(r["host"].startswith("google.") for r in saved)
@@ -312,17 +306,17 @@ def test_a_hidden_result_is_saved_under_its_site_with_no_address(world):
 
 def test_refresh_asks_the_next_tool_when_google_hides_the_links(world):
     with world.engine.begin() as conn:  # a saved key, so the Connections page has a line to say why on
-        conn.execute(text("INSERT INTO connections (tool, secret, last4) VALUES ('Bright Data', 'sealed', '1234')"))
+        conn.execute(text("INSERT INTO connections (tool, secret, last4) VALUES ('First tool', 'sealed', '1234')"))
     second = Fake("SerpApi", position=1)
-    world.tools["google"] = [bright(today_page(posts_named=False)), second]
+    world.tools["google"] = [first(today_page(posts_named=False)), second]
     keyword_id = track(world, "creer societe")[0]
     run = run_now(world, [keyword_id])
     assert run["status"] == "done" and run["done"] == 1 and second.calls == ["creer societe"]
     assert rows(world, "SELECT tool, status FROM serp_checks") == [{"tool": "SerpApi", "status": "ok"}]  # nothing from the refused answer
     main = view_of(world, keyword_id)["main"]
     assert (main["tool"], main["p"]) == ("SerpApi", 1) and tiles(world)["not_ranked"] == 0 and tiles(world)["top10_any"] == 1  # top10 counts sure ones only (fix-all 2026-12-05)
-    assert spent(world, "Bright Data") == 1  # the page came back and may have been billed: it stays counted
-    assert "hid the address" in rows(world, "SELECT last_error FROM connections WHERE tool = 'Bright Data'")[0]["last_error"]
+    assert spent(world, FIRST) == 1  # the page came back and may have been billed: it stays counted
+    assert "hid the address" in rows(world, "SELECT last_error FROM connections WHERE tool = 'First tool'")[0]["last_error"]
 
 
 def test_refresh_keeps_my_position_when_my_link_is_hidden_and_compares_its_checks(world):
@@ -330,29 +324,29 @@ def test_refresh_keeps_my_position_when_my_link_is_hidden_and_compares_its_check
     # two "sites" against ten, and be called suspect.
     page = [organic(1, "https://rival-one.example/", "https://rival-one.example")]
     page += [organic(n, f"{GOTO}{n}", f"https://site{n}.example › page") for n in range(2, 10)] + [organic(10, f"{GOTO}10", f"https://{ME} › creer")]
-    world.tools["google"] = [bright(page)]
+    world.tools["google"] = [first(page)]
     keyword_id = track(world, "creer societe")[0]
     run_now(world, [keyword_id])
     run_now(world, [keyword_id])  # the second is judged against the first: the same ten sites, so not suspect
     assert [r["status"] for r in rows(world, "SELECT status FROM serp_checks ORDER BY id")] == ["ok", "ok"]
     view = view_of(world, keyword_id)
-    assert (view["main"]["tool"], view["main"]["p"], view["change"]) == ("Bright Data", 10, 0)
+    assert (view["main"]["tool"], view["main"]["p"], view["change"]) == (FIRST, 10, 0)
 
 
-def test_a_captcha_counts_toward_dropping_the_tool_and_never_reads_as_not_ranked(world):
+def test_a_failed_search_counts_toward_dropping_the_tool_and_never_reads_as_not_ranked(world):
     seen, second = [], Fake("SerpApi", position=2)
-    world.tools["google"] = [bright(CAPTCHA, seen=seen), second]
+    world.tools["google"] = [first(FAILED, seen=seen), second]
     ids = track(world, "one", "two", "three", "four")
     run = run_now(world, ids)
     failed = rows(world, "SELECT tool, error FROM serp_checks WHERE status = 'failed'")
-    assert len(seen) == 3 and len(failed) == 3 and all(f["tool"] == "Bright Data" and f["error"].startswith("Google showed Bright Data a captcha") for f in failed)
-    assert second.calls == ["one", "two", "three", "four"] and "Bright Data failed 3 searches in a row." in run["stop_reason"]
-    assert tiles(world)["not_ranked"] == 0 and tiles(world)["ranked"] == 4 and spent(world, "Bright Data") == 0
+    assert len(seen) == 3 and len(failed) == 3 and all(f["tool"] == FIRST and f["error"].startswith("SerpApi answered 500") for f in failed)
+    assert second.calls == ["one", "two", "three", "four"] and "First tool failed 3 searches in a row." in run["stop_reason"]
+    assert tiles(world)["not_ranked"] == 0 and tiles(world)["ranked"] == 4 and spent(world, FIRST) == 0
 
 
 def test_first_check_moves_to_the_next_tool_when_google_hides_the_links(world):
     seen, second = [], Fake("SerpApi", position=1)
-    world.tools["google"] = [bright(today_page(posts_named=False), seen=seen), second]
+    world.tools["google"] = [first(today_page(posts_named=False), seen=seen), second]
     run = keywords.upload(world.engine, world.site, "one\ntwo\nthree", "FR", "fr")
     world.drain()
     done = keywords.run_dict(world.engine, run["id"])
@@ -363,7 +357,7 @@ def test_first_check_moves_to_the_next_tool_when_google_hides_the_links(world):
 
 def test_keyword_check_moves_on_when_google_hides_the_links(world):
     seen = []
-    world.tools["google"] = [bright(today_page(posts_named=False), seen=seen), Fake("SerpApi", position=1)]
+    world.tools["google"] = [first(today_page(posts_named=False), seen=seen), Fake("SerpApi", position=1)]
     probe.add(world.engine, world.site, "one\ntwo")
     probe.start(world.engine, world.site)
     world.drain()
@@ -524,8 +518,8 @@ def index_states(world):
 
 def test_a_hidden_answer_never_marks_a_linking_page_not_found(world):
     seen = []
-    # A site: search Bright Data answers with the pages hidden: their site is shown, and it's the site searched, so it proves nothing.
-    world.tools["google"] = [bright([organic(1, GOTO + "1", "https://blog.example › post"), organic(2, GOTO + "2", "https://blog.example › other")], seen=seen)]
+    # A site: search answered with the pages hidden: their site is shown, and it's the site searched, so it proves nothing.
+    world.tools["google"] = [first([organic(1, GOTO + "1", "https://blog.example › post"), organic(2, GOTO + "2", "https://blog.example › other")], seen=seen)]
     linking_pages(world, "blog.example/post", "news.example/story")
     assert source_index.enqueue(world.engine)
     world.drain()
@@ -536,7 +530,7 @@ def test_a_hidden_answer_never_marks_a_linking_page_not_found(world):
 
 def test_a_site_search_skips_a_stopped_tool_for_the_rest_of_the_run(world):
     seen, second = [], SiteSearcher(["blog.example/post"])
-    world.tools["google"] = [bright(today_page(posts_named=False), seen=seen), second]
+    world.tools["google"] = [first(today_page(posts_named=False), seen=seen), second]
     linking_pages(world, "blog.example/post", "news.example/story")
     source_index.enqueue(world.engine)
     world.drain()
@@ -544,9 +538,9 @@ def test_a_site_search_skips_a_stopped_tool_for_the_rest_of_the_run(world):
     assert index_states(world) == [("indexed", "SerpApi"), ("not_found", "SerpApi")]
 
 
-def test_a_captcha_never_marks_a_linking_page_not_found(world):
+def test_a_failed_search_never_marks_a_linking_page_not_found(world):
     seen = []
-    world.tools["google"] = [bright(CAPTCHA, seen=seen)]
+    world.tools["google"] = [first(FAILED, seen=seen)]
     linking_pages(world, "blog.example/post", "news.example/story")
     source_index.enqueue(world.engine)
     world.drain()
@@ -554,12 +548,12 @@ def test_a_captcha_never_marks_a_linking_page_not_found(world):
     fails, stopped = {}, set()
     for _ in range(3):
         assert source_index.search(world.engine, "https://blog.example/post", stopped, fails) is None
-    assert stopped == {"Bright Data"} and len(seen) == 4  # a third failure in a row, and it sits out the rest of the run
+    assert stopped == {FIRST} and len(seen) == 4  # a third failure in a row, and it sits out the rest of the run
 
 
 def test_a_stopped_tool_stays_out_of_the_jobs_later_parts(world, monkeypatch):
     seen, second = [], SiteSearcher(["blog.example/post", "news.example/story"])
-    world.tools["google"] = [bright(today_page(posts_named=False), seen=seen), second]
+    world.tools["google"] = [first(today_page(posts_named=False), seen=seen), second]
     linking_pages(world, "blog.example/post", "news.example/story")
     job_id = queue.enqueue(world.engine, source_index.LANE, source_index.JOB_KIND, payload={"first": None}, dedupe_key="source-index")
     clock = iter([0.0, 0.0, 100.0])  # started, the first page in time, the second page out of time
@@ -567,7 +561,7 @@ def test_a_stopped_tool_stays_out_of_the_jobs_later_parts(world, monkeypatch):
     with pytest.raises(RunAgain):
         source_index.run(SimpleNamespace(id=job_id, payload={"first": None}), world.engine)
     payload = rows(world, "SELECT payload FROM jobs WHERE id = :i", i=job_id)[0]["payload"]
-    assert json.loads(payload) == {"first": None, "stopped": ["Bright Data"]}
+    assert json.loads(payload) == {"first": None, "stopped": [FIRST]}
     monkeypatch.setattr(source_index, "time", SimpleNamespace(monotonic=lambda: 0.0))
     source_index.run(SimpleNamespace(id=job_id, payload=json.loads(payload)), world.engine)
     assert len(seen) == 1 and second.calls == ["site:blog.example/post", "site:news.example/story"]

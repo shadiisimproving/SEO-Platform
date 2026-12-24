@@ -9,11 +9,19 @@ One run is short, so a short cron tick can finish a large site: the first job wo
 every CHUNK_SECONDS the job queues itself again with what's left. A site gets at most PAGES_PER_DAY reads a
 day, so a large site's first pass takes several days, and it only counts as finished once every page it
 lists has been tried.
+
+A site of up to FULL_DAILY_PAGES pages (mode "all", my own sites too) has its important pages read every day and the
+rest once every WEEKLY_DAYS days (owner, 2026-12-24: reading every page daily was about 1,500 of 1,800 daily reads, and
+only about 240 of 1,284 such pages changed in 11 days). Important: the start page, pages that rank for my keywords,
+pages edited in the last RECENT_EDIT_DAYS days, pages whose sitemap date moved or whose title moved in search, new
+pages, and pages the site stopped listing. Each other page has its own day of the week (from its address), so the
+weekly reads are spread evenly and never all fall on one day.
 """
 from __future__ import annotations
 
 import json
 import time
+import zlib
 from datetime import UTC, date, datetime, timedelta
 from urllib.parse import urljoin
 
@@ -155,7 +163,8 @@ def _discover(fetcher, start_url: str, host: str, charge) -> tuple[dict[str, str
 
 # How each site is followed (2026-11-10, plan-seo-command-center-competitor-update-detection.md): the site's size and
 # signals decide, so an edit shows within a day where the site's dates can't be trusted too.
-FULL_DAILY_PAGES = 250  # a site this small has every page read every day, with no need for dates
+FULL_DAILY_PAGES = 250  # a site this small needs no dates: its important pages are read every day, the rest weekly
+WEEKLY_DAYS = 7  # on such a site, a page that isn't important is read once in this many days, on its own day
 TOP_RANK = 20  # pages placed this high for my keywords are read every day on a site whose dates can't be trusted
 HUB_PAGES = 5  # with the start page, the pages with the most links (blog, categories), where new posts show first
 HUB_MIN_LINKS = 20  # fewer links than this and a page isn't a list of other pages
@@ -291,6 +300,16 @@ def _search_signals(conn, ascii_host: str) -> tuple[set[str], set[str], dict[str
     return top, ranking, moved
 
 
+def _day_number() -> int:
+    """Today as a count of days (UTC), so each page's weekly day comes round every WEEKLY_DAYS days."""
+    return _now().date().toordinal()
+
+
+def _weekly_today(key: str) -> bool:
+    """A page's own day of the week, from its address: the weekly reads of a site are spread evenly over the days."""
+    return zlib.crc32(key.encode()) % WEEKLY_DAYS == _day_number() % WEEKLY_DAYS
+
+
 def _read_today(engine: Engine, domain_id: int) -> int:
     with engine.connect() as conn:
         return conn.execute(text("SELECT COUNT(*) FROM pages WHERE domain_id = :i AND last_checked_at >= UTC_DATE()"), {"i": domain_id}).scalar()
@@ -325,18 +344,18 @@ def _plan(engine: Engine, competitor_id: int, site, baseline_done: bool, fetcher
                 text(
                     "SELECT url, last_status, content_hash, read_with, internal_links, last_checked_at, last_checked_at >= UTC_DATE() AS today, "
                     "last_checked_at < UTC_TIMESTAMP(3) - INTERVAL :d DAY AS stale, last_checked_at < UTC_TIMESTAMP(3) - INTERVAL :u DAY AS unlisted_due, "
-                    "last_checked_at < UTC_TIMESTAMP(3) - INTERVAL :f DAY AS few_days, last_changed_at >= UTC_TIMESTAMP(3) - INTERVAL :r DAY AS edited_lately, "
+                    "last_checked_at < UTC_TIMESTAMP(3) - INTERVAL :f DAY AS few_days, last_checked_at < UTC_DATE() - INTERVAL :w DAY AS week_missed, last_changed_at >= UTC_TIMESTAMP(3) - INTERVAL :r DAY AS edited_lately, "
                     "NOT EXISTS (SELECT 1 FROM page_links l WHERE l.page_id = pages.id) AS no_links "
                     "FROM pages WHERE domain_id = :i ORDER BY id"
                 ),
-                {"i": domain_id, "d": REREAD_DAYS, "u": UNLISTED_DAYS, "f": EVERY_FEW_DAYS, "r": RECENT_EDIT_DAYS},
+                {"i": domain_id, "d": REREAD_DAYS, "u": UNLISTED_DAYS, "f": EVERY_FEW_DAYS, "r": RECENT_EDIT_DAYS, "w": WEEKLY_DAYS},
             ).mappings()
         }
         ranking = [
             canonical_url(row[0])
             for row in conn.execute(text("SELECT DISTINCT r.url FROM serp_results r WHERE r.host = :h OR r.host LIKE :sub LIMIT 500"), {"h": ascii_host, "sub": f"%.{ascii_host}"})
         ]
-        top, _recent_ranking, serp_moved = _search_signals(conn, ascii_host)
+        top, recent_ranking, serp_moved = _search_signals(conn, ascii_host)
         state = dict(conn.execute(text("SELECT wp_api, wp_checked_at, dates_agreed, dates_missed FROM competitor_crawls WHERE competitor_id = :c"), {"c": competitor_id}).mappings().first() or {})
 
     listed = {page_key(url): (url, lastmod) for url, lastmod in urls.items()}
@@ -348,8 +367,8 @@ def _plan(engine: Engine, competitor_id: int, site, baseline_done: bool, fetcher
     live = {key for key, row in known.items() if row["content_hash"] and row["last_status"] != "gone"}
     size = len(set(listed) | live | set(ranking_by_key))
 
-    # How this site is followed today: every page when it's small, else WordPress's list of edits, else honest sitemap
-    # dates, else tiers (ranking and hub pages daily, other ranking and lately edited pages every few days, the rest in turn).
+    # How this site is followed today: when it's small, its important pages daily and the rest weekly; else WordPress's
+    # list of edits, else honest sitemap dates, else tiers (ranking and hub pages daily, other ranking and lately edited pages every few days, the rest in turn).
     wp_dates: dict[str, datetime] = {}
     if size > FULL_DAILY_PAGES or size > PAGES_PER_DAY:
         checked = state.get("wp_checked_at")
@@ -407,7 +426,16 @@ def _plan(engine: Engine, competitor_id: int, site, baseline_done: bool, fetcher
         entry = (checked, [url, False, why])
         if (date_moved and (trust_dates or wp_when is not None)) or moved_in_search:
             due.append(entry)
-        elif mode == ALL or (mode == TIERS and (key in top or key in hubs)):
+        elif mode == ALL:
+            # A small site: the pages that matter every day, the others once a week on their own day (owner, 2026-12-24).
+            # A date that moved counts here whether or not the site's dates have earned trust: it costs one read.
+            if key == start_key or key in recent_ranking or row["edited_lately"] or date_moved:
+                daily.append(entry)
+            elif _weekly_today(key) or row["week_missed"]:  # its day, or its day was missed (no budget, the site was down)
+                few.append(entry)
+            elif row["no_links"]:  # its links were never saved (the site map's "By links" view): in turn, behind the news
+                rest.append(entry)
+        elif mode == TIERS and (key in top or key in hubs):
             daily.append(entry)
         elif mode == TIERS and (key in ranking_by_key or row["edited_lately"]) and row["few_days"]:
             few.append(entry)

@@ -9,6 +9,10 @@ that is not on is also left out of Moz, the one place its domain could use free 
 
 The setting belongs to a site and a competitor, so one rival can be on for one site and off for another. Its pages are
 read while any site has it on or pages, because a page read belongs to the competitor, not to a site.
+
+A site keeps every competitor it was given, and at most MAX_READ of them have their pages read (on or pages): owner,
+2026-12-24, "never remove competitors, limit how many are read". One more is added as off, and switching one to on or
+pages while MAX_READ are read is refused until another is switched off.
 """
 from __future__ import annotations
 
@@ -20,6 +24,9 @@ from seo.core.errors import NotFound, Refused
 ON, PAGES, OFF = "on", "pages", "off"
 CHOICES = (ON, PAGES, OFF)
 READS_PAGES = (ON, PAGES)
+MAX_READ = 10  # competitors of one site whose pages are read
+FULL_TEXT = f"This website already has {MAX_READ} competitors checked. Switch another one off first."
+ADDED_OFF_TEXT = f"Added, switched off: this website already has {MAX_READ} competitors checked. Switch one off to check this one."
 
 # SQL pieces, for queries that join site_competitors as `sc`.
 KEYWORDS_SQL = "sc.tracking = 'on'"
@@ -35,6 +42,18 @@ def of_site(conn, site_id: int) -> dict[int, str]:
     return {competitor_id: tracking for competitor_id, tracking in rows}
 
 
+def read_count(conn, site_id: int, lock: bool = False) -> int:
+    """How many of this site's competitors have their pages read. lock: inside a change, so two at once can't both pass."""
+    rows = conn.execute(text(f"SELECT tracking FROM site_competitors WHERE site_id = :s{' FOR UPDATE' if lock else ''}"), {"s": site_id}).all()
+    return sum(1 for (tracking,) in rows if tracking in READS_PAGES)
+
+
+def checked(engine: Engine, site_id: int) -> dict:
+    """For the list's "10 of 10 checked"."""
+    with engine.connect() as conn:
+        return {"count": read_count(conn, site_id), "limit": MAX_READ}
+
+
 def set_tracking(engine: Engine, site_id, competitor_id, tracking) -> dict:
     if tracking not in CHOICES:
         raise Refused("Tracking is on, pages or off.")
@@ -47,9 +66,11 @@ def set_tracking(engine: Engine, site_id, competitor_id, tracking) -> dict:
         ).scalar()
         if before is None:
             raise NotFound("Competitor not found.")
+        if tracking in READS_PAGES and before not in READS_PAGES and read_count(conn, site_id, lock=True) >= MAX_READ:
+            raise Refused(FULL_TEXT)
         conn.execute(text("UPDATE site_competitors SET tracking = :t WHERE site_id = :s AND competitor_id = :c"), {"t": tracking, "s": site_id, "c": competitor_id})
     if tracking in READS_PAGES and before not in READS_PAGES:
-        _read_if_never_read(engine, competitor_id)
+        _read_if_never_read(engine, site_id, competitor_id)
     if tracking == ON and before != ON:
         from seo.competitors import pairs  # pairs imports from here: imported late
 
@@ -57,14 +78,18 @@ def set_tracking(engine: Engine, site_id, competitor_id, tracking) -> dict:
     return {"competitor_id": competitor_id, "tracking": tracking}
 
 
-def _read_if_never_read(engine: Engine, competitor_id: int) -> None:
-    """Turned back on: pages that were never read get read now. Otherwise the next daily read catches up."""
-    from seo.competitors.suggest import queue_crawl
+def _read_if_never_read(engine: Engine, site_id: int, competitor_id: int) -> None:
+    """Turned back on: pages that were never read get read now. Otherwise the next daily read catches up. One that was
+    added switched off (the site already had MAX_READ read) gets what adding normally starts: its history too."""
+    from seo.competitors.suggest import queue_crawl, queue_history
 
     with engine.connect() as conn:
         read = conn.execute(text("SELECT 1 FROM competitor_crawls WHERE competitor_id = :c AND finished_at IS NOT NULL"), {"c": competitor_id}).first()
+        host = conn.execute(text("SELECT host FROM sites WHERE id = :c"), {"c": competitor_id}).scalar()
     if read is None:
         queue_crawl(engine, competitor_id)
+        if host:
+            queue_history(engine, host, site_id)
 
 
 def reads_pages(conn, competitor_id: int) -> bool:

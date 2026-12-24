@@ -4,6 +4,7 @@
 //   DB_NAME_TEST=test_reading_test .venv/bin/python tests/ui/seed_follow.py
 //   node tests/ui/flow_competitor_follow.cjs http://127.0.0.1:8271/
 const { open } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const fs = require("fs");
 const path = require("path");
 const BASE = process.argv[2] || "http://127.0.0.1:8271/";
@@ -39,7 +40,7 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   // It rides on the profile's "Last read" line, with the full sentence on hover, so it takes no room.
   const how = page.locator(".cl-follow").first();
   const short = ((await how.textContent().catch(() => "")) || "").trim(), tip = (await how.getAttribute("data-tip").catch(() => "")) || "";
-  check("the Last read line says every page is read daily", short === "all pages daily" && /All \d+ pages read daily/.test(tip), `${short} | ${tip}`);
+  check("the Last read line says the main pages are read daily and the rest weekly", short === "main pages daily, the rest weekly" && /Of its \d+ pages, the main ones are read daily/.test(tip), `${short} | ${tip}`);
 
   // Firecrawl reads the JavaScript pages (its own flow tests the confirm step), then the weekly check is offered.
   await call("PUT", "app-keys/firecrawl", { key: "fc-demo-key-1234" });
@@ -71,7 +72,7 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   // A small text edit says so on the timeline.
   if (rivalOne) {
     await openProfile(rivalOne.id);
-    await page.click('[data-pt-tab="changes"]'); // the timeline moved from Activity to the Changes tab (2026-11-20)
+    await openProfileTab(page, "changes"); // the timeline moved from Activity to the Changes tab (2026-11-20)
     await page.waitForSelector("#cl-timeline", { timeout: 8000 }); await settle();
     const timeline = (await page.textContent("#cl-timeline")) || "";
     check("a small edit says how many words changed", /small edit, 2 words/.test(timeline));

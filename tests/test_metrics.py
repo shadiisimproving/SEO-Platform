@@ -385,7 +385,8 @@ def test_today_ranks_by_what_is_being_lost_not_only_by_label(engine, site):
     _page_clicks(engine, site, "mine.example", "fell", END, 100, 40)
     titles = [item["title"] for item in today_view.today(engine)["todo"]]
     # A certificate ending within 14 days can take the site offline: it goes up with the site being down (UI critique 2026-11-12).
-    assert titles == ["site is down", "certificate soon", "/fell/: −60% Google clicks", "a backlink was lost", "Google data stopped working", "health fell"]
+    # Urgent rows come first whatever they are about (owner, 2026-12-24); inside them and after them, by what is being lost.
+    assert titles == ["site is down", "certificate soon", "/fell/: −60% Google clicks", "Google data stopped working", "health fell", "a backlink was lost"]
 
 
 def test_today_puts_a_domain_or_certificate_ending_within_14_days_first_with_its_reason(engine, site):

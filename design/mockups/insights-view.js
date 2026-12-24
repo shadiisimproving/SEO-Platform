@@ -1,10 +1,15 @@
 /* Search → Insights. What the code found in Search Console data after each new day: one sentence on why clicks moved,
-   three numbers, then one card with tabs, each tab one question. Rows are ranked by clicks a month at stake.
+   three numbers, then one card with three tabs, each tab one question: Falling, Can win, Did it work (owner, 2026-12-24;
+   they were eight). Technical, Leads and Rank and clicks are filters inside a tab. Rows are ranked by clicks a month at
+   stake; findings under 10 clicks a month wait under each list, behind "Show N smaller findings".
    Everything here is worked out in plain code on the server (seo/insights/); nothing on this screen is written by AI. */
 (() => {
   "use strict";
   let UI = null, t, esc, num, icon;
-  const TABS = [["first", "To do first"], ["mix", "Rank and clicks"], ["changed", "What changed"], ["decline", "Slow decline"], ["wins", "Quick wins"], ["leads", "Leads"], ["technical", "Technical"], ["impact", "Did it work"]];
+  // The server sorts every finding into one of these (seo/insights/service.py TABS).
+  const TABS = [["falling", "Falling"], ["win", "Can win"], ["worked", "Did it work"]];
+  // Filters inside Falling and Can win: the finding's stored group, which used to be a tab of its own.
+  const FILTERS = [["all", "All"], ["technical", "Technical"], ["leads", "Leads"], ["mix", "Rank and clicks"]];
   const STATUSES = [["open", "Still open"], ["dismissed", "Not useful"], ["gone", "Went away"], ["done", "Done"]];
   const KIND = {
     page_down: { name: "Losing clicks", title: "{path} lost {percent}% of its clicks" },
@@ -50,9 +55,8 @@
     // The long view (seo/metrics/long_view.py, expert test C4): a fall older than any period, said against the best 90 days.
     long_drop: { name: "Far below its best", title: "Google clicks are {pct}% below their best 90 days" },
   };
-  // Rank and clicks: each chip one question. The last column changes with the chip, because each question needs its own fact.
+  // Rank and clicks: saved rank checks beside Search Console.
   const MIX_KINDS = new Set(["rank_drop", "rank_rise", "rival_passed", "rival_gap", "striking", "rank_no_click", "page_switch", "no_demand"]);
-  const MIX_CHIPS = [["all", "All", null, "above"], ["moved", "Just moved", ["rank_drop", "rank_rise"], "moved"], ["rivals", "Rivals ahead", ["rival_passed", "rival_gap"], "above"], ["almost", "Almost there", ["striking"], "above"], ["clicks", "Ranked, not clicked", ["rank_no_click"], "ai"], ["page", "Wrong page", ["page_switch"], "page"], ["tracking", "Tracking", ["no_demand", "track"], ""]];
   const PARTS = {
     demand: ["More searches", "Fewer searches"], ranking: ["Ranking higher", "Ranking lower"], appeal: ["More clicks at the same position", "Fewer clicks at the same position"],
     new: ["New queries", "New queries"], lost: ["Lost queries", "Lost queries"], hidden: ["Hidden searches", "Hidden searches"],
@@ -60,8 +64,10 @@
   const HIDDEN_TIP = "Searches Google counts but doesn't name.";
   const USUAL_TIP = "Usual click rate at this position"; // beside the short "Usual rate"
   const PAGES = "in"; // the table's pages and search (table-pages.js), like every long table in the app
-  const resetAll = () => { TP.reset(PAGES); Object.values(BLOCK_KEYS).forEach((k) => TP.reset(k)); };
-  const IN = { tab: "first", status: "open", cache: new Map(), sortDir: "desc", opened: null, mixChip: "all", gone: new Set() }; // sortDir: clicks a month, biggest first
+  const SMALLER = "in-sml"; // the pager of the smaller findings under the list
+  const resetAll = () => { TP.reset(PAGES); TP.reset(SMALLER); Object.values(BLOCK_KEYS).forEach((k) => TP.reset(k)); };
+  // sortDir: clicks a month, biggest first. filter: one of FILTERS. small: the smaller findings are shown under the list.
+  const IN = { tab: "falling", status: "open", cache: new Map(), sortDir: "desc", opened: null, filter: "all", small: false, smallCache: new Map(), gone: new Set() };
   window.INSIGHTS = IN;
 
   const fr = () => UI.state.lang === "fr";
@@ -108,7 +114,33 @@
     if (UI.$("#panel")) { setTimeout(redraw, 400); return; }
     UI.render({ keepScroll: true });
   }
-  const forget = () => IN.cache.forEach((entry) => { entry.stale = true; });
+  const forget = () => { IN.cache.forEach((entry) => { entry.stale = true; }); IN.smallCache.forEach((entry) => { entry.stale = true; }); };
+  /* The smaller findings of this tab (under 10 clicks a month): asked only once "Show N smaller findings" is pressed, apart
+     from the list, so the list above never flashes. */
+  function smaller() {
+    const key = `insights?${query({ small: 1 })}`;
+    const old = IN.smallCache.get(key);
+    if (old && !old.stale) return old;
+    const entry = { loading: true, rows: old?.rows };
+    IN.smallCache.set(key, entry);
+    window.COMP.api("GET", key)
+      .then((data) => { entry.rows = data.smaller || []; entry.error = ""; })
+      .catch((err) => { entry.error = err.message; })
+      .finally(() => { entry.loading = false; redraw(); });
+    return entry;
+  }
+  /* How many tracked keywords have a fresh rank check, for the line above the Rank and clicks filter. Asked with the filter. */
+  function coverage() {
+    const site = UI.siteIdPicked() || "all";
+    if (IN.cov?.site === site && Date.now() - IN.cov.at < 300000) return IN.cov.data;
+    if (IN.covBusy === site || !window.COMP?.server) return null;
+    IN.covBusy = site;
+    window.COMP.api("GET", `insights/coverage${site === "all" ? "" : `?site_id=${site}`}`)
+      .then((data) => { IN.cov = { site, at: Date.now(), data }; })
+      .catch(() => { IN.cov = { site, at: Date.now(), data: null }; })
+      .finally(() => { IN.covBusy = null; redraw(); });
+    return null;
+  }
   /* Which AI each site uses and whether its key is there. Asked once; Settings → AI tells this screen when it changes. */
   function aiSettings() {
     if ((IN.ai && Date.now() - (IN.aiAt || 0) < 15000) || IN.aiLoading || !window.COMP?.server) return IN.ai;
@@ -492,8 +524,8 @@
     aiLater();
     const card = (id, label, value, sub, info) => UI.card({ id, label: esc(t(label)), value: value ?? null, sub: esc(t(sub)), def: false, info, cls: "in-fig" });
     const cards = `<div class="tiles in-figs in-cards">
-      ${card("to-recover", "To recover", s.to_recover, "clicks a month, all tabs", "Clicks a month at stake on the open findings that lost clicks, in every tab. Drops that could be chance are left out.")}
-      ${card("to-win", "To win", s.to_win, "clicks a month, all tabs", "Clicks a month at stake on the open chances to win, in every tab, not counting a query or page already counted as a loss.")}
+      ${card("to-recover", "To recover", s.to_recover, "clicks a month, all tabs", "Clicks a month at stake on the open findings that lost clicks, in every tab. Smaller findings count too. Drops that could be chance are left out.")}
+      ${card("to-win", "To win", s.to_win, "clicks a month, all tabs", "Clicks a month at stake on the open chances to win, in every tab, smaller findings too, not counting a query or page already counted as a loss.")}
       ${card("fixed", "Done by you", s.done ?? s.fixed, wentAwayWords(s), "Findings you marked done, or that went away after a task you finished, in the last 30 days. Good news that ended isn't counted.")}
     </div>`;
     return wrap(`${topBlock(s)}${cards}${tabsCard(d)}`);
@@ -530,67 +562,110 @@
   }
   IN.wentAwayWords = wentAwayWords; // the Search Dashboard's card says the same
 
+  // What a filter chip keeps: the finding's stored group.
+  const inFilter = (f) => IN.filter === "all" || f.group === IN.filter;
   function tabsCard(d) {
     const counts = d.counts || {};
     const needs = d.summary.needs || {};
-    const shownTabs = TABS.filter(([id]) => id !== "leads" || counts.leads?.open || (needs.lead_page && needs.lead_page !== "ga4") || (!needs.lead_page && d.summary.ran_at));
-    if (!shownTabs.some(([id]) => id === IN.tab)) IN.tab = "first";
+    if (!TABS.some(([id]) => id === IN.tab)) IN.tab = "falling";
     const on = simple(); // the simpler screens: the app's underline tabs (screen-parts.css .page-tabs)
-    const tabs = `<div class="${on ? "page-tabs in-card in-tabs" : "tabs"}" role="tablist" aria-label="${t("Insights")}">${shownTabs.map(([id, name]) => {
-      const n = id === "first" ? null : counts[id]?.open;
+    const tabs = `<div class="${on ? "page-tabs in-card in-tabs" : "tabs"}" role="tablist" aria-label="${t("Insights")}">${TABS.map(([id, name]) => {
+      const n = counts[id]?.open;
       return `<button class="${on ? "page-tab" : "tab"}" role="tab" data-in-tab="${id}" aria-selected="${IN.tab === id}">${t(name)}${n ? ` <span class="in-count">${num(n)}</span>` : ""}</button>`;
     }).join("")}</div>`;
-    const controls = `<div class="ov-controls"${on ? " data-tt-slot" : ""}>${d.rows.length ? TP.search(PAGES, t("Search findings")) : ""}<label class="ov-show"><span>${t("Show")}</span><select class="select" data-in-status>${STATUSES.map(([id, name]) => `<option value="${id}" ${IN.status === id ? "selected" : ""}>${t(name)}</option>`).join("")}</select></label></div>`;
+    // Technical lists only pages Google showed this week: what the health test and URL Inspection found on the others is
+    // said under that filter, with the way to it, so it never reads as "all clear" beside a 404 (expert review 2026-11-17).
+    const away = d.summary.technical_elsewhere || {};
+    const awayPages = away.pages || 0; // pages not listed here, each counted once (the server takes the union)
+    // A filter shows when it has rows, or (in Can win) when it has something to say: leads still to set up, broken pages elsewhere.
+    const leadsNote = (needs.lead_page && needs.lead_page !== "ga4");
+    const has = (id) => d.rows.some((f) => f.group === id) || (IN.tab === "win" && IN.status === "open" && ((id === "leads" && leadsNote) || (id === "technical" && awayPages)));
+    const filters = IN.tab === "worked" ? [] : FILTERS.filter(([id]) => id === "all" || has(id));
+    if (!filters.some(([id]) => id === IN.filter)) IN.filter = "all";
+    const chips = filters.length > 1 ? `<div class="chips in-mix-chips in-filters" role="group" aria-label="${t("Filter findings")}">${filters.map(([id, name]) => {
+      const n = id === "all" ? d.rows.length : d.rows.filter((f) => f.group === id).length;
+      return `<button class="chip" data-in-filter="${id}" aria-pressed="${id === IN.filter}">${t(name)}<b>${num(n)}</b></button>`;
+    }).join("")}</div>` : "";
+    const rows = d.rows.filter(inFilter);
+    const controls = `<div class="ov-controls"${on ? " data-tt-slot" : ""}>${d.rows.length || d.hidden ? TP.search(PAGES, t("Search findings")) : ""}<label class="ov-show"><span>${t("Show")}</span><select class="select" data-in-status>${STATUSES.map(([id, name]) => `<option value="${id}" ${IN.status === id ? "selected" : ""}>${t(name)}</option>`).join("")}</select></label></div>`;
     const notes = [];
-    if (IN.tab === "wins" && needs.low_ctr === "brand_words") notes.push(`${t("Low click rates need your brand words.")}${UI.tip("Brand searches are clicked far more and would make every other query look weak.")} <a href="#overview">${t("Add them on Overview")}</a>`);
-    if ((IN.tab === "decline" && needs.decay) || (IN.tab === "changed" && needs.page_down)) notes.push(t("Needs more history: 16 weeks for slow decline, 8 for changes."));
+    const falling = IN.tab === "falling" && IN.filter === "all", win = IN.tab === "win" && IN.filter === "all";
+    if (win && needs.low_ctr === "brand_words") notes.push(`${t("Low click rates need your brand words.")}${UI.tip("Brand searches are clicked far more and would make every other query look weak.")} <a href="#overview">${t("Add them on Overview")}</a>`);
+    if (falling && (needs.decay || needs.page_down)) notes.push(t("Needs more history: 16 weeks for slow decline, 8 for changes."));
     // One country or device carrying the change waits for that table's own history (expert review 2026-11-17, 3.1).
     const segDay = (dim) => (/^\d{4}-\d{2}-\d{2}$/.test(needs[`segment_${dim}`] || "") ? needs[`segment_${dim}`] : null);
     const cDay = segDay("country"), dDay = segDay("device");
-    if (IN.tab === "changed" && !needs.page_down && (cDay || dDay)) {
+    if (falling && !needs.page_down && (cDay || dDay)) {
       const words = cDay && dDay && cDay === dDay ? "Country and device data start on {day}: too soon to compare them." : cDay ? "Country data starts on {day}: too soon to compare countries." : "Device data starts on {day}: too soon to compare devices.";
       notes.push(esc(fill(words, { day: dayLabel(cDay || dDay) })));
     }
-    if (IN.tab === "leads" && needs.lead_page === "key_events") notes.push(t("No GA4 key events yet: mark your form or call event as one."));
+    if (IN.filter === "leads" && needs.lead_page === "key_events") notes.push(t("No GA4 key events yet: mark your form or call event as one."));
     // Lead findings need the site's lead events picked: every key event is not an enquiry (expert test M8).
-    if (IN.tab === "leads" && needs.lead_page === "lead_events") notes.push(window.ACCESS?.limited ? esc(t("Lead findings wait until an admin picks which key events are leads in Settings → Sites.")) : `${esc(t("Lead findings wait until you pick which key events are leads."))} <a href="#settings" data-settings-tab="sites">${t("Pick them in Settings → Sites")}</a>`);
-    // Technical lists only pages Google showed this week: what the health test and URL Inspection found on the others is
-    // said here, with the way to it, so the tab never reads as "all clear" beside a 404 (expert review 2026-11-17).
-    const away = d.summary.technical_elsewhere || {};
-    const awayPages = away.pages || 0; // pages not listed here, each counted once (the server takes the union)
-    if (IN.tab === "technical" && awayPages) notes.push(`${esc(fill(awayPages === 1 ? "1 page Google didn't show this week has a problem." : "{n} pages Google didn't show this week have a problem.", { n: num(awayPages) }))} <a href="#health">${t("See Site health")}</a>`);
-    if (IN.tab === "changed" && needs.brand_split === "brand_words") notes.push(`${t("Add brand words to see when brand hides a loss.")} <a href="#overview">${t("Add them on Overview")}</a>`);
-    const hint = {
-      first: "Biggest findings, one row per query or page.", mix: "Rank checks beside Search Console: what neither shows alone.", changed: "Pages first, then searches. Last 28 days vs the 28 before.",
-      decline: "Pages and searches sliding a little every week.", wins: "Searches worth a small push, by your own click rates.",
-      leads: "Search clicks joined with GA4's key events over 90 days.", technical: "Addresses, broken pages and missing days, from Search Console.",
-      impact: "Done tasks and dated notes, before vs after.",
+    if (IN.filter === "leads" && needs.lead_page === "lead_events") notes.push(window.ACCESS?.limited ? esc(t("Lead findings wait until an admin picks which key events are leads in Settings → Sites.")) : `${esc(t("Lead findings wait until you pick which key events are leads."))} <a href="#settings" data-settings-tab="sites">${t("Pick them in Settings → Sites")}</a>`);
+    if (IN.filter === "technical" && awayPages) notes.push(`${esc(fill(awayPages === 1 ? "1 page Google didn't show this week has a problem." : "{n} pages Google didn't show this week have a problem.", { n: num(awayPages) }))} <a href="#health">${t("See Site health")}</a>`);
+    if (falling && needs.brand_split === "brand_words") notes.push(`${t("Add brand words to see when brand hides a loss.")} <a href="#overview">${t("Add them on Overview")}</a>`);
+    const hint = IN.filter !== "all" ? {
+      mix: "Rank checks beside Search Console: what neither shows alone.", leads: "Search clicks joined with GA4's key events over 90 days.",
+      technical: "Addresses, broken pages and missing days, from Search Console.",
+    }[IN.filter] : {
+      falling: "Pages and searches that lost clicks: the last 28 days vs the 28 before, and slow slides over weeks.",
+      win: "Searches and pages a small push would lift, biggest first.", worked: "Done tasks and dated notes, before vs after.",
     }[IN.tab];
-    const HINT_TIPS = { impact: "28 days before against 28 days starting a week after." };
-    // Not "the same list as Today" (it wasn't: Today also holds site, link, lead and AI Overview rows, daily-monitoring F9).
-    // Said as what it is, with the way to the full list.
-    const sameList = IN.tab === "first" ? `<p class="small muted ov-hint in-same">${icon("list-ordered")}<span>${t("Search findings only. Today's Do these first also lists site, link and lead problems.")} <a href="#today">${t("Open Today")}</a></span></p>` : "";
+    const HINT_TIPS = { worked: "28 days before against 28 days starting a week after." };
+    const tip = IN.filter === "all" ? HINT_TIPS[IN.tab] || "" : "";
+    const body = IN.filter === "mix" ? mixTable(rows) : IN.tab === "falling" ? fallingTab(d, rows) : table(rows, awayPages, d);
+    const list = `${chips}${body}${smallBlock(d)}`;
     if (on) {
       // The tab's hint, and any note with nothing to press, go behind the (i) beside the tabs; a note with a link stays.
       const acts = notes.filter((n) => n.includes("<a ")), quiet = notes.filter((n) => !n.includes("<a "));
-      const info = UI.info([t(hint), HINT_TIPS[IN.tab] ? t(HINT_TIPS[IN.tab]) : "", ...quiet].filter(Boolean));
+      const info = UI.info([t(hint), tip ? t(tip) : "", ...quiet].filter(Boolean));
       return `<section class="card ov-tabs-card in-tabs-card" aria-labelledby="in-findings-h"><h2 class="sr" id="in-findings-h">${t("Findings")}</h2><div class="card-head ov-tabs-head in-tabs-head">${tabs}<span class="in-tabs-i">${info}</span></div>${controls}
-        ${sameList}${acts.map((n) => `<p class="small ov-hint in-need">${n}</p>`).join("")}${IN.tab === "mix" ? mixTab(d) : IN.tab === "changed" ? changedTab(d) : table(d.rows, awayPages)}</section>`;
+        ${acts.map((n) => `<p class="small ov-hint in-need">${n}</p>`).join("")}${list}</section>`;
     }
     return `<section class="card ov-tabs-card" aria-labelledby="in-findings-h"><h2 class="sr" id="in-findings-h">${t("Findings")}</h2><div class="card-head ov-tabs-head">${tabs}</div>${controls}
-      <p class="small muted ov-hint">${t(hint)}${UI.tip(HINT_TIPS[IN.tab] || "")}</p>${sameList}${notes.map((n) => `<p class="small ov-hint in-need">${n}</p>`).join("")}${IN.tab === "mix" ? mixTab(d) : IN.tab === "changed" ? changedTab(d) : table(d.rows, awayPages)}</section>`;
+      <p class="small muted ov-hint">${t(hint)}${UI.tip(tip)}</p>${notes.map((n) => `<p class="small ov-hint in-need">${n}</p>`).join("")}${list}</section>`;
   }
 
-  function table(all, away = 0) {
+  /* An empty list says why: nothing at all, or only findings under 10 clicks a month, which wait under the list. */
+  function emptyWords(d, away = 0) {
+    if (IN.status !== "open") return "Nothing here.";
+    if (IN.tab === "worked") return "Nothing measured yet. Mark a task done or add a dated note, and its before and after shows here.";
+    if (IN.filter === "technical" && away) return "No problem on pages Google showed this week.";
+    return d?.hidden ? "Nothing over 10 clicks a month here." : "Nothing here. Good news.";
+  }
+  /* Under the list, one quiet control: the findings under 10 clicks a month (rules.LIST_MIN_STAKE on the server), which the
+     list and the tab counts leave out. Nothing is deleted: they are listed here when asked (owner, 2026-12-24). */
+  function smallBlock(d) {
+    if (IN.status !== "open") return "";
+    const by = d.counts?.[IN.tab]?.small_by || {};
+    const n = IN.filter === "all" ? d.hidden || 0 : by[IN.filter] || 0;
+    if (!n) return "";
+    const entry = IN.small ? smaller() : null;
+    const words = fill(n === 1 ? (IN.small ? "Hide 1 smaller finding" : "Show 1 smaller finding") : (IN.small ? "Hide {n} smaller findings" : "Show {n} smaller findings"), { n: num(n) });
+    let inner = "";
+    if (entry) {
+      const rows = (entry.rows || []).filter((f) => inFilter(f) && !IN.gone.has(f.id));
+      inner = !entry.rows && entry.loading ? `<p class="small muted" aria-busy="true">${t("Loading…")}</p>`
+        : entry.error && !entry.rows ? `<p class="small error">${esc(t(entry.error))}</p>`
+          : `<p class="small muted in-inside">${t("Under 10 clicks a month, or information only. Open one to act on it like any other.")}</p>${rowsTable(rows, SMALLER, { smaller: true })}`;
+    }
+    return `<div class="in-fold in-small"><button type="button" class="btn in-fold-btn" data-in-small aria-expanded="${IN.small ? "true" : "false"}" aria-controls="in-smaller">${icon(IN.small ? "chevron-up" : "chevron-down")}<span>${esc(words)}</span></button>
+      <div id="in-smaller"${IN.small ? "" : " hidden"}>${inner}</div></div>`;
+  }
+
+  function table(all, away = 0, d = null) {
     // "Did it work" with nothing in it is not good news: nothing done has been measured yet (test walk 2026-11-23).
-    if (!all.length && IN.tab === "impact") return `<div class="empty"><p>${t("Nothing measured yet. Mark a task done or add a dated note, and its before and after shows here.")}</p></div>`;
-    if (!all.length) return `<div class="empty"><p>${t(IN.status !== "open" ? "Nothing here." : IN.tab === "technical" && away ? "No problem on pages Google showed this week." : "Nothing here. Good news.")}</p></div>`;
+    if (!all.length) return `<div class="empty"><p>${t(emptyWords(d, away))}</p></div>`;
+    return rowsTable(all, PAGES);
+  }
+  /* One ranked table of findings: the list of a tab, and the smaller findings under it (its own pager, the same search). */
+  function rowsTable(all, key, { smaller: small = false } = {}) {
     const many = !UI.siteIdPicked();
     // The server ranks by clicks a month at stake, biggest first; the heading turns it round.
     const found = all.filter((f) => TP.matches(PAGES, titleOf(f), reasonOf(f), kindName(f), many ? f.host : ""));
-    if (!found.length) return `<div class="empty"><p>${t("No finding matches this search.")}</p><button class="btn" data-in-search-clear>${t("Clear search")}</button></div>`;
+    if (!found.length) return small ? `<p class="small muted">${t("No finding matches this search.")}</p>` : `<div class="empty"><p>${t("No finding matches this search.")}</p><button class="btn" data-in-search-clear>${t("Clear search")}</button></div>`;
     const rows = IN.sortDir === "asc" ? [...found].sort((a, b) => (a.at_stake || 0) - (b.at_stake || 0)) : found;
-    const view = TP.view(PAGES, rows);
+    const view = TP.view(key, rows);
     const body = view.rows.map((f) => {
       const n = figures(f);
       return `<tr class="ov-row" data-in-open="${f.id}" tabindex="0">
@@ -600,8 +675,8 @@
       <td class="ov-n" data-label="${changeWord()}">${n.change ? esc(n.change) : "—"}</td>
       ${stakeCell(f)}${arrowCell()}</tr>`;
     }).join("");
-    return `<div class="table-wrap ov-table in-table"><table class="data"><thead><tr><th scope="col">${t("What")}</th><th class="ov-n in-opt" scope="col">${t("Impressions")}</th><th class="ov-n" scope="col">${t("Clicks")}</th><th class="ov-n in-pos" scope="col">${t("Position")}</th><th class="ov-n" scope="col">${changeWord()}</th>${sortHead()}<th class="in-act-col" scope="col"><span class="sr">${t("Open")}</span></th></tr></thead><tbody>${body}</tbody></table></div>
-      ${TP.footer(PAGES, view, { noun: t(IN.tab === "first" ? "biggest findings" : view.total === 1 ? "finding" : "findings") })}`;
+    return `<div class="table-wrap ov-table in-table${small ? " in-small-table" : ""}"><table class="data"><thead><tr><th scope="col">${t("What")}</th><th class="ov-n in-opt" scope="col">${t("Impressions")}</th><th class="ov-n" scope="col">${t("Clicks")}</th><th class="ov-n in-pos" scope="col">${t("Position")}</th><th class="ov-n" scope="col">${changeWord()}</th>${sortHead()}<th class="in-act-col" scope="col"><span class="sr">${t("Open")}</span></th></tr></thead><tbody>${body}</tbody></table></div>
+      ${TP.footer(key, view, { noun: t(view.total === 1 ? "finding" : "findings") })}`;
   }
   // Shared with the Search table: a value and its change in a fixed slot, so changes line up down the column.
   const numCell = (...a) => window.OV_CELLS.numCell(...a), cellChange = (...a) => window.OV_CELLS.cellChange(...a), posBadge = (...a) => window.OV_CELLS.posBadge(...a);
@@ -626,10 +701,13 @@
   }
   const factLine = (f) => { const fact = MIX_KINDS.has(f.kind) ? "" : factOf(f); return fact ? `<div class="s muted small" dir="auto">${esc(fact)}</div>` : ""; };
 
-  // ---- What changed: Pages, then Searches, then the whole site; gains and the small or uncertain ones folded (2026-11-17) --
+  // ---- Falling: Pages, then Searches, then the whole site; gains and the small or uncertain ones folded (2026-11-17).
+  // Since 2026-12-24 it also holds the slow declines and the losses the rank checks, leads and technical checks found. --
   // One pager per block (table-pages.js), all under the tab's one search box.
   const BLOCK_KEYS = { pages: "in-pg", searches: "in-sq", site: "in-ws", gains: "in-gn", small: "in-sm" };
-  const PAGE_KINDS = new Set(["page_down", "dropped_out"]), SEARCH_KINDS = new Set(["query_down", "ctr_drop"]);
+  // CHANGED_*: the kinds with a row of their own design (cause badge, "since"); the other kinds of a block use the plain row.
+  const CHANGED_PAGES = new Set(["page_down", "dropped_out"]), CHANGED_SEARCHES = new Set(["query_down", "ctr_drop"]);
+  const PAGE_KINDS = new Set([...CHANGED_PAGES, "decay", "lead_page", "shown_broken"]), SEARCH_KINDS = new Set([...CHANGED_SEARCHES, "slide", "rank_drop", "rival_passed", "page_switch"]);
   const GAIN = (f) => f.kind === "page_up" || (f.kind === "odd_day" && !f.evidence?.low) || (f.kind === "segment" && !f.evidence?.down);
   const quiet = (f) => f.severity === "info" || Boolean(f.evidence?.uncertain);
   // The cause badge: the largest part of the page's split, or Google's "not indexed" before all (movement.pages).
@@ -650,6 +728,8 @@
   // "Clicks −21%" as a badge, "58 → 46" under it.
   function clicksCell(f) {
     const e = f.evidence || {};
+    // A slow decline has no "before": its best 4 weeks against its last 4, in clicks a week.
+    if (f.kind === "decay" && known(e.peak) && known(e.last)) return `<td class="ov-n in-clicks" data-label="${t("Clicks")}"><span class="crit d-pill">${icon("arrow-down")}−${num(e.below_peak ?? 0)}%</span><div class="in-ba">${dec1(e.peak)} → ${dec1(e.last)} ${t("a week")}</div></td>`;
     const before = f.kind === "decay" ? undefined : e.clicks_before, now = f.kind === "dropped_out" ? 0 : e.clicks;
     if (!known(before) || !known(now)) return `<td class="ov-n" data-label="${t("Clicks")}">${known(now) ? num(now) : "—"}</td>`;
     const p = before ? Math.round((now - before) / before * 100) : null;
@@ -677,6 +757,14 @@
   function otherRow(f, many) {
     return `<tr class="ov-row" data-in-open="${f.id}" tabindex="0"><td class="head-cell" data-label="${t("What")}">${tagLine(f, many)}<div class="t">${subjectOf(f)}</div>${factLine(f)}</td>${clicksCell(f)}${lostCell(f)}${arrowCell()}</tr>`;
   }
+  // A search the other checks found falling (a slow slide, a rank check): the plain row, with the Searches block's Position.
+  function otherSearchRow(f, many) {
+    const n = figures(f);
+    return `<tr class="ov-row" data-in-open="${f.id}" tabindex="0"><td class="head-cell" data-label="${tw("Search")}">${tagLine(f, many)}<div class="t">${subjectOf(f)}</div>${factLine(f)}</td>
+      <td class="ov-n in-pos" data-label="${t("Position")}">${numCell(posBadge(n.position), cellChange(n.position, n.before, true))}</td>${clicksCell(f)}${lostCell(f)}${arrowCell()}</tr>`;
+  }
+  const pageRowAny = (f, many) => (CHANGED_PAGES.has(f.kind) ? pageRow(f, many) : otherRow(f, many));
+  const searchRowAny = (f, many) => (CHANGED_SEARCHES.has(f.kind) ? searchRow(f, many) : otherSearchRow(f, many));
   const POS_TIP = "Average of all its searches, weighted by impressions.";
   function block(name, title, rows, draw, cols, note = "") {
     if (!rows.length) return "";
@@ -686,26 +774,26 @@
       <div class="table-wrap ov-table in-table in-wc-table"><table class="data" id="in-t-${name}" data-tt-own-count><thead><tr>${head}<th class="in-act-col" scope="col"><span class="sr">${t("Open")}</span></th></tr></thead><tbody>${view.rows.map((f) => draw(f, many)).join("")}</tbody></table></div>
       ${TP.footer(key, view, { noun: t(view.total === 1 ? "finding" : "findings") })}</section>`;
   }
-  function changedTab(d) {
-    const all = d.rows.filter((f) => TP.matches(PAGES, titleOf(f), reasonOf(f), kindName(f), !UI.siteIdPicked() ? f.host : "", ...(f.evidence?.alike || []).map((a) => a.query)));
-    if (!d.rows.length) return `<div class="empty"><p>${t(IN.status === "open" ? "Nothing here. Good news." : "Nothing here.")}</p></div>`;
+  function fallingTab(d, shown) {
+    const all = shown.filter((f) => TP.matches(PAGES, titleOf(f), reasonOf(f), kindName(f), !UI.siteIdPicked() ? f.host : "", ...(f.evidence?.alike || []).map((a) => a.query)));
+    if (!shown.length) return `<div class="empty"><p>${t(emptyWords(d))}</p></div>`;
     if (!all.length) return `<div class="empty"><p>${t("No finding matches this search.")}</p><button class="btn" data-in-search-clear>${t("Clear search")}</button></div>`;
     const gains = all.filter(GAIN), rest = all.filter((f) => !GAIN(f));
     const small = rest.filter(quiet), main = rest.filter((f) => !quiet(f));
     const pages = main.filter((f) => PAGE_KINDS.has(f.kind));
-    const listed = new Set(pages.map((f) => `${f.site_id}|${f.page}`));
+    const listed = new Set(pages.filter((f) => CHANGED_PAGES.has(f.kind)).map((f) => `${f.site_id}|${f.page}`));
     const searchesAll = main.filter((f) => SEARCH_KINDS.has(f.kind));
     // A search whose page is already listed above is in that page's panel ("Searches behind it"), so it isn't said twice.
-    const searches = searchesAll.filter((f) => !listed.has(`${f.site_id}|${f.page}`));
+    const searches = searchesAll.filter((f) => !CHANGED_SEARCHES.has(f.kind) || !listed.has(`${f.site_id}|${f.page}`));
     const inside = searchesAll.length - searches.length;
     const site = main.filter((f) => !PAGE_KINDS.has(f.kind) && !SEARCH_KINDS.has(f.kind));
     const insideNote = inside ? `<p class="small muted in-inside">${esc(inside === 1 ? t("1 more search is inside its page above.") : fill("{n} more searches are inside their page above.", { n: num(inside) }))}</p>` : "";
     const blocks = [
-      block("pages", "Pages", pages, pageRow, [["Page"], ["Clicks", "ov-n"], ["lost"]]),
-      searches.length ? block("searches", "Searches", searches, searchRow, [["Search"], ["Position", "ov-n in-pos", POS_TIP], ["Clicks", "ov-n"], ["lost"]], insideNote) : insideNote,
+      block("pages", "Pages", pages, pageRowAny, [["Page"], ["Clicks", "ov-n"], ["lost"]]),
+      searches.length ? block("searches", "Searches", searches, searchRowAny, [["Search"], ["Position", "ov-n in-pos", POS_TIP], ["Clicks", "ov-n"], ["lost"]], insideNote) : insideNote,
       block("site", "Whole site", site, otherRow, [["What"], ["Clicks", "ov-n"], ["lost"]]),
     ].join("");
-    const none = !pages.length && !searches.length && !site.length ? `<div class="empty in-wc-none"><p>${t(IN.status === "open" ? "Nothing clearly lost. Good news." : "Nothing here.")}</p></div>` : "";
+    const none = !pages.length && !searches.length && !site.length && !inside ? `<div class="empty in-wc-none"><p>${t(IN.status === "open" ? "Nothing clearly lost. Good news." : "Nothing here.")}</p></div>` : "";
     const foldWords = [gains.length ? fill("Gains ({n})", { n: num(gains.length) }) : "", small.length ? fill("Small or uncertain ({n})", { n: num(small.length) }) : ""].filter(Boolean).join(" · ");
     const smallNote = `<p class="small muted in-inside">${t("Under 3 clicks a month, or a change small enough to be chance. Left out of the totals.")}</p>`;
     const folded = IN.fold ? `${block("gains", "Gains", gains, otherRow, [["What"], ["Clicks", "ov-n"], ["lost"]])}${block("small", "Small or uncertain", small, otherRow, [["What"], ["Clicks", "ov-n"], ["lost"]], smallNote)}` : "";
@@ -773,16 +861,15 @@
   // ---- Rank and clicks: rank checks beside Search Console ---------------------------------------------
   /* Badges and rows, never one packed sentence (owner, 2026-11-12): the totals on one line, then one row per count
      with a bar against the tracked keywords, so size reads at a glance. */
-  function mixIntro(d) {
-    const c = d.coverage || {};
-    const count = (...kinds) => d.rows.filter((f) => kinds.includes(f.kind)).length;
+  function mixIntro(found, c) {
+    const count = (...kinds) => found.filter((f) => kinds.includes(f.kind)).length;
     const total = Math.max(1, c.tracked || 0);
     const row = (label, n, tone) => `<li><span class="ov-ans-name">${esc(label)}</span><span class="ov-ans-bar" aria-hidden="true"><i class="${tone}" style="width:${n ? Math.max(4, Math.round(n / total * 100)) : 0}%"></i></span><b class="${tone}">${num(n)}</b></li>`;
     const drops = count("rank_drop"), rivals = count("rival_passed", "rival_gap");
     const rows = [row(fill("Checked in the last {d} days", { d: num(c.fresh_days) }), c.recent || 0, "even"),
       drops ? row(t("Just dropped"), drops, "down") : "", rivals ? row(t("Rivals ahead"), rivals, "down") : ""].join("");
     const oldest = c.oldest_days === null || c.oldest_days === undefined ? "" : `${c.oldest_days <= 1 ? t("Oldest check: a day or less") : fill("Oldest check: {n} days", { n: num(c.oldest_days) })} · `;
-    const world = d.rows.filter(worldWide).length;
+    const world = found.filter(worldWide).length;
     const worldLine = world ? `<p class="small muted in-world-line">${icon("globe")}<span>${esc(world === 1 ? t("1 uses all-country positions") : fill("{n} use all-country positions", { n: num(world) }))}</span></p>` : "";
     const thin = c.recent * 2 < c.tracked ? `<p class="small ov-hint in-need">${t("Short list: most rank checks are old or missing.")}${UI.tip("It's short because of the data, not because all is well.")}</p>` : "";
     return `<div class="in-mix-head"><div class="ov-answer in-mix-answer" dir="auto"><span class="ov-ans-head"><span>${t("Tracked keywords")} <b>${num(c.tracked)}</b></span><span class="in-ans-imp">${t("With Search Console data")} <b>${num(c.with_search)}</b></span></span>
@@ -793,28 +880,22 @@
     if (known(e.scraped)) return posBadge(e.scraped);
     return e.depth ? `<span class="pos pos-none" data-tip="${t("Not found in the results checked")}" tabindex="0">&gt;${num(e.depth)}</span>` : "—";
   };
-  function mixExtra(col, f) {
+  // The last column: who is above me on the check, else the two pages of a "Another page shown" row.
+  function mixExtra(f) {
     const e = f.evidence || {};
-    if (col === "moved") return known(e.scraped) && known(e.was) ? numCell(posBadge(e.was), cellChange(e.scraped, e.was, true)) : `<span class="muted">${t(e.confirmed === false ? "One check only" : "—")}</span>`;
-    if (col === "ai") { const k = AI_WORDS[e.ai] ? e.ai : "not-captured"; return `<span title="${esc(t(AI_WORDS[k]))}">${esc(AI_STATE[k][fr() ? 1 : 0])}</span>`; }
-    if (col === "page") return e.ranking_page ? `<div class="in-pages"><div><span class="muted small">${t("Shown")}</span> ${pageLink(e.ranking_page, { text: pathOf(e.ranking_page), host: f.host })}</div><div><span class="muted small">${t("Clicked")}</span> ${pageLink(e.clicked_page, { text: pathOf(e.clicked_page), host: f.host })}</div></div>` : "—";
     const list = e.passed?.length ? e.passed : e.rivals || [];
-    return list.length ? `<div class="in-above">${list.slice(0, 2).map((r) => `<span>${UI.siteLogo ? UI.siteLogo(r.host, 16) : ""}<span dir="auto">${esc(r.host)}</span> <b>${num(r.position)}</b></span>`).join("")}</div>` : "—";
+    if (list.length) return `<div class="in-above">${list.slice(0, 2).map((r) => `<span>${UI.siteLogo ? UI.siteLogo(r.host, 16) : ""}<span dir="auto">${esc(r.host)}</span> <b>${num(r.position)}</b></span>`).join("")}</div>`;
+    return f.kind === "page_switch" && e.ranking_page ? `<div class="in-pages"><div><span class="muted small">${t("Shown")}</span> ${pageLink(e.ranking_page, { text: pathOf(e.ranking_page), host: f.host })}</div><div><span class="muted small">${t("Clicked")}</span> ${pageLink(e.clicked_page, { text: pathOf(e.clicked_page), host: f.host })}</div></div>` : "—";
   }
-  function mixTab(d) {
-    const c = d.coverage || {};
-    if (!c.tracked) return `<div class="empty"><h3>${t("No tracked keywords yet")}</h3><p>${t("Add keywords and check them.")}${UI.tip("This tab reads those checks beside Search Console.")}</p><div class="ov-empty-act"><a class="btn btn-main" href="#keywords">${t("Open Keywords")}</a></div></div>`;
-    if (!c.checked) return `<div class="empty"><h3>${t("No rank checks yet")}</h3><p>${t("Press Refresh in Keywords.")}${UI.tip("This tab spends no credits of its own: it only reads what is saved.")}</p><div class="ov-empty-act"><a class="btn btn-main" href="#keywords">${t("Open Keywords")}</a></div></div>`;
-    const inChip = (chip, f) => !chip[2] || chip[2].includes(f.kind);
-    let chip = MIX_CHIPS.find(([id]) => id === IN.mixChip) || MIX_CHIPS[0];
-    const chips = `<div class="chips in-mix-chips" role="group" aria-label="${t("Filter findings")}">${MIX_CHIPS.map((x) => { const n = d.rows.filter((f) => inChip(x, f)).length; return n || x[0] === chip[0] ? `<button class="chip" data-in-mix="${x[0]}" aria-pressed="${x[0] === chip[0]}">${t(x[1])}<b>${num(n)}</b></button>` : ""; }).join("")}</div>`;
-    const many = !UI.siteIdPicked(), col = chip[3];
-    const found = d.rows.filter((f) => inChip(chip, f) && TP.matches(PAGES, f.query || "", kindName(f), reasonOf(f), many ? f.host : ""));
-    const head = `${mixIntro(d)}${chips}`;
-    if (!found.length) return `${head}<div class="empty"><p>${t(d.rows.length ? "No finding matches this search." : IN.status === "open" ? "Nothing here. Good news." : "Nothing here.")}</p></div>`;
+  /* The Rank and clicks filter of a tab: the findings from saved rank checks, with what each check saw beside Search Console. */
+  function mixTable(shown) {
+    const c = coverage();
+    const many = !UI.siteIdPicked();
+    const found = shown.filter((f) => TP.matches(PAGES, f.query || "", kindName(f), reasonOf(f), many ? f.host : ""));
+    const head = c?.tracked ? mixIntro(shown, c) : "";
+    if (!found.length) return `${head}<div class="empty"><p>${t(shown.length ? "No finding matches this search." : IN.status === "open" ? "Nothing here. Good news." : "Nothing here.")}</p></div>`;
     const rows = IN.sortDir === "asc" ? [...found].sort((a, b) => (a.at_stake || 0) - (b.at_stake || 0)) : found;
     const view = TP.view(PAGES, rows);
-    const colName = { above: "Who's above", moved: "Before", ai: "AI Overview", page: "Pages" }[col];
     const body = view.rows.map((f) => {
       const e = f.evidence || {};
       return `<tr class="ov-row" data-in-open="${f.id}" tabindex="0">
@@ -822,10 +903,10 @@
       ${countCell("Impressions", e.impressions)}${countCell("Clicks", e.clicks)}
       <td class="ov-n" data-label="${t("Search Console")}">${posBadge(e.position)}</td>
       <td class="ov-n" data-label="${t("Last check")}">${scrapedCell(e)}</td>
-      ${col ? `<td class="in-extra" data-label="${t(colName)}">${mixExtra(col, f)}</td>` : ""}
+      <td class="in-extra" data-label="${t("Who's above")}">${mixExtra(f)}</td>
       ${stakeCell(f)}${arrowCell()}</tr>`;
     }).join("");
-    return `${head}<div class="table-wrap ov-table in-table in-mix-table"><table class="data"><thead><tr><th scope="col">${t("Keyword")}</th><th class="ov-n in-opt" scope="col">${t("Impressions")}</th><th class="ov-n" scope="col">${t("Clicks")}</th><th class="ov-n" scope="col">${t("Search Console")}</th><th class="ov-n" scope="col">${t("Last check")}</th>${col ? `<th class="in-extra" scope="col">${t(colName)}</th>` : ""}${sortHead()}<th class="in-act-col" scope="col"><span class="sr">${t("Open")}</span></th></tr></thead><tbody>${body}</tbody></table></div>
+    return `${head}<div class="table-wrap ov-table in-table in-mix-table"><table class="data"><thead><tr><th scope="col">${t("Keyword")}</th><th class="ov-n in-opt" scope="col">${t("Impressions")}</th><th class="ov-n" scope="col">${t("Clicks")}</th><th class="ov-n" scope="col">${t("Search Console")}</th><th class="ov-n" scope="col">${t("Last check")}</th><th class="in-extra" scope="col">${t("Who's above")}</th>${sortHead()}<th class="in-act-col" scope="col"><span class="sr">${t("Open")}</span></th></tr></thead><tbody>${body}</tbody></table></div>
       ${TP.footer(PAGES, view, { noun: t(view.total === 1 ? "finding" : "findings") })}`;
   }
   function mixEvidence(f) {
@@ -1026,11 +1107,14 @@
     button.textContent = t("Following…");
     try {
       const site = f.site_id ?? UI.siteIdPicked();
+      let made = null;
       if (id) await window.COMP.api("PUT", `competitors/${id}/tracking`, { site_id: site, tracking: "on" });
-      else await window.COMP.api("POST", "competitors", { site_id: site, address: host });
+      else made = await window.COMP.api("POST", "competitors", { site_id: site, address: host });
       f.rivals = await window.COMP.api("POST", `insights/${f.rivals_from}/rivals`);
       drawRivals(f);
-      UI.toast(fill("Following {h}. Its page is read now.", { h: host }));
+      // An 11th competitor is kept but added switched off (tracking.MAX_READ): the server's words say so.
+      if (made?.tracking === "off" && made.message) UI.toast(`${host}: ${t(made.message)}`, { kind: "info" });
+      else UI.toast(fill("Following {h}. Its page is read now.", { h: host }));
       if (f.rivals?.status === "reading") setTimeout(() => loadRivals(f, 1), 3000);
     } catch (err) {
       UI.toast(t(err.message), { kind: "crit" });
@@ -1268,8 +1352,9 @@
       const hit = (sel) => e.target.closest?.(sel);
       let el;
       if ((el = hit("[data-in-fold]"))) { IN.fold = !IN.fold; UI.render({ keepScroll: true }); UI.$("[data-in-fold]")?.focus({ preventScroll: true }); return; }
-      if ((el = hit("[data-in-tab]"))) { IN.tab = el.dataset.inTab; resetAll(); UI.render({ keepScroll: true }); UI.$(`[data-in-tab="${IN.tab}"]`)?.focus({ preventScroll: true }); return; }
-      if ((el = hit("[data-in-mix]"))) { IN.mixChip = el.dataset.inMix; TP.reset(PAGES); UI.render({ keepScroll: true }); UI.$(`[data-in-mix="${IN.mixChip}"]`)?.focus({ preventScroll: true }); return; }
+      if ((el = hit("[data-in-tab]"))) { IN.tab = el.dataset.inTab; IN.filter = "all"; IN.small = false; resetAll(); UI.render({ keepScroll: true }); UI.$(`[data-in-tab="${IN.tab}"]`)?.focus({ preventScroll: true }); return; }
+      if ((el = hit("[data-in-filter]"))) { IN.filter = el.dataset.inFilter; resetAll(); UI.render({ keepScroll: true }); UI.$(`[data-in-filter="${IN.filter}"]`)?.focus({ preventScroll: true }); return; }
+      if (hit("[data-in-small]")) { IN.small = !IN.small; TP.reset(SMALLER); UI.render({ keepScroll: true }); UI.$("[data-in-small]")?.focus({ preventScroll: true }); return; }
       if (hit("[data-in-sort]")) { IN.sortDir = IN.sortDir === "asc" ? "desc" : "asc"; resetAll(); UI.render({ keepScroll: true }); UI.$("[data-in-sort]")?.focus({ preventScroll: true }); return; }
       if (hit("[data-in-search-clear]")) { TP.state(PAGES).q = ""; TP.reset(PAGES); UI.render({ keepScroll: true }); UI.$(`[data-tp-search][data-tp-key="${PAGES}"]`)?.focus({ preventScroll: true }); return; }
       if (hit("[data-in-retry]")) { forget(); if (window.SCREEN_DATA?.on()) window.SCREEN_DATA.forget("insights"); UI.render(); return; }
@@ -1317,6 +1402,7 @@
           if (undo) IN.gone.delete(id); else IN.gone.add(id); // simpler screens: off the open list at once (simplePage)
           forget();
           IN.cache.forEach((entry) => { if (entry.data?.rows) entry.data.rows = entry.data.rows.filter((r) => r.id !== id); }); // gone at once; the server's list follows
+          IN.smallCache.forEach((entry) => { if (entry.rows) entry.rows = entry.rows.filter((r) => r.id !== id); });
           UI.closePanel(); UI.render({ keepScroll: true });
           UI.toast(t(undo ? "Brought back" : "Hidden. Comes back if it doubles."), undo ? {} : { undo: async () => { await window.COMP.api("POST", `insights/${id}/dismiss`, { undo: true }); IN.gone.delete(id); forget(); UI.render({ keepScroll: true }); } });
         } catch (err) { UI.toast(err.message, { kind: "crit" }); }
@@ -1342,10 +1428,12 @@
       } catch (err) { error.hidden = false; error.textContent = t(err.message); }
     });
     document.addEventListener("change", (e) => {
-      if (e.target.matches?.("[data-in-status]")) { IN.status = e.target.value; resetAll(); UI.render({ keepScroll: true }); UI.$("[data-in-status]")?.focus({ preventScroll: true }); }
+      if (e.target.matches?.("[data-in-status]")) { IN.status = e.target.value; IN.small = false; resetAll(); UI.render({ keepScroll: true }); UI.$("[data-in-status]")?.focus({ preventScroll: true }); }
     });
     // A task made here, or a finding opened from Today (#insights/12), lands on the finding.
-    const fromAddress = () => { const m = location.hash.match(/^#insights\/(\d+)/); if (m && UI.state.route === "insights") setTimeout(() => openFinding(Number(m[1]), null), 50); };
+    // The address asked for, not the one on show: the app writes its own (#insights?site=…, no number) as soon as it has drawn.
+    const atStart = location.href;
+    const fromAddress = (e) => { const to = e?.newURL || atStart, m = to.slice(to.indexOf("#")).match(/^#insights\/(\d+)/); if (m) setTimeout(() => { if (UI.state.route === "insights") openFinding(Number(m[1]), null); }, 50); };
     addEventListener("hashchange", fromAddress);
     setTimeout(fromAddress, 300);
     addEventListener("seocc:task-saved", () => forget());
@@ -1354,7 +1442,7 @@
   window.SCREENS = window.SCREENS || {};
   window.SCREENS.insights = {
     init(helpers) {
-      UI = helpers; ({ t, esc, num, icon } = helpers); bind(); TP.on(PAGES, redraw); Object.values(BLOCK_KEYS).forEach((k) => TP.on(k, redraw));
+      UI = helpers; ({ t, esc, num, icon } = helpers); bind(); TP.on(PAGES, redraw); TP.on(SMALLER, redraw); Object.values(BLOCK_KEYS).forEach((k) => TP.on(k, redraw));
       // The first-view answers, for screen-data.js's warm-up and menu hover (simpler screens only; it reads site and tab then).
       window.SCREEN_DATA?.screen?.("insights", () => { const site = UI.siteIdPicked(); return [`insights?${query()}`, site ? `search/countries?site_id=${site}` : ""]; });
     },
@@ -1362,6 +1450,16 @@
   };
 
   const words = {
+    // Three tabs, filters inside them, and the smaller findings under each list (2026-12-24).
+    "Falling": "En baisse", "Can win": "À gagner",
+    "Pages and searches that lost clicks: the last 28 days vs the 28 before, and slow slides over weeks.": "Pages et recherches qui ont perdu des clics : 28 derniers jours vs les 28 précédents, et les lents reculs sur plusieurs semaines.",
+    "Searches and pages a small push would lift, biggest first.": "Recherches et pages qu'un petit effort ferait monter, les plus grosses d'abord.",
+    "Show {n} smaller findings": "Afficher {n} constats plus petits", "Hide {n} smaller findings": "Masquer {n} constats plus petits",
+    "Show 1 smaller finding": "Afficher 1 constat plus petit", "Hide 1 smaller finding": "Masquer 1 constat plus petit",
+    "Under 10 clicks a month, or information only. Open one to act on it like any other.": "Moins de 10 clics par mois, ou simple information. Ouvrez-en un pour agir comme sur les autres.",
+    "Nothing over 10 clicks a month here.": "Rien au-dessus de 10 clics par mois ici.", "a week": "par semaine",
+    "Clicks a month at stake on the open findings that lost clicks, in every tab. Smaller findings count too. Drops that could be chance are left out.": "Clics par mois en jeu sur les constats ouverts qui ont perdu des clics, dans tous les onglets. Les constats plus petits comptent aussi. Les baisses qui peuvent être dues au hasard ne sont pas comptées.",
+    "Clicks a month at stake on the open chances to win, in every tab, smaller findings too, not counting a query or page already counted as a loss.": "Clics par mois en jeu sur les occasions ouvertes, dans tous les onglets, constats plus petits compris, sans compter une requête ou une page déjà comptée comme perte.",
     "No site yet": "Pas encore de site", "Add a site and connect Search Console to get insights.": "Ajoutez un site et connectez la Search Console pour obtenir des analyses.",
     "No AI chosen yet, so nothing is sent. Pick one in Settings → AI.": "Aucune IA choisie : rien n'est envoyé. Choisissez-en une dans Réglages → IA.",
     "Add a site": "Ajouter un site", "Run": "Lancer", "What to do": "Que faire",

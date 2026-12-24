@@ -62,25 +62,29 @@ def final_day(last: date, fresh_from: date | None) -> date:
 COVERAGE = {"gsc_query": "gsc", "gsc_page": "gsc", "gsc_country": gsc.DIMS_SOURCE, "gsc_device": gsc.DIMS_SOURCE}
 
 
-def _first_day(scope: Scope, table: str) -> date | None:
+def _first_day(scope: Scope, table: str, read=None) -> date | None:
     """The first day stored for every site asked about that has any (the latest of their first days): before it, a
     period would be part empty for one of them. None: nothing stored.
 
     A day-by-day table also counts the days its own read covered (its coverage line), so a quiet day with no rows at all
     doesn't move its start. Never a covered day before the site's first daily total: Google had nothing then, so a read
-    of those days says nothing about the table (site 2: read from 2025-07-19, data from 2026-07-15)."""
+    of those days says nothing about the table (site 2: read from 2025-07-19, data from 2026-07-15).
+
+    `read`: history()'s own fetch, which asks each question once for its four tables (the daily firsts, and the coverage
+    line two tables share)."""
+    read = read or scope.fetch
     if table == "gsc_daily":
         sql = "SELECT MAX(f) d FROM (SELECT MIN(day) f FROM gsc_daily WHERE site_id IN :sites GROUP BY site_id) firsts"
         row = scope.fetch(sql)
         return row[0]["d"] if row else None
-    daily = {r["site_id"]: r["f"] for r in scope.fetch("SELECT site_id, MIN(day) f FROM gsc_daily WHERE site_id IN :sites GROUP BY site_id")}
+    daily = {r["site_id"]: r["f"] for r in read("SELECT site_id, MIN(day) f FROM gsc_daily WHERE site_id IN :sites GROUP BY site_id")}
     firsts: dict[int, date] = {}
     sources = (
         (f"SELECT site_id, MIN(day) f FROM {table} WHERE site_id IN :sites GROUP BY site_id", {}),
         ("SELECT site_id, MIN(day) f FROM coverage WHERE site_id IN :sites AND source = :c GROUP BY site_id", {"c": COVERAGE[table]}),
     )
     for sql, values in sources:
-        for r in scope.fetch(sql, **values):
+        for r in read(sql, **values):
             if r["f"] is not None:
                 firsts[r["site_id"]] = min(firsts.get(r["site_id"], r["f"]), r["f"])
     found = [max(day, daily[site]) if daily.get(site) else day for site, day in firsts.items()]
@@ -89,8 +93,16 @@ def _first_day(scope: Scope, table: str) -> date | None:
 
 def history(scope: Scope) -> dict[str, date | None]:
     """Where stored data starts, per table: "daily" (the totals) and each day-by-day table."""
+    asked: dict = {}
+
+    def read(sql: str, **values):
+        key = (sql, tuple(sorted(values.items())))
+        if key not in asked:
+            asked[key] = scope.fetch(sql, **values)
+        return asked[key]
+
     found = {"daily": _first_day(scope, "gsc_daily")}
-    found.update({dim: _first_day(scope, table) for dim, table in ROW_TABLES.items()})
+    found.update({dim: _first_day(scope, table, read) for dim, table in ROW_TABLES.items()})
     return found
 
 

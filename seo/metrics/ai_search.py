@@ -20,6 +20,7 @@ import re
 import unicodedata
 from collections import defaultdict
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 
 from sqlalchemy import bindparam, text
 
@@ -198,10 +199,13 @@ def _weeks(end: date, start: date) -> list[tuple[date, date]]:
 # ---- Clarity download: Copilot citations --------------------------------------------------------------------
 
 
-def _words(value: str) -> set[str]:
+@lru_cache(maxsize=16384)
+def _words(value: str) -> frozenset[str]:
+    """Remembered per text: each Copilot question is matched against every Search Console query of the site, so the same
+    query's words were worked out once per question (about 100,000 times for one answer, 2026-12-24)."""
     plain = unicodedata.normalize("NFKD", (value or "").lower())
     plain = "".join(c for c in plain if not unicodedata.combining(c))
-    return {w for w in re.findall(r"[a-z0-9]+", plain) if len(w) >= 3 and w not in _STOP}
+    return frozenset(w for w in re.findall(r"[a-z0-9]+", plain) if len(w) >= 3 and w not in _STOP)
 
 
 QUESTION_MAX_WORDS = 12  # a "question" longer than this is a chat message pasted in, not a search to win

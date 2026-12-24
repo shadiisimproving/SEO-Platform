@@ -1,6 +1,6 @@
 """Run after tests/ui/app_server.py has built the demo world: DB_NAME_TEST=<same>_test .venv/bin/python tests/ui/seed_keyword_fixes.py
 Extra checks for tests/ui/flow_keyword_fixes.cjs on the demo world (made-up .example sites only).
-one #2 -> out (coffee subscription), one out -> #7 (specialty coffee online), a 120-day-old Bright Data check with Bright Data
+one #2 -> out (coffee subscription), one out -> #7 (specialty coffee online), a 120-day-old Semscraper check with Semscraper
 as main tool (best coffee beans), Search Console's most shown page differing from the ranking page (how to brew coffee)."""
 import sys
 from pathlib import Path
@@ -26,12 +26,12 @@ def rows(mine_at, mine="https://site-one.example/x", depth=10):
 def save(k, tool, pos, mine="https://site-one.example/x", at=None):
     return store.save_check(engine, ids[k], "google", Answer(tool, "FR", 10, rows(pos, mine), "not_captured", [], 1), "refresh", at=at)
 
-connections.save_setting(engine, "main_tool", "Bright Data")
+connections.save_setting(engine, "main_tool", "Semscraper")
 save("coffee subscription", "SerpApi", 2, "https://site-one.example/subscription", at="2026-11-01 08:00:00")
 save("coffee subscription", "SerpApi", None)
 save("specialty coffee online", "SerpApi", None, at="2026-11-01 08:00:00")
 save("specialty coffee online", "SerpApi", 7, "https://site-one.example/shop")
-old = save("best coffee beans", "Bright Data", 4, "https://site-one.example/cafe-grains")
+old = save("best coffee beans", "Semscraper", 4, "https://site-one.example/cafe-grains")
 with engine.begin() as conn:
     conn.execute(text("UPDATE serp_checks SET checked_at = UTC_TIMESTAMP(3) - INTERVAL 120 DAY WHERE id = :i"), {"i": old})
 save("best coffee beans", "SerpApi", 5, "https://site-one.example/cafe-grains")

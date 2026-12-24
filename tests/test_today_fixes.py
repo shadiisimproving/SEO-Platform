@@ -260,3 +260,76 @@ def test_overview_for_one_page_counts_that_page_only(engine, site):
     assert one["totals"]["clicks"] == 14 and one["before"]["clicks"] == 70 and one["page"] == "https://mine.example/quote/"
     assert [p["clicks"] for p in one["series"]] == [2] * 7
     assert one["answer"]["kind"] == "down" and one["answer"]["drivers"] == []
+
+
+# ---- owner, 2026-12-24: Urgent first, other sites' Urgent rows, "Not checked yet", every row can be marked seen ------------
+
+def _second_site(engine, host="other.example"):
+    with engine.begin() as conn:
+        return conn.execute(text("INSERT INTO sites (host, start_url, kind) VALUES (:h, :u, 'own')"), {"h": host, "u": f"https://{host}/"}).lastrowid
+
+
+def test_urgent_rows_come_first_whatever_their_kind(engine, site):
+    """Health falling (Urgent, the last kind of loss) sat under warnings about clicks, in fourth place and, with enough
+    warnings, behind the "All N" button."""
+    _alert(engine, site, "health_drop", "crit", "mine.example: health fell from 97 to 69")
+    _alert(engine, site, "backlink_lost", "warn", "a backlink was lost")
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO backlinks (site_id, source_url, domain, status) VALUES (:s, 'https://gone.example/a', 'gone.example', 'lost')"), {"s": site})
+    _page_week(engine, site, "small", 100, 55)  # a warning about clicks, an earlier kind of loss than health
+    rows = today.today(engine, site)["todo"]
+    severities = [row["severity"] for row in rows]
+    assert rows[0]["kind"] == "health_drop"
+    assert severities == sorted(severities, key=lambda s: today.SEVERITY[s] if s == "crit" else 1), severities  # no Urgent row under another kind
+    assert {"backlink_lost", "page_drop"} <= {row["kind"] for row in rows[1:]}
+
+
+def test_leads_stay_first_among_rows_of_the_same_severity_and_loss(engine, site):
+    urgent = {"kind": "page_drop", "severity": "crit", "rank": today.LOSING_RESULTS, "stake": 900}
+    leads = {"kind": "leads_drop", "severity": "crit", "rank": today.LOSING_RESULTS}
+    down = {"kind": "uptime_down", "severity": "crit", "rank": today.LOSING_VISITORS}
+    warn_down = {"kind": "uptime_down", "severity": "warn", "rank": today.LOSING_VISITORS}
+    ordered = sorted([warn_down, urgent, leads, down], key=today._order)
+    assert ordered == [down, leads, urgent, warn_down]
+
+
+def test_another_sites_urgent_rows_show_while_one_site_is_open(engine, site):
+    """A second site's domain about to end showed nowhere while the first site was open."""
+    other = _second_site(engine)
+    _alert(engine, other, "domain_expiry", "warn", "other.example: the domain name expires on 27 Dec", {"days": 3})  # within 14 days: Urgent
+    _alert(engine, other, "backlink_lost", "warn", "other.example lost a backlink")  # a warning: stays on its own site
+    _alert(engine, site, "uptime_down", "crit", "mine.example is down", {"state": "down"})  # this site's own: in its list, not repeated
+    answer = today.today(engine, site)
+    assert [row["title"] for row in answer["other_urgent"]] == ["other.example: the domain name expires on 27 Dec"]
+    assert answer["other_urgent"][0]["host"] == "other.example" and answer["other_urgent"][0]["severity"] == "crit"
+    assert answer["other_urgent"][0]["reason"] == "may_go_offline"
+    assert "other.example: the domain name expires on 27 Dec" not in [row["title"] for row in answer["todo"]]
+    assert today.today(engine)["other_urgent"] == []  # All sites: every row is in the one list already
+    assert today.today(engine, other)["other_urgent"][0]["title"] == "mine.example is down"
+
+
+def test_checked_says_what_was_ever_looked_at(engine):
+    """A site nobody has read yet: nothing checked, so the screen can say "Not checked yet" and never "nothing found"."""
+    new = _second_site(engine, "new.example")
+    assert today.today(engine, new)["checked"] == {"anything": False, "rivals": False}
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO uptime_days (site_id, day, up_checks) VALUES (:s, UTC_DATE(), 1)"), {"s": new})
+        rival = conn.execute(text("INSERT INTO sites (host, start_url, kind) VALUES ('rival.example', 'https://rival.example/', 'competitor')")).lastrowid
+        conn.execute(text("INSERT INTO site_competitors (site_id, competitor_id) VALUES (:s, :c)"), {"s": new, "c": rival})
+    assert today.today(engine, new)["checked"] == {"anything": True, "rivals": False}
+    with engine.begin() as conn:
+        domain = conn.execute(text("INSERT INTO domains (host) VALUES ('rival.example')")).lastrowid
+        conn.execute(text("INSERT INTO pages (domain_id, url, url_hash, last_checked_at) VALUES (:d, 'https://rival.example/', :h, UTC_TIMESTAMP(3))"), {"d": domain, "h": common.digest("https://rival.example/")})
+    assert today.today(engine, new)["checked"] == {"anything": True, "rivals": True}
+
+
+def test_the_clarity_row_can_be_marked_as_seen(engine, site):
+    """Every to-do row has a Mark seen: Clarity's gap is no alert, so it goes by its own key, for a week."""
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO site_sources (site_id, source, secret, last_ok_at) VALUES (:s, 'clarity', 'x', UTC_TIMESTAMP(3) - INTERVAL 50 HOUR)"), {"s": site})
+    row = next(r for r in today.today(engine, site)["todo"] if r["kind"] == "clarity_gap")
+    assert row["seen_key"]
+    today.mark_drop_seen(engine, row["seen_key"])
+    assert not any(r["kind"] == "clarity_gap" for r in today.today(engine, site)["todo"])
+    today.mark_drop_seen(engine, row["seen_key"], seen=False)
+    assert any(r["kind"] == "clarity_gap" for r in today.today(engine, site)["todo"])

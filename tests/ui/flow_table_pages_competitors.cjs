@@ -4,6 +4,7 @@
 //   DB_NAME_TEST=seo_cc_b_test .venv/bin/python tests/ui/app_server.py --port 8281
 //   node tests/ui/flow_table_pages_competitors.cjs http://127.0.0.1:8281/ [summary|pairs|ai|check|profile|find]
 const { open } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const fs = require("fs");
 const path = require("path");
 const BASE = process.argv[2] || "http://127.0.0.1:8281/";
@@ -295,7 +296,7 @@ async function longer(page, pattern, change) {
     await openTab("list", { competitorId: rival.id });
     // The profile opens on its Changes tab since 2026-11-20: the keywords are one tab along.
     await page.waitForSelector('[data-pt-tab="keywords"]', { timeout: 15000 }).catch(() => {});
-    await page.click('[data-pt-tab="keywords"]').catch(() => {});
+    await openProfileTab(page, "keywords").catch(() => {});
     await page.waitForSelector("#cl-keywords", { timeout: 15000 }).catch(() => {});
     await page.evaluate(() => document.querySelector("#cl-keywords")?.scrollIntoView());
     const shared = await range("cl-kw");

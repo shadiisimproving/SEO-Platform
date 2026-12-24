@@ -1,4 +1,4 @@
-"""Collectors on a fake Google, Bing, Yandex, Clarity and PageSpeed. The real ones have not been called: no keys exist yet."""
+"""Collectors on a fake Google, Bing, Clarity and PageSpeed. The real ones have not been called: no keys exist yet."""
 from datetime import timedelta
 
 import httpx
@@ -358,16 +358,14 @@ def test_bing_keeps_the_newest_week_of_a_query(world):
         assert conn.execute(text("SELECT clicks FROM bing_daily")).scalar() == 4
 
 
-def test_yandex_pages_through_its_queries(world):
-    service.save_app_key(world.engine, "yandex", "ya-token-1234")
+def test_yandex_is_gone_and_a_stored_yandex_row_is_never_read(world):
+    # Owner, 2026-12-24: Yandex Webmaster was removed. Rows saved before stay in the database, unseen and never queued.
     with world.engine.begin() as conn:
         conn.execute(text("INSERT INTO site_sources (site_id, source) VALUES (:s, 'yandex')"), {"s": world.site})
-    world.answers["/v4/user/7/hosts"] = lambda request: httpx.Response(200, json={"count": 1, "queries": [{"query_text": "запрос", "indicators": {"TOTAL_SHOWS": 20, "TOTAL_CLICKS": 2, "AVG_SHOW_POSITION": 6.5}}]})
-    world.answers["/v4/user"] = httpx.Response(200, json={"user_id": 7})
-    others.collect_yandex(world.engine, world.site)
+    assert "yandex" not in service.SOURCES and "yandex" not in jobs.COLLECTORS and not hasattr(others, "collect_yandex")
+    assert all(row["source"] != "yandex" for row in service.site_sources(world.engine, world.site))
     with world.engine.connect() as conn:
-        assert conn.execute(text("SELECT query, shows, position FROM yandex_query")).all() == [("запрос", 20, 6.5)]
-    assert any("https:mine.example:443" in str(call.url) for call in world.calls)
+        assert conn.execute(text("SELECT COUNT(*) FROM site_sources WHERE source = 'yandex'")).scalar() == 1
 
 
 def test_pagespeed_prefers_real_visitors_and_works_with_no_key(world):

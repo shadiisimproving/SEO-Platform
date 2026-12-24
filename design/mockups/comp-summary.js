@@ -16,6 +16,9 @@
      Who is moving (all its filters) and Shared links. Each tab keeps its ids (#cs-keywords, #cs-moves, #cs-links), so a card
      or a link opens it. With the switch off, every function here draws exactly what it drew before. */
   const simple = () => Boolean(UI?.simple?.());
+  /* The new design: number cards sit over this screen (ocean-market.js), so a count they show isn't said again below
+     (2026-12-24, the owner: no number twice on the page). */
+  const cardsOnTop = () => simple() && Boolean(window.OceanMarket?.on?.());
   /* 2026-11-16, the owner's benchmark screenshot: competitors as cards down the left, their changes on the right, so the
      changes come first and a card is the competitor filter. The number cards and the Competitors table went. */
   const LOW = [["moves", "Changes"], ["keywords", "They beat you on"], ["links", "Shared links"]];
@@ -59,6 +62,7 @@
       const answer = window.SCREEN_DATA?.on?.() ? await window.SCREEN_DATA.get(path) : await COMP.api("GET", path);
       if (token !== S.token) return;
       S.list = new Map(answer.competitors.map((c) => [c.id, c]));
+      S.readLimit = answer.checked?.limit;
     } catch { if (token === S.token) S.list = new Map(); }
     paintSection("rivals");
     if (UI.$("#cs-keywords")) paintSection("keywords"); // its empty box depends on whether any competitor is On
@@ -92,7 +96,8 @@
     const open = t(c.all === 1 ? "Click to open." : "Click to open.");
     if (!watched) return plural(c.all, "{n} competitor, paused: set it to On to compare keywords.", "{n} competitors, all paused: set one to On to compare.");
     const first = c.off ? fill(watched === 1 ? "Watching 1 of {n} competitors." : "Watching {w} of {n} competitors.", { w: UI.num(watched), n: UI.num(c.all) }) : plural(c.all, "Watching {n} competitor.", "Watching {n} competitors.");
-    return `${first} ${c.on ? open : t("None tracked for keywords: set one to On.")}`;
+    const checked = S.site !== COMP.ALL && S.list && COMP.checkedText ? ` ${COMP.checkedText([...S.list.values()], S.readLimit)}` : ""; // the limit is per website
+    return `${first}${checked} ${c.on ? open : t("None tracked for keywords: set one to On.")}`;
   }
   /* For comp-list.js: Remove and its Undo need the row even when the list tab was never drawn. */
   COMP.summaryRival = (id) => { const r = allRivals().find((x) => x.id === id); const l = listRow(id); return r ? { ...r, source: l?.source, tracking: l?.tracking } : l; };
@@ -600,7 +605,7 @@
     const shown = sortList(picked, KW_SORTS[S.kwSort?.key] || (() => 0), S.kwSort), page = TP.view(PAGES.keywords, shown), rows = page.rows;
     const search = d.keywords.length >= FIND_FROM || TP.state(PAGES.keywords).q ? TP.search(PAGES.keywords, t("Search keywords")) : "";
     const choose = rivals.length > 1 ? `<label class="field"><span>${t("Competitor")}</span><select class="select" id="cs-kw-rival">
-        <option value="">${t("All competitors")} (${UI.num(searched.length)})</option>
+        <option value="">${t("All competitors")}${cardsOnTop() && !TP.state(PAGES.keywords).q ? "" : ` (${UI.num(searched.length)})`}</option>
         ${rivals.map((a) => `<option value="${esc(a.host)}" ${a.host === S.kwRival ? "selected" : ""}>${esc(a.display || a.host)} (${UI.num(countFor(a.host))})</option>`).join("")}
       </select></label>` : "";
     const tools = simple() ? `<div class="cp-tools cs-tools cs-panel-tools">${search}${choose}<span class="cs-tools-end" data-tt-slot></span></div>` : search || choose ? `<div class="cp-tools cs-tools">${search}${choose}</div>` : "";
@@ -888,7 +893,9 @@
     const shown = ofKind(S.mvKind, searched);
     const kinds = BENCH_KINDS.filter(([id]) => kindOf(id) && (id === "all" || id === S.mvKind || ofKind(id, searched).length));
     const engines = window.OceanMarket?.rankEngines?.(d) || ""; // Rankings names its search engine: "Rankings · DuckDuckGo"
-    const kindSeg = kinds.length < 2 ? "" : `<div class="seg cs-seg cs-kinds" role="group" aria-label="${attr("Filter the changes")}">${kinds.map(([id, label]) => `<button type="button" data-cs-mv-kind="${id}" aria-pressed="${S.mvKind === id}">${esc(t(label).split("|")[0])}${id === "rank" && engines ? ` · ${esc(engines)}` : ""}<span class="cs-seg-n tabular">${UI.num(ofKind(id, searched).length)}</span></button>`).join("")}</div>`;
+    // Under the number cards, the whole count is the Changes card's: All says it again only once a competitor or a search narrows it.
+    const narrowed = Boolean(S.mvRival || TP.state(PAGES.moves).q);
+    const kindSeg = kinds.length < 2 ? "" : `<div class="seg cs-seg cs-kinds" role="group" aria-label="${attr("Filter the changes")}">${kinds.map(([id, label]) => `<button type="button" data-cs-mv-kind="${id}" aria-pressed="${S.mvKind === id}">${esc(t(label).split("|")[0])}${id === "rank" && engines ? ` · ${esc(engines)}` : ""}${id === "all" && cardsOnTop() && !narrowed ? "" : `<span class="cs-seg-n tabular">${UI.num(ofKind(id, searched).length)}</span>`}</button>`).join("")}</div>`;
     const days = d.days || S.mvDays;
     const daySeg = `<div class="seg cs-seg cs-days" role="group" aria-label="${attr("Period")}">${BENCH_DAYS.map(([n, label]) => `<button type="button" data-cs-mv-days-btn="${n}" aria-pressed="${S.mvDays === n}">${esc(t(label))}</button>`).join("")}</div>`;
     const whoChip = pickedRival ? `<button type="button" class="cs-mv-who" data-cs-pick="${esc(pickedRival.id)}" data-cs-pick-host="${esc(pickedRival.host)}" aria-label="${attr(fill("Showing only {rival}: show all competitors", { rival: pickedRival.display || pickedRival.host }))}">${UI.siteLogo(pickedRival.host, 16)}<span dir="auto">${esc(pickedRival.display || pickedRival.host)}</span>${UI.icon("x")}</button>` : "";
@@ -897,7 +904,7 @@
        at their end, the sites not watched and the table's Filter (table-tools.js puts it in the slot named after the table). */
     const note = S.mvRival ? "" : movesNote(d); // the note names other sites: not while one is picked
     const finder = d.moves.length >= FIND_FROM || TP.state(PAGES.moves).q ? TP.search(PAGES.moves, t("Search pages, keywords, titles")) : "";
-    const head = `<div class="cs-mv-head"><h2 tabindex="-1">${esc(t(title))}${total ? `<span class="n-badge">${UI.num(total)}</span>` : ""}</h2>${whoChip}${note}${daySeg}</div>
+    const head = `<div class="cs-mv-head"><h2 tabindex="-1">${esc(t(title))}${total && !(cardsOnTop() && !narrowed) ? `<span class="n-badge">${UI.num(total)}</span>` : ""}</h2>${whoChip}${note}${daySeg}</div>
       <div class="cs-mv-bar">${finder}${kindSeg}<div class="cs-mv-end"></div></div>`;
     const search = ""; // the search box sits in the one toolbar line, before the kinds
     if (!d.moves.length) return `${head}${COMP.empty(t(days === 365 ? "Nothing in the past year" : "Nothing in this period"), t("Changes and moves show here as found."))}`;
@@ -1032,7 +1039,14 @@
     // 61 (domains linking to 2+ competitors) over a list of 322 (test walk 2026-11-23).
     const f = S.data.links?.funnel;
     const n = { keywords: S.data.keywords?.total, moves: S.data.moves?.total, links: f ? (f.good || 0) + (S.lnOld ? f.old || 0 : 0) : undefined };
-    return LOW.map(([part, label]) => `<button type="button" class="page-tab" role="tab" id="cs-low-${part}" data-cs-low="${part}" aria-controls="cs-${part}" aria-selected="${S.low === part}" tabindex="${S.low === part ? 0 : -1}">${esc(t(label))}${n[part] ? `<span class="n-badge">${UI.num(n[part])}</span>` : ""}</button>`).join("");
+    return LOW.map(([part, label]) => `<button type="button" class="page-tab" role="tab" id="cs-low-${part}" data-cs-low="${part}" aria-controls="cs-${part}" aria-selected="${S.low === part}" tabindex="${S.low === part ? 0 : -1}">${esc(t(label))}${n[part] && !cardsOnTop() ? `<span class="n-badge">${UI.num(n[part])}</span>` : ""}</button>`).join("");
+  }
+  /* Page vs page and the competitor notes were tabs of this screen: in the new design they are two buttons at the end of
+     the switch's line. They work on one site, like the tabs did, so All my sites doesn't show them. */
+  function lowActsHtml() {
+    if (!cardsOnTop() || S.site === COMP.ALL) return "";
+    const go = (id, ic, label, tip) => (COMP.tabs.some((x) => x.id === id) ? `<button type="button" class="btn btn-small" data-comp-tab="${id}" data-tip="${attr(tip)}">${UI.icon(ic)}${t(label)}</button>` : "");
+    return `<div class="cs-low-acts">${go("pairs", "columns-3", "Page vs page", "Your pages against theirs, side by side")}${go("notes", "pencil", "Competitor notes", "Notes on a competitor, a page, or all of them")}</div>`;
   }
   function showLow(part, { focus = true, scroll = false } = {}) {
     S.low = part;
@@ -1074,7 +1088,7 @@
     if (!l) return;
     const name = l.display || l.host;
     UI.popover(button, `<div class="cs-menu" role="menu" aria-label="${esc(fill("More for {rival}", { rival: name }))}">
-      <p class="cs-menu-lab">${t("Tracking")}</p>${COMP.trackingSwitch?.({ ...l, tracking: l.tracking || "on" }) ?? ""}
+      <p class="cs-menu-lab">${t("Tracking")} ${S.list ? COMP.checkedWords?.([...S.list.values()], S.readLimit) ?? "" : ""}</p>${COMP.trackingSwitch?.({ ...l, tracking: l.tracking || "on" }) ?? ""}
       <p class="cs-menu-help small sec">${esc(t({ on: "Keywords, pages and links: everything.", pages: "No keyword numbers; pages still read and links still count.", off: "Paused: no keyword numbers, no page reads. Stays in your list." }[l.tracking || "on"]))}</p>
       <button type="button" class="cs-menu-item" role="menuitem" data-cl-remove="${id}">${UI.icon("trash-2")}${t("Remove")}</button>
     </div>`, "cs-menu-pop");
@@ -1141,7 +1155,7 @@
         return `${oceanTop}<div class="cs-bench${S.slim ? " cs-bench-slim" : ""}">
           <section class="cs-section cs-rivals-side" id="cs-rivals" aria-label="${attr("Competitors")}">${SECTION.rivals()}</section>
           <section class="cs-lower" id="cs-lower" aria-label="${attr("More about your competitors")}">
-            <div class="cs-low-tabs" id="cs-low-tabs" role="tablist" aria-label="${attr("More about your competitors")}">${lowTabsHtml()}</div>
+            <div class="cs-low-row"><div class="cs-low-tabs" id="cs-low-tabs" role="tablist" aria-label="${attr("More about your competitors")}">${lowTabsHtml()}</div>${lowActsHtml()}</div>
             ${LOW.map(([part]) => `<div class="card cs-section cs-low-panel" id="cs-${part}" role="tabpanel" aria-labelledby="cs-low-${part}" ${S.low === part ? "" : "hidden"}>${SECTION[part]()}</div>`).join("")}
           </section>
         </div>`;
@@ -1343,6 +1357,9 @@
       }
     });
   }
+
+  // The new design's two buttons beside the switch (24 Dec).
+  Object.assign(window.FR, { "Competitor notes": "Notes sur les concurrents", "Notes on a competitor, a page, or all of them": "Des notes sur un concurrent, une page, ou tous" });
 
   Object.assign(window.FR, {
     "On pages that compete with yours": "Sur les pages en concurrence avec les vôtres", "On their other pages": "Sur leurs autres pages", "Small edits": "Petites modifications", "Home page": "Page d'accueil", "Keywords where they beat you": "Mots-clés où ils vous devancent", "None": "Aucun", "of {n}": "sur {n}", "Rising": "En hausse", "Falling": "En baisse", "Steady": "Stable", "Text rewritten": "Texte réécrit", "Small text edit": "Petite retouche du texte", "Last seen {when}": "Vu {when}",

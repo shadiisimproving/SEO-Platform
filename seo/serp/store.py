@@ -22,7 +22,7 @@ from seo.links.urls import host_key, normalize_url
 from seo.serp.connections import ENGINE_ORDER
 from seo.serp.tools import Answer
 
-_SHOWN = "t.engine IN (" + ", ".join(f"'{name}'" for name in ENGINE_ORDER) + ")"  # never an engine the app dropped (DuckDuckGo)
+_SHOWN = "t.engine IN (" + ", ".join(f"'{name}'" for name in ENGINE_ORDER) + ")"  # never an engine the app dropped (DuckDuckGo, Yandex)
 
 _SPACE = re.compile(r"\s+")
 # Control characters, and the invisible marks a copy and paste brings along. They'd split one keyword into two.
@@ -30,9 +30,15 @@ _INVISIBLE = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b\u200e\u200f\ufeff
 _ESCAPE = re.compile(r"%[0-9a-f]{2}", re.IGNORECASE)
 
 
+@lru_cache(maxsize=16384)
+def _clean(value: str) -> str:
+    return _SPACE.sub(" ", _INVISIBLE.sub("", unicodedata.normalize("NFKC", value))).strip()
+
+
 def clean_keyword(value: str) -> str:
-    """Same keyword whatever the spacing or width of its characters. Case stays as typed for display."""
-    return _SPACE.sub(" ", _INVISIBLE.sub("", unicodedata.normalize("NFKC", value or ""))).strip()
+    """Same keyword whatever the spacing or width of its characters. Case stays as typed for display.
+    Remembered per text (as keyword_key below): a text always cleans to the same thing."""
+    return _clean(value or "")
 
 
 _LIGATURES = str.maketrans({"œ": "oe", "æ": "ae"})
@@ -49,6 +55,13 @@ def keyword_key(value: str) -> str:
     """For matching only: cleaned, any case, any Latin accent ("Café en grains" = "cafe en grains" = "CAFÉ EN GRAINS").
     Never the keyword's identity: Google ranks "créer société dubai" and "creer societe dubai" differently (live checks,
     2026-11-17), so each spelling the owner tracks stays its own keyword with its own history (keyword_hash)."""
+    return _key(value or "")
+
+
+@lru_cache(maxsize=16384)
+def _key(value: str) -> str:
+    # Remembered per text: Keywords matches every tracked keyword against every query Search Console sent (about 270,000
+    # calls for one list on 2026-12-24, 2.7 of its 3.4 seconds), and the same few thousand texts come back each time.
     folded = unicodedata.normalize("NFC", clean_keyword(value).casefold())
     return "".join(_latin_bare(ch) for ch in folded).translate(_LIGATURES)
 
@@ -640,7 +653,7 @@ def latest_checks(engine: Engine, site_id: int, engine_name: str | None = None) 
 
 def latest_ai_checks(engine: Engine, site_id: int) -> list[Check]:
     """Per keyword, the newest usable Google check that really looked for an AI Overview (ai_state present or absent), from
-    the keyword's own country. Tools that can't see AI Overviews (Searlo, HasData, Bright Data) never answer here, so a newer
+    the keyword's own country. Tools that can't see AI Overviews (the browser backup, the removed spare tools) never answer here, so a newer
     check from one of them can't turn a seen overview into "not captured" (analytics review W4)."""
     from seo.serp.tools import counts_for_keyword
 

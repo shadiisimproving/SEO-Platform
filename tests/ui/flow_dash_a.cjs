@@ -19,7 +19,7 @@ const settle = (page) => page.waitForFunction(() => !document.querySelector(".da
   await page.click('#sidebar [data-area="traffic"]');
   await page.waitForFunction(() => location.hash.startsWith("#traffic-dash"));
   await page.waitForSelector('.dash-page[data-dash="traffic"]');
-  assert.deepStrictEqual(await tabs(), ["*Dashboard", "Channels", "Leads"]);
+  assert.deepStrictEqual(await tabs(), [], "Traffic is one screen since the menu of 2026-12-24: no tab row");
   await settle(page);
   await page.waitForSelector('.dash-page [data-card="visits"], .dash-page .empty', { timeout: 30000 });
   console.log("traffic blocks:", (await page.$$eval(".dash-page h2, .dash-page h3", (els) => els.map((e) => e.textContent.trim()))).join(" | "));

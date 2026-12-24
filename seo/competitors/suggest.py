@@ -7,12 +7,14 @@ and a dismissed domain stays dismissed whatever new data says.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 from sqlalchemy import Engine, text
 
 from seo.backlinks import logos
 from seo.backlinks.cleaner import hostname, root_domain
 from seo.core.errors import Conflict, NotFound, Refused
+from seo.competitors import tracking
 from seo.competitors.keywords import _iso, latest_run, require_own
 from seo.links import service as sites
 from seo.serp import store
@@ -46,8 +48,10 @@ def looks_like_platform(domain: str) -> str | None:
     return None
 
 
+@lru_cache(maxsize=8192)
 def domain_of(host: str) -> str:
-    """The root domain, in the spelling search results are stored in."""
+    """The root domain, in the spelling search results are stored in. Remembered per host: Link gaps asks it once per
+    linking domain and competitor, 8,700 times for the same 24 hosts on All sites (2026-12-24)."""
     ascii_host = store.to_ascii_host(host)
     return root_domain(ascii_host) or ascii_host
 
@@ -223,14 +227,18 @@ def add_competitor(engine: Engine, site_id: int, address: str, source: str = "ma
     with engine.begin() as conn:
         if conn.execute(text("SELECT 1 FROM site_competitors WHERE site_id = :s AND competitor_id = :c"), {"s": site_id, "c": competitor_id}).first():
             raise Conflict(f"{store.to_display_host(host)} is already one of this website's competitors.")
-        conn.execute(text("INSERT INTO site_competitors (site_id, competitor_id, source) VALUES (:s, :c, :o)"), {"s": site_id, "c": competitor_id, "o": source})
+        # Every competitor is kept, and at most tracking.MAX_READ per site are read: one more is added switched off.
+        level = tracking.OFF if tracking.read_count(conn, site_id, lock=True) >= tracking.MAX_READ else tracking.ON
+        conn.execute(text("INSERT INTO site_competitors (site_id, competitor_id, source, tracking) VALUES (:s, :c, :o, :t)"), {"s": site_id, "c": competitor_id, "o": source, "t": level})
         conn.execute(text("DELETE FROM competitor_dismissals WHERE site_id = :s AND domain = :d"), {"s": site_id, "d": domain_of(host)})
-    queue_crawl(engine, competitor_id)
     logos.queue_for(engine, [domain_of(host)])
+    if level == tracking.OFF:  # nothing of it is read or counted until it's switched on
+        return {"id": competitor_id, "host": host, "source": source, "tracking": level, "message": tracking.ADDED_OFF_TEXT}
+    queue_crawl(engine, competitor_id)
     queue_history(engine, host, site_id)
     if refresh_pairs:
         pairs.refresh_auto_pairs(engine, site_id)
-    return {"id": competitor_id, "host": host, "source": source}
+    return {"id": competitor_id, "host": host, "source": source, "tracking": level}
 
 
 MANY_AT_MOST = 200

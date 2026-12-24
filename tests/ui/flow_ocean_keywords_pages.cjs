@@ -43,7 +43,7 @@ async function waitFor(page, sel, ms = 20000) { try { await page.waitForSelector
   await page.screenshot({ path: `${shots}/ocean-pages.png` });
 
   // Content: its own screen, with the new top on All pages once it has pages.
-  await go(`#content${q}`);
+  await go(`#content${q}${q ? "&" : "?"}tab=pages`); // All pages: the Content tracker is the first tab since the menu of 2026-12-24
   await page.waitForTimeout(2500);
   const pagesRows = await count(page, "table.data tbody tr");
   check(pagesRows === 0 || await has(page, ".okp-content-top"), `Content: the new top on All pages (${pagesRows} rows)`);

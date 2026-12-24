@@ -30,6 +30,18 @@
   window.ICONS["eye-off"] = window.ICONS["eye-off"] || '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>';
 
   COMP.trackingOf = (c) => c?.tracking || "on";
+  /* Every competitor is kept; at most this many per site have their pages read (On or Pages only). The list API says
+     the number (checked.limit, seo/competitors/tracking.py MAX_READ). "10 of 10 checked." beside the list's count. */
+  COMP.readLimit = 10;
+  COMP.checkedText = (rows, limit) => {
+    if (limit) COMP.readLimit = limit;
+    const n = (rows || []).filter((c) => COMP.trackingOf(c) !== "off").length;
+    return fill("{n} of {max} checked.", { n: UI().num(n), max: UI().num(COMP.readLimit) });
+  };
+  COMP.checkedWords = (rows, limit) => {
+    if (!rows) return "";
+    return `<span class="ct-checked" data-tip="${attr("Pages are read for at most this many competitors per website. The others stay in your list, switched off.")}" tabindex="0">${esc(COMP.checkedText(rows, limit))}</span>`;
+  };
 
   COMP.trackingSwitch = (c) => {
     if (!c || c.id === undefined) return "";
@@ -121,6 +133,11 @@
     [SHORT.off]: "Le suivi est désactivé : les chiffres de mots-clés sont masqués et les pages ne sont pas lues.",
     "Paused": "En pause", "Not tracked for keywords.": "Pas suivi pour les mots-clés.",
     "Tracking is on, pages or off.": "Le suivi est activé, pages seulement ou désactivé.",
+    "{n} of {max} checked.": "{n} sur {max} vérifiés.",
+    "Pages are read for at most this many competitors per website. The others stay in your list, switched off.": "Les pages sont lues pour ce nombre de concurrents au plus par site. Les autres restent dans votre liste, désactivés.",
+    "This website already has 10 competitors checked. Switch another one off first.": "Ce site a déjà 10 concurrents vérifiés. Désactivez-en un autre d'abord.",
+    "Added, switched off: this website already has 10 competitors checked. Switch one off to check this one.": "Ajouté, désactivé : ce site a déjà 10 concurrents vérifiés. Désactivez-en un pour vérifier celui-ci.",
+    "{n} was added switched off: 10 are already checked.": "{n} ajouté désactivé : 10 sont déjà vérifiés.", "{n} were added switched off: 10 are already checked.": "{n} ajoutés désactivés : 10 sont déjà vérifiés.",
     "Tracking is off, so its pages aren't read. Set it to On or Pages only first.": "Le suivi est désactivé : ses pages ne sont pas lues. Passez-le d'abord sur Activé ou Pages seulement.",
   });
 })();

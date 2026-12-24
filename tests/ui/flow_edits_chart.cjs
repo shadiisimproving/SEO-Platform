@@ -1,6 +1,7 @@
 // The Activity tab: new pages and edits as two separate charts, each with its own hover label. Made-up sites only.
 // Run against the demo world: DB_NAME_TEST=test_x_test .venv/bin/python tests/ui/app_server.py --port 8231
 const { open } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const fs = require("fs");
 const path = require("path");
 const BASE = process.argv[2] || "http://127.0.0.1:8231/";
@@ -16,7 +17,7 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   const rival = { id: Number(process.argv[3] || 4) }; // rival-one.example in the demo world
   await page.goto("about:blank"); await page.goto(BASE + "#competitors/list"); await settle();
   await page.click(`[data-cs-open="${rival.id}"]`); await settle();
-  await page.click(`[data-pt-tab="activity"]`); await page.waitForTimeout(500);
+  await openProfileTab(page, "activity"); await page.waitForTimeout(500);
 
   const pages = page.locator("section.card", { hasText: "How fast they publish" });
   const edits = page.locator("section.card", { hasText: "How often they edit" });

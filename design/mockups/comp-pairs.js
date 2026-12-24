@@ -817,6 +817,8 @@
   COMP.pairShown = () => (COMP.tab !== "pairs" ? null : tab.openPairId ?? S.loadingPair ?? (S.view === "detail" ? S.detail?.id : null));
   /* The pair open inside a profile's Page vs page, for its address (comp-profile-tabs.js), and opening one there. */
   COMP.embedPairShown = () => (COMP.embedded("pairs") ? tab.openPairId ?? S.loadingPair ?? (S.view === "detail" ? S.detail?.id : null) : null);
+  /* A competitor's profile opens this view on that competitor (comp-list.js, the Page vs page button). */
+  COMP.pairsAgainst = (id) => { S.want = String(id); };
   COMP.showPair = (id) => {
     if (id) tab.openPairId = id;
     else if (S.view === "detail") { S.view = "list"; S.detail = null; }
@@ -880,6 +882,7 @@
         S.filter = e.target.value;
         TP.reset(PAGES);
         COMP.paintTab(tab);
+        UI.syncUrl?.();
         UI.$("#cp-filter")?.focus();
         return;
       }
@@ -923,6 +926,9 @@
   // ---- the tab ----------------------------------------------------------------------------------
   const tab = {
     id: "pairs", order: 30, label: "Page vs page", icon: "columns-3",
+    /* Which competitor the list is narrowed to, in the address (#competitors/pairs?site=…&against=4): a reload keeps it. */
+    address: () => (!fixed() && S.view !== "detail" ? { against: (S.want ?? S.filter) || undefined } : {}),
+    fromAddress(q) { const id = (q.get("against") || "").replace(/\D/g, ""); if (id && id !== S.filter) S.want = id; },
     init(helpers) {
       UI = helpers; bind();
       TP.on(PAGES, () => COMP.paintTab(tab)); // another page, another size or a search; the helper keeps the focus
@@ -935,6 +941,9 @@
         S.site = siteId; S.rival = rival; S.view = "list"; S.detail = null; S.filter = rival === null ? "" : String(rival); S.verdict = null; S.rereading = null; S.readWaiting = false; S.sort = null;
         [PAGES, KW_PAGES].forEach((key) => { TP.state(key).q = ""; TP.reset(key); });
       }
+      // Asked for one competitor (a profile's Page vs page button, or the address): the list opens narrowed to it.
+      if (S.want && rival === null) { if (S.want !== S.filter) { S.filter = S.want; S.verdict = null; TP.reset(PAGES); } }
+      S.want = null;
       S.server = await COMP.isServer(); // the plain-file sample has no per-competitor answer: the list is narrowed here instead
       resetWatch();
       const openId = tab.openPairId;

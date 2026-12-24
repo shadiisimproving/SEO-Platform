@@ -1,19 +1,18 @@
-/* Backlinks → Bought links and Boost URL (plan-seo-command-center-mickaz-features-and-ai-brand.md, steps 3-4).
+/* Backlinks → Bought links (plan-seo-command-center-mickaz-features-and-ai-brand.md, step 3).
 
    Bought links: the links paid for, one card per keyword they were bought for, answer first: billed of the overall budget,
    what they really cost, how many. A card opens its links: day placed, site, status, anchor, billed / real cost, and the
    keyword's Search Console position 28 days before → 28 days after (seo/backlinks/bought.py). Edit opens the usual
    backlink form; Duplicate opens it filled in but for the source page; Delete asks first, like the Done list.
 
-   Boost URL: traffic sent to one of my pages on purpose (seo/backlinks/boosts.py), each with its visits during against
-   before, and its keywords' positions before → after. It shows as a band on the keyword charts.
+   Boost URL was removed (owner, 2026-12-24): the boosts logged before stay in the database.
 
-   mockup.js draws the section tabs and calls BoughtLinks.body() / boostBody(); this file fetches and draws the rest. */
+   mockup.js draws the section tabs and calls BoughtLinks.body(); this file fetches and draws the rest. */
 (function () {
   const fr = {
-    "Bought links": "Liens achetés", "Boost URL": "Booster une URL", "Billed": "Facturé", "Real cost": "Coût réel", "What you were billed": "Ce qu'on vous a facturé",
-    "Pick a site to see its bought links.": "Choisissez un site pour voir ses liens achetés.", "Pick a site to see its boosts.": "Choisissez un site pour voir ses boosts.",
-    "Couldn't load the bought links.": "Impossible de charger les liens achetés.", "Couldn't load the boosts.": "Impossible de charger les boosts.",
+    "Bought links": "Liens achetés", "Billed": "Facturé", "Real cost": "Coût réel", "What you were billed": "Ce qu'on vous a facturé",
+    "Pick a site to see its bought links.": "Choisissez un site pour voir ses liens achetés.",
+    "Couldn't load the bought links.": "Impossible de charger les liens achetés.",
     "of {total}": "sur {total}", "links": "liens", "1 link": "1 lien", "{n} links": "{n} liens", "Set an overall budget": "Définir un budget global", "Overall budget": "Budget global", "Change": "Modifier",
     "No prices yet: Edit a link to add what you were billed and what it really cost.": "Pas encore de prix : modifiez un lien pour ajouter le montant facturé et le coût réel.",
     "Position: Search Console, 28 days before each link against 28 days after. Correlation, not proof.": "Position : Search Console, 28 jours avant chaque lien contre 28 jours après. Corrélation, pas preuve.",
@@ -22,17 +21,15 @@
     "No date": "Sans date", "first link → now": "premier lien → maintenant", "Pending": "En attente", "No bought links yet": "Pas encore de liens achetés",
     "Links you log in Done, with a keyword, show here with what they cost and what they did.": "Les liens notés dans Fait, avec un mot-clé, s'affichent ici avec leur coût et leur effet.",
     "Save": "Enregistrer", "Cancel": "Annuler", "Currency": "Devise", "Saved": "Enregistré", "Delete this backlink?": "Supprimer ce backlink ?",
-    "Add a boost": "Ajouter un boost", "Edit boost": "Modifier le boost", "Traffic sent to one of your pages on purpose: ads, social, a newsletter, a traffic service. It shows as a band on the keyword charts.": "Du trafic envoyé exprès vers une de vos pages : pub, réseaux sociaux, newsletter, service de trafic. Il s'affiche en bande sur les courbes des mots-clés.",
-    "No boosts yet": "Pas encore de boost", "Log each time you send traffic to a page, to see what it did.": "Notez chaque envoi de trafic vers une page pour voir ce qu'il a donné.",
-    "Page": "Page", "Keywords": "Mots-clés", "One per line": "Un par ligne", "Start": "Début", "End": "Fin", "Leave empty while it runs": "Laisser vide tant qu'il tourne", "Source": "Source", "Note": "Note",
-    "ads": "publicité", "social": "réseaux sociaux", "newsletter": "newsletter", "traffic service": "service de trafic", "other": "autre", "running": "en cours",
-    "Visits": "Visites", "during": "pendant", "the same days before": "les mêmes jours avant", "No Google Analytics for this page yet.": "Pas encore de Google Analytics pour cette page.",
-    "Delete this boost?": "Supprimer ce boost ?", "Boost deleted": "Boost supprimé", "Boost saved": "Boost enregistré", "Needs a start day and a page.": "Il faut un jour de début et une page.",
+    // Plain words other screens may also read from the shared dictionary.
+    "Page": "Page", "Keywords": "Mots-clés", "One per line": "Un par ligne", "Start": "Début", "End": "Fin", "Source": "Source", "Note": "Note",
+    "ads": "publicité", "social": "réseaux sociaux", "newsletter": "newsletter", "other": "autre", "running": "en cours",
+    "Visits": "Visites", "during": "pendant",
     "waiting": "en attente", "{n} pending": "{n} en attente",
   };
   Object.keys(fr).forEach((k) => { if (window.FR && window.FR[k] === undefined) window.FR[k] = fr[k]; });
 
-  const B = { data: {}, boosts: {}, open: new Set() };
+  const B = { data: {}, open: new Set() };
   const UIx = () => window.UI;
   const t = (w) => UIx().t(w), esc = (s) => UIx().esc(s), icon = (n, c) => UIx().icon(n, c), num = (n) => UIx().num(n), dec = (n) => UIx().dec(n);
   const api = (...a) => window.COMP.api(...a);
@@ -51,13 +48,11 @@
   // Edits, deletes and imports change window.BACKLINKS: the same links drawn again ask the server again.
   const linksStamp = () => (window.BACKLINKS || []).map((b) => `${b.serverId}|${b.status}|${b.placed}|${b.keyword}|${b.cost}|${b.billed}`).join(";");
 
-  function load(kind, siteId) {
-    const store = kind === "bought" ? B.data : B.boosts;
-    const stamp = kind === "bought" ? linksStamp() : B.boostStamp || 0;
-    const key = `${siteId}|${stamp}`;
+  function load(siteId) {
+    const store = B.data, key = `${siteId}|${linksStamp()}`;
     if (!store[key]) {
       store[key] = "loading";
-      api("GET", `backlinks/${kind === "bought" ? "bought" : "boosts"}?site_id=${siteId}`)
+      api("GET", `backlinks/bought?site_id=${siteId}`)
         .then((answer) => { store[key] = answer; redraw(); })
         .catch((err) => { store[key] = { error: err.message || "error" }; redraw(); });
     }
@@ -78,7 +73,7 @@
   function body() {
     const siteId = UIx().siteIdPicked?.();
     if (!siteId) return `<div class="table-wrap"><div class="empty"><h3>${t("Bought links")}</h3><p>${t("Pick a site to see its bought links.")}</p></div></div>`;
-    const d = load("bought", siteId);
+    const d = load(siteId);
     if (d === "loading") return UIx().skeleton ? UIx().skeleton("page", { tiles: 3, chart: false, rows: 4 }) : `<p class="muted">${t("Loading…")}</p>`;
     if (d.error) return UIx().failCard(d.error, { title: "Couldn't load the bought links.", onRetry: () => { B.data = {}; redraw(); } });
     if (!d.cards.length) return `<div class="table-wrap"><div class="empty"><h3>${t("No bought links yet")}</h3><p>${t("Links you log in Done, with a keyword, show here with what they cost and what they did.")}</p></div></div>`;
@@ -157,75 +152,6 @@
     }
   }
 
-  /* ---- Boost URL ----------------------------------------------------------------------------------------------------------- */
-  function boostResult(b) {
-    const v = b.result.visits;
-    const visits = v ? (() => { const pct = v.before ? Math.round(((v.during - v.before) / v.before) * 100) : null; return `<span class="bst-fact"><span class="bgt-label">${t("Visits")}</span><span class="tabular">${num(v.during)}</span> <span class="muted small">${t("during")} · ${num(v.before)} ${t("the same days before")}</span>${pct !== null ? ` <span class="kwb-mv ${pct >= 0 ? "up" : "down"}">${pct >= 0 ? "+" : "−"}${Math.abs(pct)}%</span>` : ""}</span>`; })()
-      : `<span class="small muted">${t("No Google Analytics for this page yet.")}</span>`;
-    const pos = b.result.positions.map((p) => `<li><span dir="auto">${window.KeywordLink ? window.KeywordLink.html(p.keyword) : esc(p.keyword)}</span> ${effectCell(p)}</li>`).join("");
-    return `${visits}${pos ? `<ul class="bst-kws">${pos}</ul>` : ""}`;
-  }
-  function boostBody() {
-    const siteId = UIx().siteIdPicked?.();
-    const intro = `<div class="bst-intro"><p class="small muted">${t("Traffic sent to one of your pages on purpose: ads, social, a newsletter, a traffic service. It shows as a band on the keyword charts.")}</p>${siteId ? `<button type="button" class="btn btn-main" data-bst-add>${icon("plus")}${t("Add a boost")}</button>` : ""}</div>`;
-    if (!siteId) return `${intro}<div class="table-wrap"><div class="empty"><h3>${t("Boost URL")}</h3><p>${t("Pick a site to see its boosts.")}</p></div></div>`;
-    const d = load("boost", siteId);
-    if (d === "loading") return intro + (UIx().skeleton ? UIx().skeleton("page", { tiles: 0, chart: false, rows: 3 }) : "");
-    if (d.error) return intro + UIx().failCard(d.error, { title: "Couldn't load the boosts.", onRetry: () => { B.boosts = {}; redraw(); } });
-    B.sources = d.sources;
-    if (!d.boosts.length) return `${intro}<div class="table-wrap"><div class="empty"><h3>${t("No boosts yet")}</h3><p>${t("Log each time you send traffic to a page, to see what it did.")}</p><button type="button" class="btn btn-main" data-bst-add>${icon("plus")}${t("Add a boost")}</button></div></div>`;
-    B.boostList = d.boosts;
-    const rows = d.boosts.map((b) => `<li class="bst-row card">
-      <div class="bst-main">
-        <div class="bst-url">${window.PageLink ? window.PageLink.html(b.url) : esc(b.url)}</div>
-        <div class="small muted">${esc(fmt(b.started))} – ${b.ended ? esc(fmt(b.ended)) : `<b>${t("running")}</b>`}${b.source ? ` · ${esc(t(b.source))}` : ""}${b.billed !== null || b.cost !== null ? ` · ${money(b.billed, b.currency)} <span class="muted">/ ${money(b.cost, b.currency)}</span>` : ""}</div>
-        ${b.note ? `<p class="small bst-note" dir="auto">${esc(b.note)}</p>` : ""}
-      </div>
-      <div class="bst-res">${boostResult(b)}</div>
-      <div class="bst-acts"><button type="button" class="btn btn-small" data-bst-edit="${b.id}">${t("Edit")}</button><button type="button" class="btn btn-small" data-bst-dup="${b.id}">${t("Duplicate")}</button><button type="button" class="icon-btn danger" data-bst-del="${b.id}" aria-label="${esc(`${t("Delete")}: ${b.url}`)}" data-tip="${esc(t("Delete"))}">${icon("trash-2")}</button></div>
-    </li>`).join("");
-    return `${intro}<ul class="bst-list">${rows}</ul>`;
-  }
-  function boostPanel(from, editing, opener) {
-    const siteId = UIx().siteIdPicked?.(), host = UIx().siteHostPicked?.() || "";
-    const v = (k) => esc(from?.[k] ?? "");
-    const sources = B.sources || ["ads", "social", "newsletter", "traffic service", "other"];
-    const today = new Date().toISOString().slice(0, 10);
-    UIx().openPanel(`${UIx().panelHead(t(editing ? "Edit boost" : "Add a boost"), esc(host))}
-      <form class="panel-body" id="bst-form" data-edit="${editing ? from.id : ""}" novalidate>
-        <label class="field"><span>${t("Page")} <span class="req">*</span></span><input class="input mono" id="bst-url" type="url" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="https://${esc(host)}/…" value="${v("url")}" data-autofocus></label>
-        <label class="field"><span>${t("Keywords")}</span><textarea class="input" id="bst-kws" rows="3" dir="auto" aria-describedby="bst-kws-help">${esc((from?.keywords || []).join("\n"))}</textarea><span class="help" id="bst-kws-help">${t("One per line")}</span></label>
-        <div class="field-row"><label class="field"><span>${t("Start")} <span class="req">*</span></span><input class="input" id="bst-start" type="date" value="${esc(from?.started || today)}"></label>
-        <label class="field"><span>${t("End")}</span><input class="input" id="bst-end" type="date" value="${v("ended")}" aria-describedby="bst-end-help"><span class="help" id="bst-end-help">${t("Leave empty while it runs")}</span></label></div>
-        <label class="field"><span>${t("Source")}</span><select class="select" id="bst-source" style="width:100%"><option value="">—</option>${sources.map((s) => `<option value="${esc(s)}" ${from?.source === s ? "selected" : ""}>${esc(t(s))}</option>`).join("")}</select></label>
-        <div class="field-row"><label class="field"><span>${t("Billed")}</span><input class="input" id="bst-billed" placeholder="300 €" value="${v("billed_text")}"></label><label class="field"><span>${t("Real cost")}</span><input class="input" id="bst-cost" placeholder="200 €" value="${v("cost_text")}"></label></div>
-        <label class="field"><span>${t("Note")}</span><textarea class="input" id="bst-note" rows="2" dir="auto">${v("note")}</textarea></label>
-        <div id="bst-err" role="alert"></div>
-        <input type="hidden" id="bst-site" value="${esc(siteId)}">
-      </form>
-      <div class="panel-foot"><button class="btn btn-main" id="bst-save">${t("Save")}</button><button class="btn" data-discard-panel>${t("Cancel")}</button></div>`, opener);
-  }
-  async function saveBoost(button) {
-    const $ = UIx().$, form = $("#bst-form");
-    const value = (id) => $(id).value.trim();
-    const body = {
-      site_id: Number(value("#bst-site")), url: value("#bst-url"), keywords: value("#bst-kws").split("\n").map((x) => x.trim()).filter(Boolean),
-      started: value("#bst-start"), ended: value("#bst-end") || null, source: value("#bst-source") || null, billed_text: value("#bst-billed") || null, cost_text: value("#bst-cost") || null, note: value("#bst-note") || null,
-    };
-    const fail = (words) => { button.disabled = false; UIx().setHTML($("#bst-err"), `<p class="error">${icon("octagon-alert")}<span>${esc(t(words))}</span></p>`); };
-    if (!body.url || !body.started) { fail("Needs a start day and a page."); return; }
-    button.disabled = true;
-    try {
-      if (form.dataset.edit) await api("PUT", `backlinks/boosts/${form.dataset.edit}`, body);
-      else await api("POST", "backlinks/boosts", body);
-    } catch (err) { fail(err.message); return; }
-    UIx().closePanel();
-    B.boostStamp = Date.now(); // the list and the keyword charts ask again
-    if (window.KW_TIMELINE_RESET) window.KW_TIMELINE_RESET();
-    UIx().toast(t("Boost saved"));
-    redraw();
-  }
-
   /* ---- clicks ---------------------------------------------------------------------------------------------------------------- */
   document.addEventListener("click", async (e) => {
     if (UIx()?.state?.route !== "backlinks") return;
@@ -245,21 +171,7 @@
       document.body.append(proxy); proxy.click(); proxy.remove();
       return;
     }
-    if (hit("[data-bst-add]")) { boostPanel(null, false, hit("[data-bst-add]")); return; }
-    if ((el = hit("[data-bst-edit]"))) { const b = (B.boostList || []).find((x) => x.id === Number(el.dataset.bstEdit)); if (b) boostPanel(b, true, el); return; }
-    if ((el = hit("[data-bst-dup]"))) { const b = (B.boostList || []).find((x) => x.id === Number(el.dataset.bstDup)); if (b) boostPanel({ ...b, started: new Date().toISOString().slice(0, 10), ended: null }, false, el); return; }
-    if ((el = hit("[data-bst-del]"))) {
-      const b = (B.boostList || []).find((x) => x.id === Number(el.dataset.bstDel));
-      if (!b || !(await UIx().confirmDanger({ title: t("Delete this boost?"), body: b.url, yes: "Delete" }))) return;
-      try { await api("DELETE", `backlinks/boosts/${b.id}`); } catch (err) { UIx().toast(t(err.message), { kind: "crit" }); return; }
-      B.boostStamp = Date.now();
-      if (window.KW_TIMELINE_RESET) window.KW_TIMELINE_RESET();
-      UIx().toast(t("Boost deleted"));
-      redraw();
-      return;
-    }
-    if ((el = hit("#bst-save"))) { saveBoost(el); }
   });
 
-  window.BoughtLinks = { body, boostBody };
+  window.BoughtLinks = { body };
 })();

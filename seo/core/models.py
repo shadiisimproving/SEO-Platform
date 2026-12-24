@@ -1086,9 +1086,9 @@ class SiteSource(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     site_id: Mapped[int] = mapped_column(ForeignKey("sites.id", ondelete="CASCADE"))
-    source: Mapped[str] = mapped_column(String(20))  # gsc, ga4, clarity, bing, yandex, pagespeed
+    source: Mapped[str] = mapped_column(String(20))  # gsc, ga4, clarity, bing, pagespeed (old yandex rows stay, unread)
     connection_id: Mapped[int | None] = mapped_column(ForeignKey("google_connections.id", ondelete="SET NULL"), nullable=True)
-    property: Mapped[str | None] = mapped_column(String(255), nullable=True)  # sc-domain:x.com, a GA4 number, a Yandex host id
+    property: Mapped[str | None] = mapped_column(String(255), nullable=True)  # sc-domain:x.com, a GA4 number
     secret: Mapped[str | None] = mapped_column(Text, nullable=True)  # a per-site token, such as Clarity's
     last4: Mapped[str | None] = mapped_column(String(8), nullable=True)
     not_used: Mapped[bool] = mapped_column(Boolean, server_default=text("0"))
@@ -1893,7 +1893,7 @@ class GoogleUpdate(Base):
 
 class TrafficBoost(Base):
     """Boost URL: traffic sent to one of my pages on purpose, from start to end (open while it runs), with what it cost.
-    Shown as a band on the keyword charts (metrics/keyword_timeline.py) and with its visits and positions before and after."""
+    The feature was removed (owner, 2026-12-24): the table and its rows stay, and nothing reads or writes them."""
 
     __tablename__ = "traffic_boosts"
     __table_args__ = (Index("ix_traffic_boosts_site_started", "site_id", "started"),)

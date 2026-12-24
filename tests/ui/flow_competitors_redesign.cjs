@@ -8,6 +8,7 @@
 //   or COMP_URL=http://127.0.0.1:8234/ COMP_EMPTY_URL=http://127.0.0.1:8235/ node tests/ui/flow_competitors_redesign.cjs
 // It adds one made-up site (setup-banner.example) to the empty app, because the banner needs a site to talk about.
 const { open } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const slash = (u) => (u.endsWith("/") ? u : `${u}/`);
 const BASE = slash(process.argv[2] || process.env.COMP_URL || "http://127.0.0.1:8230/");
 const EMPTY = slash(process.argv[3] || process.env.COMP_EMPTY_URL || "http://127.0.0.1:8231/");
@@ -240,7 +241,7 @@ const fakeQuestions = (host, about) => { const groups = Array.from({ length: 25 
     check("7. the figure strip has 4 figures (a fifth only for Authority, when a score is known)", four && (p.figures.length === 4 || (p.figures.length === 5 && p.figures[4] === "Authority")), p.figures.join(" · "));
     // 2026-11-20: the profile opens on Changes (its first tab); Keywords is one press away.
     check("7. the profile opens on Changes", p.tab === "changes", p.tab);
-    await page.click('[data-pt-tab="keywords"]'); await page.waitForTimeout(800);
+    await openProfileTab(page, "keywords"); await page.waitForTimeout(800);
     const kw = await page.evaluate(() => { const row = document.querySelector("#pt-panel table tbody tr"); return { scroll: document.querySelector("#main")?.scrollTop || 0, rowTop: row ? Math.round(row.getBoundingClientRect().top) : null }; });
     // The Back to competitors line (2026-11-20) sits above the card, so the row starts a little lower than the old 650.
     check("7. on Keywords the first keyword row starts above y=700 at 1440×900 (the Filter row sits above it)", kw.rowTop !== null && kw.scroll === 0 && kw.rowTop < 700, `y=${kw.rowTop}`);
@@ -257,7 +258,7 @@ const fakeQuestions = (host, about) => { const groups = Array.from({ length: 25 
   await part("10 page links, profile", async () => {
     if (!(await onProfile())) await openProfile(open1.id);
     for (const id of ["keywords", "pages", "questions", "activity", "site"]) {
-      await page.click(`[data-pt-tab="${id}"]`); await settle(700);
+      await openProfileTab(page, id); await settle(700);
       await linkCheck(`profile, ${id}`);
     }
   });
@@ -271,7 +272,7 @@ const fakeQuestions = (host, about) => { const groups = Array.from({ length: 25 
       await route.fulfill({ response: reply, json: body });
     });
     await openProfile(open1.id);
-    await page.click('[data-pt-tab="questions"]'); await settle(700); // their own tab since 2026-11-12
+    await openProfileTab(page, "questions"); await settle(700); // their own tab since 2026-11-12
     // Since 2026-11-10 long lists come in pages of 25 (table-pages.js) instead of Show more: the 15 pages on my topics fit on one.
     const q = await page.evaluate(() => { const rows = [...document.querySelectorAll("#pt-questions > li")]; return { rows: rows.length, tasks: rows.filter((li) => /Task|Tâche/.test(li.querySelector(".pt-act button")?.textContent || "")).length, more: Boolean(document.querySelector("[data-pt-q-more]")), foot: document.querySelector('[data-tp-foot="pt-q"] .tp-range')?.textContent.trim() || "" }; });
     check("8. questions: the 15 pages on my topics, in pages with the total", q.rows === 15 && !q.more && q.foot === "1–15 of 15 pages", q);

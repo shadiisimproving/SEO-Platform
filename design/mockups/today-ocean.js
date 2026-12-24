@@ -155,20 +155,38 @@
 
   const SEV = { crit: ["octagon-alert", "Urgent"], warn: ["triangle-alert", "Warning"], info: ["info", "Good to know"] };
   const REASON = { offline: "Site is offline", may_go_offline: "Site could go offline", losing_leads: "Losing leads", losing_clicks: "Losing clicks", losing_link: "Lost a backlink", data_lost: "Data being lost", data_stopped: "Data stopped", site_problem: "Site problem", setup: "Needs setting up", data_old: "Data is old", chance: "Chance to win", info: "Good to know", check: "Worth a look" };
+  /* A to-do row: the title on its own line, why under it, then its buttons on a line of their own, always in view: the
+     main one, Task ("Open task" once it has one, tasks.js) and Mark seen (owner, 2026-12-24: the new design had lost both). */
   function todoRow(item, first) {
     const [ic, word] = SEV[item.severity] || SEV.info;
     const why = [REASON[item.reason] && REASON[item.reason] !== word ? t(REASON[item.reason]) : "", item.detail || "", item.period || ""].filter(Boolean).join(" · ");
     const host = item.host && UI().state.site === "all" && !item.title.includes(item.host) ? ` · ${esc(item.host)}` : "";
     const main = first ? item.mainHtml.replace('class="btn btn-small"', 'class="btn btn-small cb-dark"') : item.mainHtml;
+    const seen = item.seenAttr ? `<button type="button" class="btn btn-small btn-ghost cb-seen" ${item.seenAttr} aria-label="${t("Mark seen")}: ${esc(item.title)}" data-tip="${t("Hide it until something changes. Undo in the message.")}">${icon("eye")}<span>${t("Mark seen")}</span></button>` : "";
     return `<li class="cb-sev-${item.severity}" data-row="${esc(item.id)}"><span class="cb-sq" aria-hidden="true">${icon(ic)}</span>
-      <span class="cb-t" dir="auto" title="${esc(item.title)}">${item.titleHtml || esc(item.title)}</span><span class="cb-go">${main}</span>
-      <span class="cb-w" dir="auto"><b>${t(word)}</b>${why ? ` · ${esc(why)}` : ""}${host}</span>${item.cause ? `<span class="cb-w cb-cause" dir="auto">${esc(item.cause)}</span>` : ""}</li>`;
+      <span class="cb-t" dir="auto" title="${esc(item.title)}">${item.titleHtml || esc(item.title)}</span>
+      <span class="cb-w" dir="auto"><b>${t(word)}</b>${why ? ` · ${esc(why)}` : ""}${host}</span>${item.cause ? `<span class="cb-w cb-cause" dir="auto">${esc(item.cause)}</span>` : ""}${item.week ? `<span class="cb-w cb-cause" dir="auto">${esc(item.week)}</span>` : ""}
+      <span class="cb-acts">${main}${UI().taskButton(item.find, { label: "Task" })}${seen}</span></li>`;
   }
-  function todoCard(todo) {
-    const all = UI().state.attentionAll, shown = all ? todo : todo.slice(0, 5);
-    const more = todo.length > 5 ? `<button class="cb-more" id="show-all">${all ? t("Show less") : `${t("All")} ${num(todo.length)}`}${icon("chevron-right")}</button>` : "";
-    const body = todo.length ? `<ol class="cb-todo-list">${shown.map((x, i) => todoRow(x, i === 0)).join("")}</ol>` : `<p class="cb-empty">${t("Nothing needs you today.")}</p>`;
-    return `<section class="card cb-todo" id="cb-todo"><div class="cb-ch"><h2>${t("Do these first")}</h2>${more}</div>${body}</section>`;
+  /* An Urgent row of another site while one site is open (seo/metrics/today.py _other_urgent): one line, with the site's
+     name, and the button that opens it on that site. */
+  function otherRow(item) {
+    const names = item.hosts?.length ? item.hosts : item.host ? [item.host] : [];
+    const site = names.filter((h) => !item.title.includes(h)).join(", ");
+    return `<li class="cb-sev-crit" data-row="${esc(item.id)}"><span class="cb-sq" aria-hidden="true">${icon("octagon-alert")}</span>
+      <span class="cb-ot" dir="auto" title="${esc(item.title)}">${site ? `<b>${esc(site)}</b> · ` : ""}${item.titleHtml || esc(item.title)}</span>${item.mainHtml}</li>`;
+  }
+  const FIRST_ROWS = 5;
+  function todoCard(todo, others = [], checked = null) {
+    // Every Urgent row shows before "All N", however many there are; the list comes with them first (today.py _order).
+    const all = UI().state.attentionAll, cut = Math.max(FIRST_ROWS, todo.filter((x) => x.severity === "crit").length);
+    const shown = all ? todo : todo.slice(0, cut);
+    const more = todo.length > cut ? `<button class="cb-more" id="show-all">${all ? t("Show less") : `${t("All")} ${num(todo.length)}`}${icon("chevron-right")}</button>` : "";
+    const elsewhere = others.length ? `<div class="cb-other"><h3>${t("Urgent on your other sites")}</h3><ul>${others.map(otherRow).join("")}</ul></div>` : "";
+    // Nothing read yet is not "nothing to do": said as it is.
+    const none = `<p class="cb-empty">${checked && !checked.anything ? t("Not checked yet") : others.length ? t("Nothing on this site today.") : t("Nothing needs you today.")}</p>`;
+    const body = todo.length ? `<ol class="cb-todo-list">${shown.map((x, i) => todoRow(x, i === 0)).join("")}</ol>` : none;
+    return `<section class="card cb-todo" id="cb-todo"><div class="cb-ch"><h2>${t("Do these first")}</h2>${more}</div>${elsewhere}${body}</section>`;
   }
 
   /* ---- row 3: visits by channel, keyword positions, pages going up ---- */
@@ -198,14 +216,16 @@
       const rows = Object.values(e.data.rows || {});
       const counts = BUCKETS.map(([label, lo, hi]) => [label, countIn(rows, "now", lo, hi), countIn(rows, "then", lo, hi)]);
       const max = Math.max(1, ...counts.flatMap(([, a, b]) => [a, b]));
-      body = rows.length && !hasReading(rows, "now") && !hasReading(rows, "then") ? `<p class="cb-s">${t("No Search Console impressions in these 7 days")}</p>`
-        : rows.length ? `<div class="cb-ladder">${counts.map(([label, now, then]) => `<div class="cb-rung"><span>${t(label)}</span><span class="cb-pair"><i class="now" style="width:${Math.round((now / max) * 100)}%"></i><i class="was" style="width:${Math.round((then / max) * 100)}%"></i></span><b>${num(now)}<small>${t("was")} ${num(then)}</small></b></div>`).join("")}</div>
+      // A side with no Search Console reading at all is a blank, never four zeros.
+      const hasNow = hasReading(rows, "now"), hasThen = hasReading(rows, "then");
+      body = rows.length && !hasNow && !hasThen ? `<p class="cb-s">${t("No Search Console impressions in these 7 days")}</p>`
+        : rows.length ? `<div class="cb-ladder">${counts.map(([label, now, then]) => `<div class="cb-rung"><span>${t(label)}</span><span class="cb-pair"><i class="now" style="width:${Math.round((now / max) * 100)}%"></i><i class="was" style="width:${Math.round((then / max) * 100)}%"></i></span><b>${hasNow ? num(now) : "—"}${hasThen ? `<small>${t("was")} ${num(then)}</small>` : ""}</b></div>`).join("")}</div>
         <div class="cb-legend cb-legend-under"><span><i></i>${t("Now")}</span><span><i class="was"></i>${esc(day(shift(w.from, -1)))}</span></div>`
         : `<p class="cb-s">${t("No keywords tracked yet.")}</p>`;
     }
     return `<section class="card cb-card" id="cb-pos"><div class="cb-ch"><h2>${t("Keyword positions")} <span class="okp-l-sub">· Search Console</span></h2><a class="cb-more" href="#keywords">${t("Keywords")}${icon("chevron-right")}</a></div><div class="cb-body">${body}</div></section>`;
   }
-  function pagesCard(up, down, weeks) {
+  function pagesCard(up, down, weeks, clicks) {
     const row = (m) => {
       const size = m.new || m.change === null || m.change === undefined ? null : m.change;
       const page = window.PageLink ? window.PageLink.html(m.url || m.path, { text: m.path, host: m.host, cls: "cb-pg-t" }) : esc(m.path);
@@ -216,17 +236,19 @@
     const pages = (m) => (m || []).filter((x) => x.type !== "keyword");
     const u = pages(up), d = pages(down);
     const list = (moves) => `<ul class="cb-pages">${moves.slice(0, 4).map(row).join("")}</ul>`;
-    const body = `${u.length ? list(u) : `<p class="cb-s">${t("Nothing rose much this week.")}</p>`}${d.length ? `<h3 class="cb-sub">${t("Going down")}</h3>${list(d)}` : `<p class="cb-s cb-note">${t("Nothing fell this week. Longer drops are in Do these first.")}</p>`}`;
+    // Search Console never read: "nothing rose" would be said about pages nobody counted.
+    const unread = !u.length && !d.length && clicks && clicks.value === null && clicks.source !== "ok";
+    const body = unread ? `<p class="cb-s">${t("Not checked yet")}</p>` : `${u.length ? list(u) : `<p class="cb-s">${t("Nothing rose much this week.")}</p>`}${d.length ? `<h3 class="cb-sub">${t("Going down")}</h3>${list(d)}` : `<p class="cb-s cb-note">${t("Nothing fell this week. Longer drops are in Do these first.")}</p>`}`;
     return `<section class="card cb-card"><div class="cb-ch"><h2>${t("Pages going up")}</h2><span class="cb-meta">${weeks ? esc(window.TodayView.weeksWords(weeks)) : t("this week")}</span><a class="cb-more" href="#pages">${t("Pages")}${icon("chevron-right")}</a></div><div class="cb-body">${body}</div></section>`;
   }
 
   /* ---- row 4: competitors moved ---- */
   const KIND = { new_page: "added a page", page_gone: "removed", title: "changed the title of", search_title: "changed the title of", meta: "changed the description of", h1: "changed headings on", headings: "changed headings on", content: "changed content on", canonical: "changed", schema: "changed structured data on", links: "changed links on", redirect: "changed", status: "changed", robots: "changed" };
-  function rivalsCard(rivals, other) {
+  function rivalsCard(rivals, other, checked) {
     const rows = rivals.slice(0, 5).map((r) => `<li>${UI().siteLogo ? UI().siteLogo(r.host, 16) : ""}<span class="cb-x" dir="auto"><b>${esc(r.host)}</b> ${esc(t(KIND[r.kind] || "changed"))} ${esc(r.path)}<em> · ${t("your page")} ${esc(r.my_path)}${r.when ? ` · ${esc(r.when)}` : ""}</em></span><button class="btn btn-small" data-today-pair="${esc(String(r.pair_id))}" data-today-site="${esc(String(r.site_id))}">${t("Compare")}</button></li>`).join("");
     const total = rivals.length + (other || 0);
     return `<section class="card cb-card cb-rivals"><div class="cb-ch"><h2>${t("Competitors moved")}</h2><span class="cb-meta">${t("last 7 days")}${total ? ` · ${num(total)} ${t("edits")}` : ""}</span><a class="cb-more" href="#competitors">${t("Competitors")}${icon("chevron-right")}</a></div>
-      <div class="cb-body">${rows ? `<ul class="cb-feed">${rows}</ul>` : `<p class="cb-s">${t("No rival changes in the last 7 days.")}</p>`}${other ? `<a class="cb-more cb-more-under" href="#competitors">${num(other)} ${t("other edits")}${icon("chevron-right")}</a>` : ""}</div></section>`;
+      <div class="cb-body">${rows ? `<ul class="cb-feed">${rows}</ul>` : `<p class="cb-s">${checked && !checked.rivals && !other ? t("Not checked yet") : t("No rival changes in the last 7 days.")}</p>`}${other ? `<a class="cb-more cb-more-under" href="#competitors">${num(other)} ${t("other edits")}${icon("chevron-right")}</a>` : ""}</div></section>`;
   }
 
   /* ---- the page ---- */
@@ -236,9 +258,9 @@
     if (!hasPoints(r[picked])) picked = ["leads", "visits", "clicks"].find((k) => hasPoints(r[k])) || "leads";
     const kpis = `<div class="cb-grid cb-kpis">${kpi("leads", r.leads)}${kpi("visits", r.visits)}${kpi("clicks", r.clicks)}${w ? pageOne(w) : ""}</div>`;
     const hero = hasPoints(r[picked]) ? `<section class="card cb-hero" id="cb-hero">${heroLeft(r)}<div id="cb-hero-r">${w ? heroRight(w) : ""}</div></section>` : "";
-    const row2 = `<div class="cb-grid cb-row2">${hero}${todoCard(vm.todo)}</div>`;
-    const row3 = w ? `<div class="cb-grid cb-row3">${channelsCard(w)}${positionsCard(w)}${pagesCard(parts.goingUp, parts.goingDown, vm.movesWindow)}</div>` : "";
-    const row4 = `<div class="cb-grid cb-row4">${rivalsCard(vm.rivals, vm.otherEdits)}${parts.workHtml}</div>`;
+    const row2 = `<div class="cb-grid cb-row2">${hero}${todoCard(vm.todo, vm.otherUrgent || [], vm.checked || null)}</div>`;
+    const row3 = w ? `<div class="cb-grid cb-row3">${channelsCard(w)}${positionsCard(w)}${pagesCard(parts.goingUp, parts.goingDown, vm.movesWindow, r.clicks)}</div>` : "";
+    const row4 = `<div class="cb-grid cb-row4">${rivalsCard(vm.rivals, vm.otherEdits, vm.checked || null)}${parts.workHtml}</div>`;
     return `${parts.firstAct || ""}${vm.setupHtml || ""}${window.TodayView.longViewHtml(vm.longView, "cb-long")}${kpis}${parts.notes || ""}${row2}${row3}${row4}${parts.ranks}${parts.sitesHtml}`;
   }
 
@@ -275,6 +297,7 @@
     "other edits": "autres modifications", "your page": "votre page", "added a page": "a ajouté une page", "removed": "a retiré", "changed": "a modifié",
     "changed content on": "a modifié le contenu de", "changed structured data on": "a modifié les données structurées de", "changed the title of": "a modifié le titre de",
     "changed the description of": "a modifié la description de", "changed headings on": "a modifié les titres de", "changed links on": "a modifié les liens de",
+    "Urgent on your other sites": "Urgent sur vos autres sites", "Not checked yet": "Pas encore vérifié", "Task": "Tâche", "Nothing on this site today.": "Rien sur ce site aujourd'hui.",
     "Warning": "Attention", "All": "Tout", "Traffic": "Trafic", "Pages": "Pages", "Keywords": "Mots-clés", "Competitors": "Concurrents",
   };
   window.FR = window.FR || {};

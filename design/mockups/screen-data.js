@@ -258,7 +258,7 @@
 
   // ---- redrawing -----------------------------------------------------------------------------------------
   /* The screen that showed an answer is drawn again when it lands: once for answers landing together, never on another screen,
-     never under an open panel (as the screens did). An old answer on screen waits for the next draw while someone types. */
+     under an open panel only over grey boxes (afterPanel below). An old answer on screen waits for the next draw while someone types. */
   const redraws = new Map();
   function redraw(e, onlyOld) {
     const route = e.route, job = redraws.get(route);
@@ -271,10 +271,30 @@
       const ui = UIx();
       if (!ui || ui.state.route !== route) return;
       if (fn) { try { fn(); } catch (err) { console.error(err); } return; }
-      if (ui.$("#panel")) return;
+      // Under an open panel: grey boxes have nothing to lose, so a first answer is drawn at once; rows wait for the panel to close.
+      if (ui.$("#panel")) { if (!quiet && ui.$('#page [aria-busy="true"]')) drawKeepingFocus(ui); else afterPanel(route); return; }
       if (quiet && document.activeElement?.matches?.("input, textarea, select, [contenteditable='true']")) return;
       drawKeepingFocus(ui);
     }, 0);
+  }
+  /* An answer that landed under an open panel is never dropped: after a site was added, Today stayed on its grey boxes
+     behind the site's setup panel until a reload (owner, 2026-12-24). A screen already showing rows is drawn again when
+     the panel has closed, so the row that opened it isn't replaced under it. */
+  let owed = null;
+  function afterPanel(route) {
+    if (owed) { owed.route = route; return; }
+    const root = document.getElementById("panel-root");
+    if (!root || typeof MutationObserver !== "function") return;
+    owed = { route };
+    const watch = new MutationObserver(() => {
+      const ui = UIx();
+      if (ui?.$("#panel")) return;
+      watch.disconnect();
+      const was = owed.route;
+      owed = null;
+      if (ui && ui.state.route === was) drawKeepingFocus(ui);
+    });
+    watch.observe(root, { childList: true });
   }
   /* A redraw replaces the page and the menu. The keyboard goes back to the same control, found again by its id or data- attribute. */
   function drawKeepingFocus(ui) {

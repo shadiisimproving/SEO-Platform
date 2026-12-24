@@ -1,4 +1,4 @@
-"""A fake Google, Bing, Yandex, Clarity, PageSpeed and Wayback Machine for trying the screens by hand. Nothing leaves the machine.
+"""A fake Google, Bing, Clarity, PageSpeed and Wayback Machine for trying the screens by hand. Nothing leaves the machine.
 
 Numbers are worked out from the date, so a day always gives the same answer, and they go through the real collectors.
 """

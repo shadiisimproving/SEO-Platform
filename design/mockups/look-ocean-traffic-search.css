@@ -130,3 +130,13 @@ html[data-brand="ocean"] :is(.cbx-legend-under, .cbx-in-sites .cb-ch .cb-legend)
 html[data-brand="ocean"] .cbx-legend-under i.cbx-lead-key, html[data-brand="ocean"] .cbx-in-sites .cb-ch .cb-legend i:not(.was) { background: var(--cb-blue); }
 html[data-brand="ocean"] .cbx-in-sites .cb-ch .cb-legend i.was { background: #EEF1F5; box-shadow: inset 0 0 0 1px var(--line-2); }
 html[data-brand="ocean"] .cbx-overview .ov-strip .ov-ylab-key { background: var(--cb-blue) !important; }
+
+/* Traffic and leads: the one Traffic screen (owner's menu, 2026-12-24). The day chart is the summary, kept short; its big
+   total is on the Visits card just above, so it isn't said twice. Without social networks the chart takes the whole card. */
+html[data-brand="ocean"] .tl-page .cbx-hero.tl-solo { grid-template-columns: minmax(0, 1fr); }
+html[data-brand="ocean"] .tl-page .cbx-hero .cb-big { display: none; }
+html[data-brand="ocean"] .tl-page .cbx-hero .cb-plot { height: 170px; }
+html[data-brand="ocean"] .tl-page .tl-social .lv-bars { padding: 0; }
+html[data-brand="ocean"] .tl-page .tl-leads { scroll-margin-top: 12px; }
+html[data-brand="ocean"] .tl-page .tl-export { margin-inline-start: auto; align-self: center; }
+html[data-brand="ocean"] .tl-page .tl-export + .lv-tab-tools { margin-inline-start: 8px; }

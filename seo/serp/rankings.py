@@ -321,10 +321,10 @@ def search_windows(engine: Engine, site_ids: list[int]) -> dict:
 
 
 def _own_tools(conn, site_ids: list[int], shared: dict[int, frozenset] | None = None, windows: dict | None = None) -> dict:
-    """Search Console, Bing's and Yandex's own numbers for my sites, by matching key (store.match_key): every spelling of a
+    """Search Console's and Bing's own numbers for my sites, by matching key (store.match_key): every spelling of a
     keyword tracked once, or only its exact query when the site tracks two spellings of it. Empty until each is connected."""
     shared = shared or {}
-    tables: dict[str, dict] = {"google": {}, "bing": {}, "yandex": {}, "google_country": {}}
+    tables: dict[str, dict] = {"google": {}, "bing": {}, "google_country": {}}
     pages: dict = defaultdict(dict)
     through = {}
     if not site_ids:
@@ -367,8 +367,6 @@ def _own_tools(conn, site_ids: list[int], shared: dict[int, frozenset] | None = 
             _add_own(tables["google_country"], (site_id, row["country"], key(site_id, row["query"])), row["query"], row["clicks"], row["impressions"], row["position"])
     for row in conn.execute(text(f"SELECT site_id, query, clicks, impressions, position FROM bing_query WHERE site_id IN ({marks})")).mappings():
         _add_own(tables["bing"], (row["site_id"], key(row["site_id"], row["query"])), row["query"], row["clicks"], row["impressions"], row["position"])
-    for row in conn.execute(text(f"SELECT site_id, query, clicks, shows, position FROM yandex_query WHERE site_id IN ({marks})")).mappings():
-        _add_own(tables["yandex"], (row["site_id"], key(row["site_id"], row["query"])), row["query"], row["clicks"], row["shows"], row["position"])
     for table in tables.values():
         _settle_own(table)
     return {"positions": tables, "pages": pages, "through": through}
@@ -846,8 +844,6 @@ def queries(engine: Engine, site_id: int | None, engine_name: str) -> dict:
                 ).mappings().all()
             elif engine_name == "bing":
                 found = conn.execute(text("SELECT query, clicks, impressions, position FROM bing_query WHERE site_id = :s ORDER BY clicks DESC, impressions DESC LIMIT :cap"), {"s": site["id"], "cap": QUERIES_CAP}).mappings().all()
-            elif engine_name == "yandex":
-                found = conn.execute(text("SELECT query, clicks, shows AS impressions, position FROM yandex_query WHERE site_id = :s ORDER BY clicks DESC, shows DESC LIMIT :cap"), {"s": site["id"], "cap": QUERIES_CAP}).mappings().all()
             else:
                 found = []
             rows += [

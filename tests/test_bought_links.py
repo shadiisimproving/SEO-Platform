@@ -1,11 +1,11 @@
-"""Bought links (seo/backlinks/bought.py), Boost URL (seo/backlinks/boosts.py), the billed price and the overall budget.
+"""Bought links (seo/backlinks/bought.py), the billed price and the overall budget. Boost URL was removed on 2026-12-24.
 Made-up sites only."""
 from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import text
 
-from seo.backlinks import boosts, bought, protect, service
+from seo.backlinks import bought, protect, service
 from seo.collectors.common import digest
 from seo.core.errors import Refused
 from seo.links import service as links
@@ -128,46 +128,14 @@ def test_overall_budget_sits_beside_the_monthly_one(engine, site):
         protect.set_budget(engine, site, {"amount": 500, "currency": "EUR", "total": "lots"})
 
 
-def test_boost_is_checked_saved_and_shows_what_it_did(engine, site):
-    with pytest.raises(Refused):
-        boosts.add(engine, {"site_id": site, "url": "https://other.example/x", "started": "2026-10-05"})  # not my site
-    with pytest.raises(Refused):
-        boosts.add(engine, {"site_id": site, "url": f"https://{ME}/x", "started": "2026-10-05", "ended": "2026-10-01"})
-    with engine.begin() as conn:
-        for n, sessions in ((-3, 1), (-2, 1), (-1, 2), (0, 9), (1, 9), (2, 10)):
-            conn.execute(text("INSERT INTO ga4_page_daily (site_id, day, page_hash, path, sessions, users, key_events) VALUES (:s, :d, :h, '/x/', :n, :n, 0)"),
-                         {"s": site, "d": date(2026, 10, 5) + timedelta(days=n), "h": digest("/x/"), "n": sessions})
-    made = boosts.add(engine, {"site_id": site, "url": f"https://www.{ME}/x", "keywords": "sofa repair, Sofa repair\nchairs", "started": "2026-10-05", "ended": "2026-10-07",
-                               "source": "social", "billed_text": "300 €", "cost_text": "200 €"}, "Sam")
-    assert made["keywords"] == ["sofa repair", "chairs"] and made["billed"] == 300.0 and made["cost"] == 200.0 and made["created_by"] == "Sam"
-    assert made["result"]["visits"] == {"during": 28, "before": 4, "days": 3, "through": "2026-10-07"}
-    assert [p["keyword"] for p in made["result"]["positions"]] == ["sofa repair", "chairs"]
-    edited = boosts.update(engine, made["id"], {"site_id": site, "url": f"https://{ME}/x", "started": "2026-10-05", "keywords": []})
-    assert edited["ended"] is None and edited["result"]["running"]
-    boosts.delete(engine, made["id"])
-    assert boosts.listing(engine, site)["boosts"] == []
-
-
-def test_a_boost_is_a_band_on_its_keyword_chart(engine, site):
-    from seo.metrics import keyword_timeline
-
-    with engine.begin() as conn:
-        conn.execute(text("INSERT INTO keywords (keyword, keyword_hash, country, language) VALUES ('sofa repair', :h, 'FR', 'fr')"), {"h": store.keyword_hash("sofa repair")})
-        kid = conn.execute(text("SELECT id FROM keywords WHERE keyword_hash = :h"), {"h": store.keyword_hash("sofa repair")}).scalar_one()
-        conn.execute(text("INSERT INTO site_keywords (site_id, keyword_id) VALUES (:s, :k)"), {"s": site, "k": kid})
-    boosts.add(engine, {"site_id": site, "url": f"https://{ME}/x", "keywords": ["sofa repair"], "started": "2026-10-05", "ended": "2026-10-07"})
-    boosts.add(engine, {"site_id": site, "url": f"https://{ME}/y", "keywords": ["chairs"], "started": "2026-10-05"})  # another keyword's page
-    bands = keyword_timeline.timeline(engine, site, kid, date(2026, 8, 20), date(2026, 11, 17))["bands"]
-    assert [(b["kind"], b["day"], b["end"]) for b in bands] == [("boost", "2026-10-05", "2026-10-07")]
-
-
 def test_routes(engine, site):
     client = create_app(engine=engine, url_allowed=ALLOW, auth=False).test_client()
     assert client.get(f"/api/backlinks/bought?site_id={site}").status_code == 200
-    made = client.post("/api/backlinks/boosts", json={"site_id": site, "url": f"https://{ME}/x", "started": "2026-10-05"})
-    assert made.status_code == 201
-    boost_id = made.get_json()["id"]
-    assert client.put(f"/api/backlinks/boosts/{boost_id}", json={"site_id": site, "url": f"https://{ME}/x", "started": "bad"}).status_code == 400
-    assert client.get(f"/api/backlinks/boosts?site_id={site}").get_json()["boosts"][0]["id"] == boost_id
-    assert client.delete(f"/api/backlinks/boosts/{boost_id}").status_code == 200
-    assert client.delete(f"/api/backlinks/boosts/{boost_id}").status_code == 404
+    # Boost URL was removed (owner, 2026-12-24): its routes are gone, and a boost stored before stays in its table.
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO traffic_boosts (site_id, url, keywords, started) VALUES (:s, :u, '[]', '2026-10-05')"), {"s": site, "u": f"https://{ME}/x"})
+    assert client.get(f"/api/backlinks/boosts?site_id={site}").status_code == 404
+    assert client.post("/api/backlinks/boosts", json={"site_id": site, "url": f"https://{ME}/x", "started": "2026-10-05"}).status_code in (404, 405)
+    assert client.delete("/api/backlinks/boosts/1").status_code in (404, 405)
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT COUNT(*) FROM traffic_boosts")).scalar() == 1

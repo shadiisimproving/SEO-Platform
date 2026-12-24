@@ -203,13 +203,13 @@
       <div class="what"><div class="t" dir="auto">${item.titleHtml || esc(item.title)}${hostTag(item.host, item.title)}</div>${item.reason || item.detail ? `<div class="d">${reasonTag(item)}${item.detail ? `<span dir="auto">${esc(item.detail)}</span>` : ""}${item.period ? `<span class="today-period">${esc(item.period)}</span>` : ""}</div>` : ""}${item.cause ? `<div class="d today-cause" dir="auto">${esc(item.cause)}</div>` : ""}${item.week ? `<div class="d today-cause" dir="auto">${esc(item.week)}</div>` : ""}${rivalLine(item.rival, item.rivalWords)}</div>
       <div class="acts">${item.seenAttr ? `<button class="btn btn-small btn-ghost ack" ${item.seenAttr} aria-label="${t("Mark seen")}: ${esc(item.title)}" data-tip="${t("Hide it until something changes. Undo in the message.")}">${icon("eye")}<span>${t("Mark seen")}</span></button>` : ""}
         ${UI().taskButton(item.find, taskLook())}${item.mainHtml}</div></li>`;
-  function todoCard(todo) {
+  function todoCard(todo, checked = null) {
     const first = firstRows(todo);
     const shown = UI().state.attentionAll ? todo : first;
     const more = todo.length > first.length;
     const body = todo.length
       ? `${shown.length ? `<ul class="rows">${shown.map(todoRow).join("")}</ul>` : ""}${more ? `<div class="row-item" style="border-bottom:0"><button class="link-btn" id="show-all">${UI().state.attentionAll ? t("Show less") : `${t("Show all")} ${num(todo.length)}`}</button></div>` : ""}`
-      : `<div class="empty today-empty"><p>${t("Nothing needs you today.")}</p></div>`;
+      : `<div class="empty today-empty"><p>${checked && !checked.anything ? t("Not checked yet") : t("Nothing needs you today.")}</p></div>`;
     return `<section class="card"><div class="card-head"><h2>${t("Do these first")}</h2></div>${body}</section>`;
   }
 
@@ -277,10 +277,10 @@
         <div class="d">${t("Your page")} ${PageLink.html(r.my_url || r.my_path, { text: r.my_path, host: r.my_host, cls: "mono" })}${hostTag(r.my_host)}${r.when ? ` · ${esc(r.when)}` : ""}</div>${window.ChangeSummary?.slot(r) || ""}</div>
       <div class="acts">${UI().taskButton(find, taskLook())}<button class="btn btn-small" data-today-pair="${esc(String(r.pair_id))}" data-today-site="${esc(String(r.site_id))}">${t("Compare")}</button></div></li>`;
   }
-  function rivalCard(rivals, other) {
+  function rivalCard(rivals, other, checked = null) {
     const word = UI().state.lang === "fr" ? `${num(other)} ${other === 1 ? "autre modification" : "autres modifications"}` : `${num(other)} other ${other === 1 ? "edit" : "edits"}`;
     const more = other ? `<div class="row-item" style="border-bottom:0"><a class="link-btn" href="#competitors">${word}</a></div>` : "";
-    const none = rivals.length ? "" : `<div class="empty today-empty"><p>${t("No rival changes in the last 7 days.")}</p></div>`;
+    const none = rivals.length ? "" : `<div class="empty today-empty"><p>${checked && !checked.rivals && !other ? t("Not checked yet") : t("No rival changes in the last 7 days.")}</p></div>`;
     return `<section class="card"><div class="card-head"><h2>${t("Rival changes on competing pages")}</h2><span class="end small muted">${t("Last 7 days")}</span></div>
         ${rivals.length ? `<ul class="rows">${rivals.map(rivalRow).join("")}</ul>` : ""}${none}${more}</section>`;
   }
@@ -329,7 +329,7 @@
     const crit = vm.todo.filter((item) => item.severity === "crit").length;
     // Before any number exists, "All clear" would be a false all-clear: the verdict says what's missing and the way on.
     const before = hasData ? null : firstRun(r, vm);
-    const verdict = before ? UI().status(before.sev, t(before.badge)) : crit ? UI().status("crit", `${t("Urgent")}: ${num(crit)}`) : urgent ? UI().status("warn", t("To do")) : UI().status("good", t("All clear"));
+    const verdict = before ? UI().status(before.sev, t(before.badge)) : crit ? UI().status("crit", `${t("Urgent")}: ${num(crit)}`) : urgent ? UI().status("warn", t("To do")) : vm.checked && !vm.checked.anything ? UI().status("info", t("Not checked yet")) : UI().status("good", t("All clear"));
     const second = before ? (urgent ? needsYou(urgent) : t(before.line)) : `${needsYou(urgent)}${stopped}`;
     const state = hasData || before ? "" : `<p class="today-state" dir="auto">${esc(answer(r, vm.range))}</p>`;
     const movesHtml = anyMove || hasData ? `${UI().simple?.() ? "" : `<div class="today-moves-head"><span class="small muted">${t("Week on week")}${vm.movesWindow ? ` · ${esc(weeksWords(vm.movesWindow))}` : ""}</span></div>`}<div class="today-moves">${moveCard("Going down", goingDown, true, vm.movesWindow, vm.todoDrops)}${moveCard("Going up", goingUp, false, vm.movesWindow, 0)}</div>` : "";
@@ -341,10 +341,10 @@
       ${vm.setupHtml || ""}
       ${longViewHtml(vm.longView)}
       ${numbers(r, vm.range)}
-      <div class="cols"><div>${todoCard(vm.todo)}</div><div>${workCard(vm)}</div></div>
+      <div class="cols"><div>${todoCard(vm.todo, vm.checked || null)}</div><div>${workCard(vm)}</div></div>
       ${ranks}
       ${anyMove || hasData ? `${UI().simple?.() ? "" : `<div class="today-moves-head"><span class="small muted">${t("Week on week")}${vm.movesWindow ? ` · ${esc(weeksWords(vm.movesWindow))}` : ""}</span></div>`}<div class="today-moves">${moveCard("Going down", goingDown, true, vm.movesWindow, vm.todoDrops)}${moveCard("Going up", goingUp, false, vm.movesWindow, 0)}</div>` : ""}
-      ${vm.rivals.length || vm.otherEdits || hasData ? rivalCard(vm.rivals, vm.otherEdits) : ""}
+      ${vm.rivals.length || vm.otherEdits || hasData ? rivalCard(vm.rivals, vm.otherEdits, vm.checked || null) : ""}
       ${allSites() && vm.sites.length > 1 ? sitesCard(vm.sites) : ""}`;
   }
 
@@ -371,7 +371,48 @@
       <button type="button" class="btn btn-small" data-today-long="${esc(v.host || "")}" data-today-range="16m">${t("See 16 months")}</button></p>`;
     return `<div class="today-longs">${list.slice(0, 3).map(row).join("")}</div>`;
   }
-  window.TodayView = { page, tasksHtml, withSite, headParts, weeksWords, longViewHtml };
+  /* ---- two rules for every link in the app (owner, 2026-12-24) ------------------------------------------------------
+     1. A link clicked inside the app keeps the site picked. An address with no site means All sites, so Back, a pasted
+        address and choosing "All sites" stay exact; a link that names no site is given the one on screen as it is clicked
+        (nine of Today's links moved the app to All sites).
+     2. A link may show its own dates for the one view it opens (See page: the 7 days its row speaks of; See 16 months),
+        but only the period buttons save a period. The app's period is lent out (state.rngLoan, also set by an address
+        that names dates, mockup.js applyUrl) and comes back as soon as another screen opens. */
+  const OWN_ROUTES = ["today", "keywords", "backlinks", "health", "settings"];
+  const isScreen = (route) => Boolean(route) && (OWN_ROUTES.includes(route) || Boolean(window.SCREENS?.[route]));
+  function keepSite(link) {
+    const host = allSites() ? null : UI().siteHostPicked?.();
+    const [path, query = ""] = (link.getAttribute("href") || "").slice(1).split("?");
+    if (!host || !isScreen(path.split("/")[0]) || new URLSearchParams(query).has("site")) return;
+    link.setAttribute("href", `#${path}?site=${encodeURIComponent(host)}${query ? `&${query}` : ""}`);
+  }
+  function lendPeriod(preset, route) {
+    const s = UI().state;
+    if (!preset || !s.rng || s.rng.preset === preset) return;
+    s.rngLoan = { route, kept: s.rngLoan?.kept || s.rng };
+    s.rng = { ...s.rng, preset, from: null, to: null };
+  }
+  function givePeriodBack(nextRoute) {
+    const s = UI().state, loan = s.rngLoan;
+    if (!loan || nextRoute === loan.route) return false;
+    s.rng = loan.kept; s.rngLoan = null;
+    return true;
+  }
+  // On window, before the menu's own click rule (new-menu.js), so the next screen is drawn once, with the app's period.
+  window.addEventListener("click", (e) => {
+    if (!window.UI?.state) return;
+    const el = e.target.closest?.('[data-nm-route], [data-go], a[href^="#"]');
+    if (!el) return;
+    if (el.matches('a[href^="#"]')) { keepSite(el); return; } // its address is followed by mockup.js, which gives the period back
+    const next = el.dataset.nmRoute || el.dataset.go;
+    if (isScreen(next) && (!window.ACCESS?.can || window.ACCESS.can(next))) givePeriodBack(next);
+  }, true);
+  // Any other way to another screen (the search box, a keyboard shortcut): given back there, and drawn again with it.
+  window.addEventListener("seocc:entered", (e) => { if (window.UI?.state && givePeriodBack(e.detail)) UI().render(); });
+  // A period picked with the period buttons is the app's from then on: nothing is owed back.
+  window.addEventListener("seocc:range", () => { if (window.UI?.state) UI().state.rngLoan = null; });
+
+  window.TodayView = { page, tasksHtml, withSite, headParts, weeksWords, longViewHtml, lendPeriod, givePeriodBack, keepSite };
 
   /* Compare goes through the Competitors tab, so its list behind the pair belongs to the right site. */
   document.addEventListener("click", (e) => {
@@ -415,7 +456,7 @@
     "Last 28 days vs the 28 before": "28 derniers jours vs les 28 précédents", "No data yet": "Pas encore de données",
     "Running total": "Total cumulé", "This period": "Cette période", "Period before": "Période précédente", "See page": "Voir la page", "Title changed": "Titre modifié", "Content changed": "Contenu modifié", "Restored": "Restauré",
     "Graph: running total.": "Graphique : total cumulé.", "Connect Google": "Connecter Google", "sources OK": "sources OK", "7 days": "7 jours",
-    "Urgent": "Urgent", "To do": "À traiter", "All clear": "Rien d'urgent", "Mark seen": "Marquer vu", "Hide it until something changes. Undo in the message.": "Masqué jusqu'au prochain changement. Annulable dans le message.",
+    "Urgent": "Urgent", "To do": "À traiter", "All clear": "Rien d'urgent", "Not checked yet": "Pas encore vérifié", "Mark seen": "Marquer vu", "Hide it until something changes. Undo in the message.": "Masqué jusqu'au prochain changement. Annulable dans le message.",
     "Site is offline": "Site hors ligne", "Site could go offline": "Le site peut tomber", "Losing clicks": "Perd des clics", "Lost a backlink": "Backlink perdu", "Data being lost": "Données en train de se perdre",
     "See 16 months": "Voir 16 mois", "28 days": "28 jours",
     "Data stopped": "Données arrêtées", "Needs setting up": "À configurer", "Data is old": "Données anciennes", "Site problem": "Problème sur le site", "Chance to win": "Occasion à saisir", "Good to know": "Bon à savoir", "Worth a look": "À regarder",

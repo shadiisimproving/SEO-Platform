@@ -506,6 +506,17 @@
     COMP.moreTabs = more;
     return `<div class="page-tabs comp-tabs"><div class="comp-tablist" role="tablist" aria-label="${t("Competitors")}">${row.map(button).join("")}</div>${moreButton}</div>`;
   }
+  /* The new design (html[data-brand="ocean"]), 2026-12-24, the owner: the Competitors screen has no tab row of its own. Find
+     competitors opens from Add a competitor, Page vs page and Notes from buttons on the screen (comp-summary.js), so a view
+     opened that way carries its name and the way back instead of the row. A tab that lives in Keywords, AI search or Links
+     has that area's tabs above it and needs neither. */
+  const ocean = () => document.documentElement.dataset.brand === "ocean";
+  function oceanBack(tab) {
+    // Check any keyword opens from a button on Positions (owner's menu, 2026-12-24): its way back is there.
+    if (tab?.id === "check" && nm()) return `<div class="comp-back"><button type="button" class="btn btn-ghost btn-small" data-nm-route="keywords">${UI.icon("chevron-left")}${UI.t("Back to positions")}</button><h2 class="comp-back-title">${UI.esc(UI.t("Check any keyword"))}</h2></div>`;
+    if (!tab || ["summary", "list"].includes(tab.id) || (nm() && window.NEWMENU.isMoved(tab.id))) return "";
+    return `<div class="comp-back"><button type="button" class="btn btn-ghost btn-small" data-comp-tab="summary">${UI.icon("chevron-left")}${UI.t("Back to competitors")}</button><h2 class="comp-back-title">${UI.esc(UI.t(tab.label))}</h2></div>`;
+  }
   function openMoreTabs(anchor) {
     if (anchor.getAttribute("aria-expanded") === "true") { UI.closePopover({ focus: true }); return; }
     UI.popover(anchor, `<div class="cs-menu" role="menu" aria-label="${UI.esc(UI.t("More"))}">${(COMP.moreTabs || []).map((x) => `<button type="button" class="cs-menu-item" role="menuitem" data-comp-tab="${x.id}">${x.icon ? UI.icon(x.icon) : ""}${UI.esc(UI.t(x.label))}${x.badge?.() ? `<span class="n-badge">${x.badge()}</span>` : ""}</button>`).join("")}</div>`, "cs-menu-pop");
@@ -549,7 +560,7 @@
       // simplify T1: the head is drawn again here, after the side menu's site was followed above, so its site menu says the
       // site really shown (it said creer-societe-dubai.fr over All my sites when the side menu was on All sites).
       return `${simpleHead(tab)}<div class="content page-enter comp-simple">
-      ${all ? "" : simpleTabs(tab)}
+      ${all ? "" : ocean() ? oceanBack(tab) : simpleTabs(tab)}
       <div id="comp-setup">${COMP.setup?.html?.() ?? ""}</div>
       <div id="comp-body">${tab.loadedFor === COMP.siteId ? tab.body() : COMP.loading()}</div>
     </div>`;

@@ -206,7 +206,7 @@ This writes the files back into `var/note-files`, next to any that are there now
 These can't be known from the Mac:
 
 - Whether long jobs get cut off. A CPU cap per process was reported (420 s) but never confirmed. Scans stop at about 40 s and resume, so they should fit.
-- Whether crawling, DuckDuckGo direct and SearXNG work from o2switch's address.
+- Whether crawling works from o2switch's address.
 - Whether `mysqldump` or `mariadb-dump` runs from cron's PATH: look for today's file in `var/backups/database`.
 - Whether Pillow loads on the server, for PDF exports: `bash deploy/deploy.sh --check` says.
 - Whether a backup puts back: once, into a second empty database (section "Backups", end of "Putting the database back").

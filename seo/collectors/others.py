@@ -1,4 +1,4 @@
-"""Bing, Yandex, Clarity, PageSpeed and Open PageRank. Written from each one's documentation and tested on fakes: none has run on a real key yet.
+"""Bing, Clarity, PageSpeed and Open PageRank. Written from each one's documentation and tested on fakes: none has run on a real key yet.
 
 Clarity's field names come from the Clarity project's own parser, which has read real answers.
 """
@@ -7,7 +7,6 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timedelta, timezone
-from urllib.parse import quote
 
 from sqlalchemy import Engine, text
 
@@ -111,49 +110,6 @@ def collect_bing_links(engine: Engine, site_id: int, site_url: str, key: str, si
             )
             added += 1
     return added
-
-
-# ---- Yandex --------------------------------------------------------------------------------------
-YANDEX = "https://api.webmaster.yandex.net/v4"
-YANDEX_MOST = 3000
-YANDEX_PAGE = 500
-
-
-def collect_yandex(engine: Engine, site_id: int) -> bool:
-    src = common.source_row(engine, site_id, "yandex")
-    token = service.app_key(engine, "yandex")
-    if not token:
-        raise SourceError("auth", "Yandex Webmaster has no token.")
-    headers = {"Authorization": f"OAuth {token}"}
-    user_id = http.request("GET", f"{YANDEX}/user", "Yandex Webmaster", headers=headers).json().get("user_id")
-    host_id = src["property"] or f"https:{src['host']}:443"
-    rows = []
-    offset = 0
-    while offset < YANDEX_MOST:
-        body = http.request(
-            "GET", f"{YANDEX}/user/{user_id}/hosts/{quote(host_id, safe=':')}/search-queries/popular", "Yandex Webmaster", headers=headers,
-            params=[("order_by", "TOTAL_SHOWS"), ("query_indicator", "TOTAL_SHOWS"), ("query_indicator", "TOTAL_CLICKS"), ("query_indicator", "AVG_SHOW_POSITION"), ("limit", YANDEX_PAGE), ("offset", offset)],
-        ).json()
-        batch = body.get("queries") or []
-        rows.extend(batch)
-        offset += len(batch)
-        if not batch or offset >= int(body.get("count") or 0):
-            break
-    with engine.begin() as conn:
-        for row in rows:
-            query, numbers = str(row.get("query_text") or ""), row.get("indicators") or {}
-            if not query:
-                continue
-            conn.execute(
-                text(
-                    "INSERT INTO yandex_query (site_id, query_hash, query, shows, clicks, position, seen_at) VALUES (:s, :h, :q, :w, :c, :p, UTC_TIMESTAMP(3)) "
-                    "ON DUPLICATE KEY UPDATE shows = :w, clicks = :c, position = :p, seen_at = UTC_TIMESTAMP(3)"
-                ),
-                {"s": site_id, "h": common.digest(query), "q": query[:500], "w": int(numbers.get("TOTAL_SHOWS") or 0), "c": int(numbers.get("TOTAL_CLICKS") or 0), "p": numbers.get("AVG_SHOW_POSITION")},
-            )
-    service.note_app_key(engine, "yandex", None)
-    common.succeeded(engine, site_id, "yandex", common.today(engine))
-    return True
 
 
 # ---- Clarity -------------------------------------------------------------------------------------

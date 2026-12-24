@@ -1015,7 +1015,7 @@
       if ((el = hit("[data-ov-task]"))) {
         e.stopPropagation();
         const dim = el.dataset.ovTask, value = el.dataset.value;
-        UI.openTask?.({ title: `${t(dim === "query" ? "Query" : "Page")}: ${dim === "query" ? value : pathOf(value)}`, host: hostPicked(), opener: el, keywords: dim === "query" ? [value] : [], pages: dim === "page" ? [value] : [], source: { type: dim === "query" ? "keyword" : "page", label: t("Search Console"), facts: [value], link: "#overview" } });
+        UI.openTask?.({ title: `${t(dim === "query" ? "Query" : "Page")}: ${dim === "query" ? value : pathOf(value)}`, host: hostPicked(), opener: el, keywords: dim === "query" ? [value] : [], pages: dim === "page" ? [value] : [], source: { type: dim === "query" ? "keyword" : "search", label: t("Search Console"), facts: [value], link: "#overview" } });
         return;
       }
       if ((el = hit("[data-ov-open]"))) { if (hit("button, input, a")) return; openDetail(el.dataset.ovOpen, el.dataset.value, el); return; }

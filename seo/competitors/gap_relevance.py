@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import lru_cache
 
 from sqlalchemy import text
 
@@ -44,8 +45,10 @@ _STOP = {
 }
 
 
+@lru_cache(maxsize=16384)
 def fold(value: str | None) -> str:
-    """Lower case, no accents: 'Société' and 'societe' are one word."""
+    """Lower case, no accents: 'Société' and 'societe' are one word. Remembered per text: a list of link gaps asks for
+    each domain and title several times, and again for each of my sites."""
     if not value:
         return ""
     return "".join(c for c in unicodedata.normalize("NFKD", value) if not unicodedata.combining(c)).lower()

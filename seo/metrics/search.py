@@ -18,6 +18,7 @@ import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
 
 from sqlalchemy import Engine, bindparam, text
 
@@ -176,6 +177,8 @@ def _hours_window(points: list[dict]) -> tuple[list[dict], list[dict]]:
 def _fold(value: str) -> str:
     """Case and accents don't matter for brand words: "créer société" matches "Creer Societe"."""
     clean = store.clean_keyword(value).casefold()
+    if clean.isascii():  # no accent to take off: most searches, and the Google updates card folds every one a site ever had
+        return clean
     return "".join(ch for ch in unicodedata.normalize("NFKD", clean) if not unicodedata.combining(ch))
 
 
@@ -191,12 +194,17 @@ def _word_list(folded: str) -> list[str]:
     return _WORDS.findall(folded)
 
 
+@lru_cache(maxsize=256)
+def _wanted(words: tuple) -> tuple:
+    """Each brand word as its own words, worked out once: is_brand is asked for every search of a site."""
+    return tuple(_word_list(word) for word in words)
+
+
 def is_brand(query: str, words: list[str]) -> bool:
     """Whole words only, case and accents ignored: "dubai" marks "créer société Dubaï" but not "dubaihomes", and a brand of
     two words ("always improving") needs both, side by side (daily-monitoring F24)."""
     have = _word_list(_fold(query))
-    for word in words:
-        want = _word_list(word)
+    for want in _wanted(tuple(words)):
         if want and any(have[i:i + len(want)] == want for i in range(len(have) - len(want) + 1)):
             return True
     return False

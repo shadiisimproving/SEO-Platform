@@ -20,7 +20,7 @@
 (() => {
   "use strict";
   const AREAS = {
-    traffic: { label: "Traffic", tabs: ["channels", "conversions"] },
+    traffic: { label: "Traffic", title: "Traffic and leads", tabs: ["channels", "conversions"] },
     search: { label: "Search", tabs: ["overview", "insights"] },
     keywords: { label: "Keywords", tabs: ["keywords", "competitors"] },
     pages: { label: "Pages", tabs: ["pages", "content", "map", "health"] },
@@ -30,7 +30,7 @@
   };
   const routeOf = (area) => `${area}-dash`;
   const areaOfRoute = (route) => (/-dash$/.test(route || "") && AREAS[route.slice(0, -5)] ? route.slice(0, -5) : null);
-  const defs = {};
+  const defs = {}, heads = {};
   let UI = null, t = (s) => s, esc = (s) => String(s ?? ""), num = (n) => String(n), icon = () => "";
 
   /* ---- answers ---- */
@@ -118,7 +118,6 @@
   /* ---- the screens ---- */
   function page(area) {
     const a = AREAS[area];
-    const head = UI.head({ title: t(a.label), period: true });
     let body;
     try {
       body = defs[area] ? defs[area](D) : `<section class="card"><div class="empty"><h3>${esc(t("Dashboard"))}</h3><p>${esc(t("Coming next."))}</p></div></section>`;
@@ -126,6 +125,10 @@
       console.error(err);
       body = UI.failCard ? UI.failCard(err.message) : esc(err.message);
     }
+    // After the body, so an area that is one whole screen (Traffic and leads) can name its source, its last day and its button.
+    let extra = {};
+    try { extra = heads[area]?.(D) || {}; } catch (err) { console.error(err); }
+    const head = UI.head({ title: t(a.title || a.label), period: true, ...extra });
     return `${head}<div class="content page-enter lv-page dash-page" data-dash="${area}">${body}</div>`;
   }
   window.SCREENS = window.SCREENS || {};
@@ -138,6 +141,7 @@
 
   window.AreaDash = {
     AREAS, routeOf, areaOfRoute, D,
+    head(area, make) { heads[area] = make; },
     define(area, draw) { defs[area] = draw; if (UI && UI.state?.route === routeOf(area)) redraw(); },
     // access.js: a dashboard opens for someone who may open any tab of its area
     tabsOf: (route) => AREAS[areaOfRoute(route)]?.tabs || [],

@@ -9,6 +9,7 @@ from sqlalchemy import text
 from seo.competitors import crawl, firecrawl, profile, suggest
 from seo.core.errors import Refused
 from seo.crawl import store as crawl_store
+from seo.links.urls import page_key
 from seo.serp import store
 from seo.serp.tools import NOT_CAPTURED, Answer, Found
 from tests.test_competitor_reading import FakeFirecrawl, SHELL, full, key  # noqa: F401  (key is a fixture)
@@ -37,13 +38,21 @@ def first_read(world):
     return rival
 
 
-def next_day(world, rival, days=1):
+def next_day(world, rival, days=1, weekly_day=True):
+    """The next daily read. weekly_day: as if today were the weekly day of every page of a small site, so a test about
+    edits needn't know which day a page is read on; the tests of the schedule itself pass False and set the day."""
     with world.engine.begin() as conn:
         conn.execute(text("UPDATE pages SET last_checked_at = last_checked_at - INTERVAL :d DAY"), {"d": days})
         conn.execute(text("UPDATE competitor_crawls SET finished_at = finished_at - INTERVAL :d DAY"), {"d": days})
     world.requests.clear()
     suggest.queue_crawl(world.engine, rival)
-    world.drain("crawl")
+    real = crawl._weekly_today
+    if weekly_day:
+        crawl._weekly_today = lambda key: True
+    try:
+        world.drain("crawl")
+    finally:
+        crawl._weekly_today = real
 
 
 def mode(world, rival):
@@ -54,9 +63,9 @@ def read(world, path):
     return f"https://rival.example{path}" in world.requests
 
 
-# ---- scenario 1: a small site has every page read every day ---------------------------------------------------
+# ---- scenario 1: a small site has its important pages read every day, the rest once a week (owner, 2026-12-24) ----
 
-def test_a_small_site_has_every_page_read_every_day_whatever_its_dates_say(world):
+def test_on_its_weekly_day_a_small_site_has_every_page_read_whatever_its_dates_say(world):
     paths = site(world, 5)  # every page dated 1 January: the dates say nothing changed
     rival = first_read(world)
     world.pages["rival.example/p3"] = page_html("Page /p3", "a rewritten paragraph about prices and the new offer this month")
@@ -64,6 +73,103 @@ def test_a_small_site_has_every_page_read_every_day_whatever_its_dates_say(world
     assert mode(world, rival) == crawl.ALL
     assert all(read(world, p) for p in paths)
     assert [e["kind"] for e in rows(world.engine, "SELECT kind FROM change_events")] == ["content"]
+
+
+@pytest.fixture
+def calendar(monkeypatch):
+    """The day the crawl thinks it is, moved by hand: next_day() only moves the dates in the database."""
+    day = {"n": 739000}
+    monkeypatch.setattr(crawl, "_day_number", lambda: day["n"])
+    return day
+
+
+def a_week(world, rival, calendar, days=7):
+    """Seven daily reads, each on the next day. Returns what was read on each day."""
+    seen = []
+    for _day in range(days):
+        calendar["n"] += 1
+        next_day(world, rival, weekly_day=False)
+        seen.append(set(world.requests))
+    return seen
+
+
+def test_a_small_site_reads_its_start_page_daily_and_each_other_page_once_a_week(world, calendar):
+    paths = site(world, 21)
+    rival = first_read(world)
+    seen = a_week(world, rival, calendar)
+    assert mode(world, rival) == crawl.ALL
+    assert all("https://rival.example/" in day for day in seen)  # the start page, every day
+    for path in paths:
+        assert sum(f"https://rival.example{path}" in day for day in seen) == 1, path  # each other page once in the 7 days
+    a_day = [sum(f"https://rival.example{p}" in day for p in paths) for day in seen]
+    assert sum(a_day) == 21 and max(a_day) < 21  # spread over the week by each page's own day, not all on one day
+    assert sum(1 for n in a_day if n) >= 4
+
+
+def test_the_weekly_day_of_a_page_comes_from_its_address_and_spreads_evenly(calendar):
+    keys = [f"rival.example/page-{n}" for n in range(700)]
+    a_day = []
+    for _day in range(7):
+        calendar["n"] += 1
+        a_day.append(sum(crawl._weekly_today(key) for key in keys))
+    assert sum(a_day) == 700  # every page has exactly one day in seven
+    assert min(a_day) >= 70 and max(a_day) <= 130  # about 100 a day
+
+
+def test_a_page_that_ranks_for_my_keywords_is_read_every_day_on_a_small_site(world, calendar):
+    site(world, 8)
+    rival = first_read(world)
+    seed(world.engine, world.own, "company setup", ["rival.example/p5"])
+    seen = a_week(world, rival, calendar)
+    assert all("https://rival.example/p5" in day for day in seen)
+    assert sum("https://rival.example/p2" in day for day in seen) == 1  # a page that ranks for nothing: weekly
+
+
+def test_a_page_edited_in_the_last_30_days_is_read_every_day_on_a_small_site(world, calendar):
+    site(world, 8)
+    rival = first_read(world)
+    with world.engine.begin() as conn:
+        conn.execute(text("UPDATE pages SET last_changed_at = UTC_TIMESTAMP(3) - INTERVAL 10 DAY WHERE url LIKE '%/p4'"))
+        conn.execute(text("UPDATE pages SET last_changed_at = UTC_TIMESTAMP(3) - INTERVAL 40 DAY WHERE url LIKE '%/p6'"))
+    seen = a_week(world, rival, calendar)
+    assert all("https://rival.example/p4" in day for day in seen)
+    assert sum("https://rival.example/p6" in day for day in seen) == 1  # edited 40 days ago: back to weekly
+
+
+def test_a_page_whose_sitemap_date_moved_is_read_the_same_day_on_a_small_site(world, calendar):
+    paths = site(world, 8)
+    rival = first_read(world)
+    calendar["n"] += 1
+    while crawl._weekly_today(page_key("https://rival.example/p3")):  # a day that isn't its weekly day
+        calendar["n"] += 1
+    soon = (datetime.now(timezone.utc) + timedelta(days=1)).strftime("%Y-%m-%d")
+    site(world, 8, dates=["2026-01-01" if p != "/p3" else soon for p in paths])
+    next_day(world, rival, weekly_day=False)
+    assert read(world, "/p3")  # not its weekly day, but its date moved
+
+
+def test_a_missed_weekly_day_is_caught_up_the_next_day(world, calendar):
+    paths = site(world, 6)
+    rival = first_read(world)
+    with world.engine.begin() as conn:  # nothing was read for 9 days: no budget, or the site was down
+        conn.execute(text("UPDATE pages SET last_checked_at = last_checked_at - INTERVAL 9 DAY"))
+    calendar["n"] += 1
+    next_day(world, rival, weekly_day=False)
+    assert all(read(world, p) for p in paths)
+
+
+def test_my_own_small_site_is_read_the_same_way(world, calendar):
+    world.pages["me.example/"] = page_html("Home")
+    for n in range(10):
+        world.pages[f"me.example/m{n}"] = page_html(f"Mine {n}")
+    world.pages["me.example/sitemap.xml"] = sitemap_xml([f"/m{n}" for n in range(10)], host="me.example")
+    suggest.queue_crawl(world.engine, world.own)
+    world.drain("crawl")
+    seen = a_week(world, world.own, calendar)
+    assert mode(world, world.own) == crawl.ALL
+    assert all("https://me.example/" in day for day in seen)
+    for n in range(10):
+        assert sum(f"https://me.example/m{n}" in day for day in seen) == 1
 
 
 def test_a_small_site_still_notices_a_page_it_stopped_listing_the_next_day(world):

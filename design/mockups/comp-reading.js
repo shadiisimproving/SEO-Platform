@@ -20,7 +20,7 @@
   /* How the app follows this site, in one line: the answer to "would I see their edits?" (2026-11-10). */
   function followLine(c) {
     const w = c.follow || {};
-    if (w.mode === "all") return { kind: "good", short: t("all pages daily"), text: many(c.pages_known || 0, "Its {n} page is read daily; edits show next morning.", "All {n} pages read daily; edits show next morning.") };
+    if (w.mode === "all") return { kind: "good", short: t((c.pages_known || 0) > 1 ? "main pages daily, the rest weekly" : "all pages daily"), text: many(c.pages_known || 0, "Its {n} page is read daily; edits show next morning.", "Of its {n} pages, the main ones are read daily and the rest once a week.") };
     if (w.mode === "wordpress") return { kind: "good", short: t("WordPress lists its edits"), text: t("WordPress lists each edit, so edited pages are read the same night.") };
     if (w.mode === "sitemap") return { kind: "good", short: t("sitemap dates edits"), text: t("Its sitemap dates edits, so edited pages are read the same night.") };
     if (w.mode === "tiers") return { kind: "info", short: fill("ranking pages daily, the rest every {rest}", { rest: many(w.rest_every_days || 1, "{n} day", "{n} days") }), text: fill("Its sitemap doesn't date edits, so: your top {top} and main pages daily, other ranking or recently edited pages every {few} days, the rest every {rest}.", { top: U().num(w.top_rank || 20), few: U().num(w.every_few_days || 3), rest: many(w.rest_every_days || 1, "{n} day", "{n} days") }) };
@@ -299,7 +299,9 @@
     "Its sitemap dates edits, so edited pages are read the same night.": "Son sitemap date les modifications : les pages modifiées sont lues la nuit même.",
     "Its sitemap doesn't date edits, so: your top {top} and main pages daily, other ranking or recently edited pages every {few} days, the rest every {rest}.": "Son sitemap ne date pas les modifications : votre top {top} et ses pages principales chaque jour, ses autres pages positionnées ou modifiées récemment tous les {few} jours, le reste tous les {rest}.",
     "Check weekly": "Vérifier chaque semaine",
-    "all pages daily": "toutes les pages chaque jour", "WordPress lists its edits": "WordPress liste ses modifications",
+    "all pages daily": "toutes les pages chaque jour", "main pages daily, the rest weekly": "pages principales chaque jour, les autres chaque semaine",
+    "Of its {n} pages, the main ones are read daily and the rest once a week.": "Sur ses {n} pages, les principales sont lues chaque jour et les autres une fois par semaine.",
+    "WordPress lists its edits": "WordPress liste ses modifications",
     "sitemap dates edits": "le sitemap date les modifications", "ranking pages daily, the rest every {rest}": "pages positionnées chaque jour, le reste tous les {rest}",
     "Stop weekly check": "Arrêter la vérification hebdomadaire",
     "{n} page read with Firecrawl; checked weekly if it ranks.": "{n} page lue avec Firecrawl ; vérifiée chaque semaine si elle se positionne.",

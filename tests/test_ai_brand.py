@@ -1,6 +1,7 @@
 """What AI says (AI search): the price first, one run at a time, the job on a fake Bright Data and Semscraper (no network,
 nothing paid), one AI failing alone, nothing charged twice, AI's reading with the fake Claude, sources marked mine, the routes.
 Made-up sites only."""
+import json
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -11,6 +12,7 @@ from sqlalchemy import text
 from seo.ai_brand import engines as E
 from seo.ai_brand import service
 from seo.collectors import http
+from seo.core import crypto
 from seo.core.errors import Conflict, Refused
 from seo.extras import ai
 from seo.serp import connections
@@ -91,7 +93,12 @@ def test_estimate_for_chosen_ais_and_both_currencies(engine, site, keys):
 
 
 def test_bright_data_search_key_serves_the_ai_scrapers_too(engine, site):
-    connections.save_key(engine, "Bright Data", "serp-key-5678", zone="serp_zone")
+    # Bright Data search was removed (owner, 2026-12-24); a key saved for it before stays stored and still serves the AI scrapers.
+    with pytest.raises(Refused):
+        connections.save_key(engine, "Bright Data", "serp-key-5678")
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO connections (tool, secret, last4) VALUES ('Bright Data', :s, '5678')"),
+                     {"s": crypto.encrypt(json.dumps({"key": "serp-key-5678", "zone": "serp_zone"}))})
     assert E.bright_key(engine) == "serp-key-5678"
     assert E.connected(engine)["brightdata"] is True
     sources.save_app_key(engine, "brightdata_ai", "own-ai-key-9999")

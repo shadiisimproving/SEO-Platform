@@ -185,8 +185,9 @@ def test_a_leads_drop_marked_seen_stays_hidden_when_ga4_adds_a_day(engine, site)
     assert not [r for r in today.today(engine, site)["todo"] if r["kind"] == "leads_drop"]
 
 
-def test_a_warn_leads_drop_goes_above_a_crit_page_drop(engine, site):
-    """28 leads → 15 (−46%, "warn") against a "crit" lost-clicks alert: leads lost come first."""
+def test_an_urgent_page_drop_goes_above_a_warn_leads_drop(engine, site):
+    """28 leads → 15 (−46%, "warn") against a "crit" lost-clicks alert: Urgent rows come first whatever their kind
+    (owner, 2026-12-24); leads still lead within one severity (tests/test_today_fixes.py)."""
     _pick_leads(engine, site)
     for n in range(56):
         _leads(engine, site, END - timedelta(days=n), (1 if n < 15 else 0) if n < 28 else 1)
@@ -194,8 +195,8 @@ def test_a_warn_leads_drop_goes_above_a_crit_page_drop(engine, site):
         conn.execute(text("INSERT INTO alerts (site_id, kind, severity, title, detail) VALUES (:s, 'search_drop', 'crit', '/big/: −80% Google clicks', :d)"),
                      {"s": site, "d": json.dumps({"finding_key": "b", "detail": "~463 clicks/month at stake"})})
     todo = today.today(engine, site)["todo"]
-    assert todo[0]["kind"] == "leads_drop" and todo[0]["severity"] == "warn"
-    assert todo[1]["title"] == "/big/: −80% Google clicks"
+    assert todo[0]["title"] == "/big/: −80% Google clicks" and todo[0]["severity"] == "crit"
+    assert todo[1]["kind"] == "leads_drop" and todo[1]["severity"] == "warn"
 
 
 # ---- 9. The period rule: any day count, and both chart lines drop the same weeks --------------------------------------

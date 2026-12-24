@@ -6,7 +6,6 @@ the first check of new keywords, for a tool that is always paid (Semscraper) and
 """
 from __future__ import annotations
 
-import json
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -18,12 +17,15 @@ from sqlalchemy import Engine, text
 
 from seo.core import crypto
 from seo.core.errors import NotFound, Refused
-from seo.serp.tools import BrightData, BrowserBackup, HasData, Searlo, SearXNG, Semscraper, SerpApi, most_cost
+from seo.serp.tools import BrowserBackup, Semscraper, SerpApi, most_cost
 
 # DuckDuckGo was removed (owner, 2026-12-24): no search, no screen, no daily check. What was saved stays in serp_checks, and
-# every read keeps to the engines named here.
-ENGINE_ORDER = ("google", "bing", "yandex")
-BRIGHT, SERPAPI, HASDATA, SEARLO, SEARX, BROWSER = "Bright Data", "SerpApi", "HasData", "Searlo", "SearXNG", "Browser on this Mac"
+# every read keeps to the engines named here. Yandex went the same way the same day.
+ENGINE_ORDER = ("google", "bing")
+# The spare tools were removed too (owner, 2026-12-24): Bright Data, HasData, Searlo and SearXNG. Semscraper is the main tool,
+# SerpApi the spare (it reads AI Overviews and searches Bing). Their keys, counters and saved checks stay in the database;
+# nothing builds, lists or switches them on any more.
+SERPAPI, BROWSER = "SerpApi", "Browser on this Mac"
 SEMSCRAPER = "Semscraper"  # the same name as its app key (seo.sources.service.APP_KEYS["semscraper"]): one key, one counter
 # A run's limit is in dollars. A price in euros is held against it at this rate, on purpose above the real one, so a limit is
 # never passed. Only the limit uses it: every cost is written down and shown in its own currency.
@@ -35,24 +37,19 @@ class Info:
     """What the screens need to say about a tool, whether or not it's connected."""
 
     cls: type
-    auth: str  # key, key+zone, url, none, browser, app (the key saved once for the app, in Settings → Semscraper)
-    refills: str  # monthly, one-time, no credits
+    auth: str  # key, browser, app (the key saved once for the app, in Settings → Semscraper)
+    refills: str  # monthly, paid, no credits
     price: str | None = None
 
 
 TOOLS: dict[str, Info] = {
-    BRIGHT: Info(BrightData, "key+zone", "monthly", "$1.50 per 1,000"),
     SERPAPI: Info(SerpApi, "key", "monthly", "$25 a month"),
-    HASDATA: Info(HasData, "key", "monthly", "$0.83 per 1,000"),
-    SEARLO: Info(Searlo, "key", "one-time", "from $3.99 for 5,000"),
     SEMSCRAPER: Info(Semscraper, "app", "paid", "€0.30 per 1,000"),
-    SEARX: Info(SearXNG, "url", "no credits"),
     BROWSER: Info(BrowserBackup, "browser", "no credits"),
 }
 DEFAULT_ORDER = {
-    "google": [SEMSCRAPER, BRIGHT, SERPAPI, HASDATA, SEARLO, BROWSER],  # Semscraper first (owner, 2026-11-23): used once its paid use is on
-    "bing": [BRIGHT, SERPAPI, HASDATA, SEARX, BROWSER],
-    "yandex": [BRIGHT, SERPAPI, SEARX, BROWSER],
+    "google": [SEMSCRAPER, SERPAPI, BROWSER],  # Semscraper first (owner, 2026-11-23): used once its paid use is on
+    "bing": [SERPAPI, BROWSER],
 }
 SETTINGS = {"disagree_gap": "3", "just_checked_hours": "12", "mac_country": "", "ai_first": "1", "main_tool": "", "main_only": "0", "auto_check_limit": "0"}
 # main_only (owner, 2026-12-24): "1" keeps every check of my own keywords to the main tool (tools_for_checks). Without a main tool it does nothing.
@@ -82,16 +79,6 @@ def _known(tool: str) -> Info:
     return info
 
 
-def _address(value: str) -> str:
-    try:
-        parts = urlsplit(value)
-    except ValueError:
-        parts = None
-    if not parts or parts.scheme not in ("http", "https") or not parts.hostname:
-        raise Refused("Paste the whole address, starting with https://.")
-    return value.rstrip("/")
-
-
 def _seal(secret: str, key_path) -> str:
     try:
         return crypto.encrypt(secret, key_path)
@@ -99,39 +86,17 @@ def _seal(secret: str, key_path) -> str:
         raise Refused(str(exc)) from exc
 
 
-def save_key(engine: Engine, tool: str, key: str = "", key_path=None, zone: str | None = None) -> dict:
+def save_key(engine: Engine, tool: str, key: str = "", key_path=None) -> dict:
     info = TOOLS.get(tool)
     if info is not None and info.auth == "app":
         raise Refused(APP_KEY_WHERE)
-    if info is None or info.auth in ("none", "browser"):
+    if info is None or info.auth == "browser":  # a removed tool included: it can no longer be connected
         raise Refused("That tool doesn't take a key yet.")
     secret = key.strip() if isinstance(key, str) else ""
-    if info.auth == "key+zone":
-        return _save_bright(engine, secret, zone, key_path)
     if not secret:
-        raise Refused("Paste the address first." if info.auth == "url" else "Paste the key first.")
-    if info.auth == "url":
-        secret = _address(secret)
+        raise Refused("Paste the key first.")
     _store(engine, tool, _seal(secret, key_path), crypto.last_four(secret))
     return status(engine, tool)
-
-
-def _save_bright(engine: Engine, secret: str, zone, key_path) -> dict:
-    """A new zone alone keeps the key already saved."""
-    name = zone.strip() if isinstance(zone, str) else ""
-    if not name:
-        raise Refused("Add the zone name too.")
-    if not secret:
-        with engine.connect() as conn:
-            sealed = conn.execute(text("SELECT secret FROM connections WHERE tool = :t"), {"t": BRIGHT}).scalar()
-        if not sealed:
-            raise Refused("Paste the key first.")
-        try:
-            secret = json.loads(crypto.decrypt(sealed, key_path))["key"]
-        except (crypto.BadKey, crypto.MissingKey, crypto.UnsafeKeyFile, ValueError, KeyError, TypeError) as exc:
-            raise Refused("The saved key can't be read. Paste it again.") from exc
-    _store(engine, BRIGHT, _seal(json.dumps({"key": secret, "zone": name}), key_path), crypto.last_four(secret))
-    return status(engine, BRIGHT, key_path)
 
 
 def _store(engine: Engine, tool: str, sealed: str, last4: str) -> None:
@@ -147,20 +112,15 @@ def status(engine: Engine, tool: str, key_path=None) -> dict:
         row = conn.execute(text("SELECT secret, last4, last_ok_at, last_error FROM connections WHERE tool = :t"), {"t": tool}).mappings().first()
     if row is None:
         return {"tool": tool, "connected": False}
-    answer = {"tool": tool, "connected": True, "last4": row["last4"], "last_error": row["last_error"]}
-    if tool == BRIGHT:  # a zone name isn't a secret, and the panel shows it
-        try:
-            answer["zone"] = json.loads(crypto.decrypt(row["secret"], key_path)).get("zone")
-        except (crypto.BadKey, crypto.MissingKey, crypto.UnsafeKeyFile, ValueError, AttributeError):
-            answer["zone"] = None
-    return answer
+    return {"tool": tool, "connected": True, "last4": row["last4"], "last_error": row["last_error"]}
 
 
 APP_KEY_WHERE = "Semscraper's key is saved once, under Settings → Semscraper."
 
 
 def remove_key(engine: Engine, tool: str) -> None:
-    if TOOLS.get(tool) is not None and TOOLS[tool].auth == "app":  # it's the app's key: What AI says uses it too
+    _known(tool)  # a removed tool's saved key stays where it is (What AI says may still read Bright Data's)
+    if TOOLS[tool].auth == "app":  # it's the app's key: What AI says uses it too
         raise Refused(APP_KEY_WHERE)
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM connections WHERE tool = :t"), {"t": tool})
@@ -230,8 +190,6 @@ def not_blocked(engine: Engine, tools: list) -> list:
 
 def _build(engine: Engine, name: str, key_path=None):
     info = TOOLS[name]
-    if info.auth == "none":
-        return info.cls()
     if info.auth == "browser":
         return info.cls(get_setting(engine, "mac_country")) if on_this_mac() else None
     if info.auth == "app":
@@ -244,11 +202,7 @@ def _build(engine: Engine, name: str, key_path=None):
     if not sealed:
         return None
     try:
-        secret = crypto.decrypt(sealed, key_path)
-        if info.auth == "key+zone":
-            parts = json.loads(secret)
-            return info.cls(parts["key"], parts["zone"])
-        return info.cls(secret)
+        return info.cls(crypto.decrypt(sealed, key_path))
     except (crypto.MissingKey, crypto.UnsafeKeyFile, crypto.BadKey) as exc:  # the tool can't run, which is for it to say, not to crash on
         note_error(engine, name, str(exc))
         return None
@@ -584,7 +538,7 @@ def tool_list(engine: Engine, key_path=None) -> dict:
             "left": left, "of": allowance, "hour_left": hour_left(engine, tool) if tool is not None else None,
             "credits_per_search": most_cost(cls), "paid_per": getattr(cls, "paid_per", None), "paid_on": paid.get(name, False),
             "manual_only": bool(getattr(cls, "manual_only", False)), "gives_ai": bool(getattr(cls, "gives_ai", False)),
-            "last4": state.get("last4"), "zone": state.get("zone"), "last_error": state.get("last_error"),
+            "last4": state.get("last4"), "last_error": state.get("last_error"),
             "always_paid": always_paid(cls), "currency": currency(cls), "price_first_page": float(price(cls, 1)) if always_paid(cls) else None,
             "free_serps_left": free_serps_left(engine, cls), "free_serps_of": getattr(cls, "free_serps", None),
         })
@@ -606,7 +560,7 @@ def tool_list(engine: Engine, key_path=None) -> dict:
 
 
 def test_tool(engine: Engine, name: str) -> dict:
-    """Only what costs nothing: SerpApi's account page and a SearXNG search. Others say plainly the key wasn't tried."""
+    """Only what costs nothing: SerpApi's account page and Semscraper's balance. Others say plainly the key wasn't tried."""
     _known(name)
     from seo.serp.tools import SearchFailed, ToolStopped
 

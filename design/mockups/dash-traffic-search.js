@@ -58,90 +58,58 @@
     const chOk = ch && !D.wait(ch) && !chBlocked && d?.channels;
     const cvOk = cv && !D.wait(cv) && !cvBlocked && !chBlocked && c?.funnel;
 
-    /* Row 1: the four number cards (Channels' own: Visits, Leads, Lead rate, Channels). */
+    /* One screen for the whole area (owner's menu, 2026-12-24): the summary on top, the working lists under it, and no
+       number twice. So the split of visits by channel and the visit-to-lead line per channel are not drawn beside the
+       charts any more: the Every channel table says both, per channel, with its change. */
+    headNow = { through, hid: Boolean(d?.hid_rows || c?.hid_rows), ready: Boolean(chOk || cvOk) };
+    const none = `<p class="cb-s">${esc(t("No data in this period."))}</p>`;
+
+    /* The four number cards (Visits, Leads, Lead rate, Channels). Someone given Leads only gets the day chart and the tabs. */
     if (canCh) {
-      if (!chOk && !chBlocked) out.push(`<section class="tiles lv-cards dash-kpi-wait">${[1, 2, 3, 4].map(() => `<div class="card dash-card"><div class="cb-body">${D.wait(ch) || `<p class="cb-s">${esc(t("No data in this period."))}</p>`}</div></div>`).join("")}</section>`);
+      if (!chOk && !chBlocked) out.push(`<section class="tiles lv-cards dash-kpi-wait">${[1, 2, 3, 4].map(() => `<div class="card dash-card"><div class="cb-body">${D.wait(ch) || none}</div></div>`).join("")}</section>`);
       else if (chOk) out.push(LV.channelsCards(d));
     }
 
-    /* Row 2: visits (or leads) each day, with where visits came from beside it: the top 5 channels. */
+    /* Visits (or leads) each day, with the social networks beside it when Google Analytics has any. */
     if (chOk) {
       const leadsOk = d.days?.some((r) => known(r.leads));
       const left = d.days?.length ? window.OceanTS.trafficLeft("channels", { d, leadWord: W("Leads", d), leadsOk })
-        : `<div class="cb-hero-l"><div class="cb-ch"><h2>${esc(t("Visits"))} ${esc(t("each day"))}</h2></div><p class="cb-s">${esc(t("No data in this period."))}</p></div>`;
-      const right = window.OceanTS.channelsRight(d).replace(/<\/div>\s*$/, `<p class="cb-more-under">${D.more({ route: "channels", label: "See all channels" })}</p></div>`);
-      out.push(`<section class="card cb-hero cbx-hero dash-hero" id="dash-traffic-hero">${left}${right}</section>`);
+        : `<div class="cb-hero-l"><div class="cb-ch"><h2>${esc(t("Visits"))} ${esc(t("each day"))}</h2></div>${none}</div>`;
+      const social = Array.isArray(d.social) && d.social.length ? `<div class="cb-hero-r tl-social"><h3>${esc(t("Social networks"))}</h3>${LV.socialBars(d.social)}</div>` : "";
+      out.push(`<section class="card cb-hero cbx-hero dash-hero${social ? "" : " tl-solo"}" id="dash-traffic-hero">${left}${social}</section>`);
     } else if (canCh && !chBlocked) {
-      out.push(D.card({ title: "Visits each day", body: D.wait(ch) || `<p class="cb-s">${esc(t("No data in this period."))}</p>`, wide: true }));
+      out.push(D.card({ title: "Visits each day", body: D.wait(ch) || none, wide: true }));
+    } else if (!canCh && cvOk && c.days?.length) {
+      out.push(`<section class="card cb-hero cbx-hero dash-hero tl-solo" id="dash-traffic-hero">${window.OceanTS.trafficLeft("conversions", { d: c, leadWord: W("Leads", c), leadsOk: Boolean(c.key_events_set_up) })}</section>`);
     }
 
-    /* Row 3: visits by channel over the days, and from visit to lead by channel. */
-    const row = [];
-    if (canCh && !chBlocked) {
-      let body = D.wait(ch);
-      if (!body && chOk) {
-        const days = (d.series || []).map((r) => r.day);
-        const series = (d.series_names || []).map((name) => ({ name, color: LV.colourOf(name), values: Object.fromEntries(d.series.map((r) => [r.day, r.values[name] ?? 0])) }));
-        body = days.length > 1 && series.length ? `<div class="lv-chart-sm">${LV.lineChart("dash-channels", days, series)}</div>` : `<p class="cb-s">${esc(t("No data in this period."))}</p>`;
-      }
-      row.push(D.card({ title: "Visits by channel", body, more: { route: "channels" } }));
+    /* Channels: every channel (its rules in a panel), then visits by channel over the days beside the referring sites. */
+    if (chOk) {
+      const parts = LV.channelsParts(d);
+      out.push(parts.tableCard, `<div class="cb-grid cbx-pair">${parts.chartCard}${parts.refCard}</div>`);
     }
+
+    /* Leads: pages that bring leads, page types and key events by name. #conversions lands here (new-menu.js). */
     if (canLeads && !cvBlocked && !chBlocked) {
-      let body = D.wait(cv), title = "From visit to lead, by channel";
-      if (!body && cvOk) {
-        title = W(title, c);
-        body = !c.key_events_set_up && c.lead_kind !== "leads" ? notSetUp(D)
-          : window.OceanTS.conversionsRight({ d: { funnel: c.funnel.slice(0, 5) }, funnelTitle: "", leadsWord: W("leads", c), lostWord: (r) => t(W("{n} visits didn't become a lead", c)).replace("{n}", num(r.lost)) }).replace(/<h3>.*?<\/h3>/, "");
+      const wait = D.wait(cv);
+      if (wait) out.push(`<div id="tl-leads">${D.card({ title: "Leads", body: wait, wide: true })}</div>`);
+      else if (cvOk) {
+        const setUp = c.key_events_set_up || c.lead_kind === "leads" ? "" : `<p class="note warn lv-note">${D.icon("triangle-alert")}<span>${esc(t("No key events. Mark your forms as key events in GA4."))}</span></p>`;
+        const exportBtn = UI().state.served && window.EXPORT ? `<button type="button" class="btn btn-small tl-export" data-export-open data-export-screen="conversions" aria-haspopup="menu" aria-expanded="false">${D.icon("download")}${esc(t("Export leads"))}</button>` : "";
+        out.push(`<div id="tl-leads" class="tl-leads">${setUp}${LV.leadsTabsCard(c, exportBtn)}</div>`);
       }
-      row.push(D.card({ title, body, more: { route: "conversions" }, cls: "dash-funnel" }));
     }
-    if (row.length) out.push(`<div class="cb-grid dash-pair">${row.join("")}</div>`);
-
-    /* Row 4: pages that bring leads, and referring sites. */
-    const row2 = [];
-    if (canLeads && !cvBlocked && !chBlocked) {
-      let body = D.wait(cv), title = "Pages that bring leads";
-      if (!body && cvOk) {
-        title = W(title, c);
-        const many = !UI().siteHostPicked();
-        body = !c.key_events_set_up && c.lead_kind !== "leads" ? notSetUp(D) : D.top({
-          rows: (c.pages || []).filter((r) => !r.unknown && r.leads > 0).map((r) => ({
-            label: window.PageLink ? window.PageLink.html(r.path, { host: r.host, cls: "mono" }) : esc(r.path),
-            sub: `${many && r.host ? `${esc(r.host)} · ` : ""}${num(r.sessions)} ${esc(t("visits"))} · ${pctOf(r.rate * 100)}`,
-            value: `${num(r.leads)}`,
-          })),
-          empty: W("No page brought a lead in this period.", c),
-        });
-      }
-      row2.push(D.card({ title, meta: cvOk ? esc(t(W("Leads", c))) : "", body, more: { route: "conversions" } }));
-    }
-    if (canCh && !chBlocked) {
-      const body = D.wait(ch) || (chOk ? D.top({
-        rows: (d.referrers || []).map((r) => ({
-          label: `<span class="with-logo">${UI().siteLogo(r.domain, 16)}<span class="logo-text mono" dir="auto">${esc(r.domain)}</span></span>`,
-          sub: known(r.leads) && r.leads ? `${num(r.leads)} ${esc(t(W("leads", d)))}` : "",
-          value: num(r.sessions),
-        })),
-        empty: "No referring sites in this period.",
-      }) : "");
-      row2.push(D.card({ title: "Referring sites", meta: esc(t("Visits")), body, more: { route: "channels" } }));
-    }
-    if (row2.length) out.push(`<div class="cb-grid dash-pair">${row2.join("")}</div>`);
-
-    /* Row 5: visits from social networks, when the answer has any. */
-    if (chOk && Array.isArray(d.social) && d.social.length) {
-      const total = d.social.reduce((s, r) => s + (r.sessions || 0), 0) || 1;
-      const body = D.top({
-        rows: d.social.map((r) => ({
-          label: `<span class="with-logo">${r.domain ? UI().siteLogo(r.domain, 16) : ""}<span class="logo-text" dir="auto">${esc(t(r.source))}</span></span>`,
-          sub: `${Math.round((r.sessions / total) * 100)}% ${esc(t("of social visits"))}`,
-          value: num(r.sessions),
-        })),
-      });
-      out.push(`<div class="cb-grid dash-pair">${D.card({ title: "Social networks", meta: esc(t("Visits")), body, more: { route: "channels" } })}</div>`);
-    }
-    return `<div class="cbx cbx-channels dash-traffic">${out.join("")}</div>`;
+    return `<div class="cbx cbx-channels dash-traffic tl-page">${out.join("")}</div>`;
   }
+  let headNow = {};
+  window.FR = window.FR || {};
+  if (!("Export leads" in window.FR)) window.FR["Export leads"] = "Exporter les leads";
+  /* The head of Traffic and leads: Google Analytics and its last day, what the numbers are, and Refresh data. */
+  window.AreaDash?.head("traffic", (D) => ({
+    source: { name: "Google Analytics", through: headNow.through || null },
+    info: ["Visit and lead sources, from Google Analytics", "From visit to lead, by channel and by page.", "Counts only: no personal data comes into this app.", headNow.hid && "Google Analytics hid some rows with few visits, so small numbers may be missing. A longer period may show them."].filter(Boolean),
+    main: headNow.ready && window.LV?.refreshBtn ? window.LV.refreshBtn() : "",
+  }));
   // Key events not marked in GA4: no leads to count. Said once per block, with what to do.
   const notSetUp = (D) => `<p class="cb-s dash-setup">${D.icon("triangle-alert")}${D.esc(D.t("No key events. Mark your forms as key events in GA4."))}</p>`;
 

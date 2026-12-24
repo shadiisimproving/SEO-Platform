@@ -59,7 +59,7 @@ def test_fresh_results_wait_for_their_week(main_tool):
 def test_another_tools_result_does_not_count(main_tool):
     [kw] = track(main_tool, "visa dubai")
     auto_main.set_site(main_tool.engine, main_tool.site, "daily")
-    save(main_tool, kw, tool=connections.BRIGHT, at=datetime.now(timezone.utc).replace(tzinfo=None))
+    save(main_tool, kw, tool="Bright Data", at=datetime.now(timezone.utc).replace(tzinfo=None))
     assert auto_main.due(main_tool.engine, main_tool.site, MAIN, ["google"]) == [kw]
 
 

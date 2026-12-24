@@ -4,6 +4,7 @@
 //   DB_NAME_TEST=seo_cc_h_test .venv/bin/python tests/ui/app_server.py --port 8284
 //   node tests/ui/flow_table_pages_profile.cjs http://127.0.0.1:8284/
 const { open } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const fs = require("fs");
 const path = require("path");
 const BASE = process.argv[2] || "http://127.0.0.1:8284/";
@@ -41,7 +42,7 @@ function longInsights(d, host) {
     await page.goto("about:blank"); await page.goto(BASE + "#competitors/list"); await settle(1500);
     if (await page.$("#comp-site")) { await page.selectOption("#comp-site", String(site.id)); await settle(); }
     await page.click(`[data-cs-open="${id}"]`); await settle(1500);
-    await page.click('[data-pt-tab="pages"]'); await settle();
+    await openProfileTab(page, "pages"); await settle();
   };
   const range = (scope) => page.locator(`${scope} .tp-range`).first().textContent().then((x) => (x || "").replace(/\s+/g, " ").trim());
   const focused = () => page.evaluate(() => { const a = document.activeElement; return a ? (a.dataset.tpStep || (a.hasAttribute("data-tp-search") ? "search" : a.hasAttribute("data-tp-per") ? "per" : a.dataset.ptBestSort || a.dataset.lvSort || a.getAttribute("aria-current") || a.tagName)) : ""; });
@@ -100,7 +101,7 @@ function longInsights(d, host) {
 
   // ---- their questions (their own tab since 2026-11-12) ----
   const qFoot = '[data-tp-foot="pt-q"]';
-  await page.click('[data-pt-tab="questions"]'); await settle();
+  await openProfileTab(page, "questions"); await settle();
   await page.locator("#pt-questions").scrollIntoViewIfNeeded();
   check("their questions open on 25 pages", (await page.locator("#pt-questions > li").count()) === 25);
   check("the questions footer gives the total", (await range(qFoot)) === "1–25 of 80 pages", await range(qFoot));
@@ -118,17 +119,17 @@ function longInsights(d, host) {
 
   // ---- another competitor starts on page 1, unsearched ----
   // Leave this one on page 5 with a search, then open another from the list, in the same visit.
-  await page.click('[data-pt-tab="pages"]'); await settle();
+  await openProfileTab(page, "pages"); await settle();
   await page.fill(box, "page 1"); await settle(); await page.click(`${bestFoot} [data-tp-step="next"]`); await settle();
   if (two) {
     await page.evaluate(() => window.COMP.open("summary")); await settle(1500); // back to the list in the same visit, so the pages state is still in memory
-    await page.click(`[data-cs-open="${two.id}"]`); await settle(1500); await page.click('[data-pt-tab="pages"]'); await settle();
+    await page.click(`[data-cs-open="${two.id}"]`); await settle(1500); await openProfileTab(page, "pages"); await settle();
     check("another competitor's pages start on page 1 with no search", (await range(bestFoot)).startsWith("1–25") && (await page.inputValue(box)) === "");
   }
 
   // ---- French ----
   await page.evaluate(() => { window.UI.state.lang = "fr"; window.UI.render(); }); await settle(1200);
-  if (!(await page.$(bestFoot))) { await page.click('[data-pt-tab="pages"]'); await settle(); }
+  if (!(await page.$(bestFoot))) { await openProfileTab(page, "pages"); await settle(); }
   const frFoot = await range(bestFoot), frBox = await page.getAttribute(box, "placeholder");
   check("French: the footer and the search read in French", / sur /.test(frFoot) && frBox === "Rechercher une page", `${frFoot} | ${frBox}`);
   check("French: the Next button reads Suivant", /Suivant/.test(await page.locator(`${bestFoot} [data-tp-step="next"]`).textContent()));
@@ -137,11 +138,11 @@ function longInsights(d, host) {
 
   // ---- a phone ----
   await page.setViewportSize({ width: 390, height: 844 }); await settle(800);
-  if (!(await page.$(bestFoot))) { await page.click('[data-pt-tab="pages"]'); await settle(); }
+  if (!(await page.$(bestFoot))) { await openProfileTab(page, "pages"); await settle(); }
   check("390px: no sideways scroll on the Pages tab", !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
   await page.locator(bestFoot).scrollIntoViewIfNeeded();
   await page.screenshot({ path: OUT + "5-phone-best.png" });
-  await page.click('[data-pt-tab="questions"]'); await settle();
+  await openProfileTab(page, "questions"); await settle();
   await page.locator(qFoot).scrollIntoViewIfNeeded();
   await page.screenshot({ path: OUT + "6-phone-questions.png" });
   await page.setViewportSize({ width: 1440, height: 950 });

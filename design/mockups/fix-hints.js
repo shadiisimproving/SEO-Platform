@@ -14,7 +14,6 @@
   const EXTRA = {
     openpagerank: "Old DomCop Open PageRank keys no longer work. Make a new one on the Open Page Rank tab of your Keywords Everywhere account.",
     cloudflare: "The token needs Account → Radar → Read. Zone or DNS tokens are refused.",
-    yandex: "A Yandex token lasts about 6 months; then redo step 4 of How to connect.",
   };
 
   const has = (re, text) => re.test(text || "");
@@ -190,7 +189,6 @@
     "Settings → this connection → Test shows the exact problem.": "Réglages → cette connexion → Tester montre le problème exact.",
     "Old DomCop Open PageRank keys no longer work. Make a new one on the Open Page Rank tab of your Keywords Everywhere account.": "Les anciennes clés Open PageRank de DomCop ne marchent plus. Créez-en une dans l'onglet Open Page Rank de votre compte Keywords Everywhere.",
     "The token needs Account → Radar → Read. Zone or DNS tokens are refused.": "Le jeton doit avoir Compte → Radar → Lecture. Les jetons de zone ou DNS sont refusés.",
-    "A Yandex token lasts about 6 months; then redo step 4 of How to connect.": "Un jeton Yandex dure environ 6 mois ; refaites ensuite l'étape 4 de Comment connecter.",
     // The sentences that named the tool before (2026-11-11): the panel's head names it once.
     "This key is refused.": "Cette clé est refusée.", "Can't find this site's property.": "Propriété de ce site introuvable.",
     "The tool failed or couldn't be reached. Your key is probably fine.": "L'outil a échoué ou n'a pas pu être joint. Votre clé est sans doute bonne.",

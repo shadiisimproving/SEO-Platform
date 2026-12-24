@@ -7,7 +7,7 @@ from seo.core.errors import NotFound, Refused
 from seo.metrics import today
 from seo.serp.tools import PRESENT
 from tests.test_competitors_backend import (  # noqa: F401  (world is a fixture)
-    REFERRERS, add_page_change, add_rival, rival_row, second_site, seed, world,
+    ALLOW, REFERRERS, add_page_change, add_rival, rival_row, second_site, seed, world,
 )
 
 
@@ -179,3 +179,72 @@ def test_off_is_left_out_of_the_daily_read_and_a_queued_read_fetches_nothing(wor
     assert rival in crawl.enqueue_due(world.engine)
     tracking.set_tracking(world.engine, world.own, rival, "off")
     assert rival not in crawl.enqueue_due(world.engine)  # my own site may be on the list: it's read daily too
+
+
+# ---- keep all competitors, check only 10 per site (owner, 2026-12-24) ---------------------------------------------
+
+def ten_rivals(world, site_id=None):
+    return [add_rival(world, f"rival-{n}.example", site_id) for n in range(tracking.MAX_READ)]
+
+
+def level(world, rival, site_id=None):
+    with world.engine.connect() as conn:
+        return tracking.of_site(conn, site_id or world.own)[rival]
+
+
+def test_an_eleventh_competitor_is_kept_but_added_switched_off_with_plain_words(world):
+    from seo.competitors import suggest
+
+    ten = ten_rivals(world)
+    assert all(level(world, rival) == "on" for rival in ten)
+    world.drain("crawl")
+    world.requests.clear()
+    made = suggest.add_competitor(world.engine, world.own, "one-more.example", "manual", ALLOW)
+    assert made["tracking"] == "off" and made["message"] == tracking.ADDED_OFF_TEXT and "10 competitors checked" in made["message"]
+    assert level(world, made["id"]) == "off"
+    world.drain("crawl")
+    assert not any("one-more.example" in url for url in world.requests)  # nothing of it is read
+    assert tracking.checked(world.engine, world.own) == {"count": 10, "limit": 10}
+    rows = tracking.apply_to_overview(world.engine, world.own, profile.overview(world.engine, world.own))
+    assert len(rows) == 11  # none was removed
+
+
+def test_switching_one_on_when_ten_are_read_is_refused_until_another_is_off(world):
+    from seo.competitors import suggest
+
+    ten = ten_rivals(world)
+    extra = suggest.add_competitor(world.engine, world.own, "one-more.example", "manual", ALLOW)["id"]
+    for wanted in ("on", "pages"):
+        with pytest.raises(Refused) as refused:
+            tracking.set_tracking(world.engine, world.own, extra, wanted)
+        assert str(refused.value) == "This website already has 10 competitors checked. Switch another one off first."
+    assert level(world, extra) == "off"
+    tracking.set_tracking(world.engine, world.own, ten[0], "pages")  # between on and pages is no new read: always allowed
+    tracking.set_tracking(world.engine, world.own, ten[0], "on")
+    tracking.set_tracking(world.engine, world.own, ten[3], "off")
+    assert tracking.set_tracking(world.engine, world.own, extra, "on")["tracking"] == "on"
+    assert tracking.checked(world.engine, world.own)["count"] == 10
+
+
+def test_the_limit_is_per_site_and_pages_only_counts_as_read(world):
+    from seo.competitors import suggest
+
+    two = second_site(world)
+    ten = ten_rivals(world)
+    assert suggest.add_competitor(world.engine, two, "rival-0.example", "manual", ALLOW)["tracking"] == "on"  # the other site has room
+    tracking.set_tracking(world.engine, world.own, ten[1], "pages")
+    assert suggest.add_competitor(world.engine, world.own, "one-more.example", "manual", ALLOW)["tracking"] == "off"  # pages only is still read
+    tracking.set_tracking(world.engine, world.own, ten[1], "off")
+    assert suggest.add_competitor(world.engine, world.own, "and-another.example", "manual", ALLOW)["tracking"] == "on"
+
+
+def test_the_list_says_how_many_are_checked_and_the_api_refuses_in_plain_words(world):
+    ten = ten_rivals(world)
+    made = world.client.post("/api/competitors", json={"site_id": world.own, "address": "one-more.example"}).get_json()
+    assert made["tracking"] == "off" and made["message"].startswith("Added, switched off")
+    listed = world.client.get(f"/api/competitors?site_id={world.own}").get_json()
+    assert listed["checked"] == {"count": 10, "limit": 10} and len(listed["competitors"]) == 11
+    answer = world.client.put(f"/api/competitors/{made['id']}/tracking", json={"site_id": world.own, "tracking": "on"})
+    assert answer.status_code == 400 and "Switch another one off first" in answer.get_data(as_text=True)
+    assert world.client.put(f"/api/competitors/{ten[0]}/tracking", json={"site_id": world.own, "tracking": "off"}).status_code == 200
+    assert world.client.put(f"/api/competitors/{made['id']}/tracking", json={"site_id": world.own, "tracking": "on"}).status_code == 200

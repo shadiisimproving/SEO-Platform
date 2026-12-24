@@ -16,6 +16,8 @@
     if ((m = title.match(/^(.+): the security certificate has expired$/))) return `${m[1]} : le certificat de sécurité a expiré`;
     if ((m = title.match(/^(.+): the domain name expires on (.+)$/))) return `${m[1]} : le nom de domaine expire le ${m[2]}`;
     if ((m = title.match(/^(.+): the domain name has expired$/))) return `${m[1]} : le nom de domaine a expiré`;
+    if ((m = title.match(/^(.+) is down$/))) return `${m[1]} est hors ligne`;
+    if ((m = title.match(/^(.+) was down for (\d+) min and is back up$/))) return `${m[1]} a été hors ligne ${m[2]} min et fonctionne à nouveau`;
     if ((m = title.match(/^(.+): health fell from (\d+) to (\d+)$/))) return `${m[1]} : la santé est passée de ${m[2]} à ${m[3]}`;
     if ((m = title.match(/^(.+) stopped working on (\d+) sites$/))) return `${m[1]} ne fonctionne plus sur ${m[2]} sites`;
     if ((m = title.match(/^(.+) stopped working$/))) return `${m[1]} ne fonctionne plus`;
@@ -158,7 +160,7 @@
   const todoItem = (a) => {
     const title = say(a, "title"), detail = say(a, "detail");
     return {
-      id: a.id, severity: a.severity, kind: a.kind, reason: a.reason, title, titleHtml: sayHtml(a, "title"), detail, host: a.host,
+      id: a.id, severity: a.severity, kind: a.kind, reason: a.reason, title, titleHtml: sayHtml(a, "title"), detail, host: a.host, hosts: a.hosts || null,
       // One short line of likely cause on a drop, and what the same search did this week (seo/metrics/today.py).
       cause: a.words?.cause ? say(a, "cause") : "", week: a.words?.week ? say(a, "week") : "",
       period: a.words?.period ? say(a, "period") : "", // the days a finding speaks of ("Last 28 days"), said on the row (M9)
@@ -183,6 +185,8 @@
     return {
       results: d.results, googleStopped: d.google_stopped, todo: d.todo.map(todoItem), goingDown: d.going_down, goingUp: d.going_up, pagesDown: d.pages_down, pagesUp: d.pages_up, otherEdits: d.other_edits,
       movesWindow: d.moves_window || null, todoDrops: d.todo_drops || 0,
+      // Other sites' Urgent rows while one site is open, and what was ever checked (seo/metrics/today.py).
+      otherUrgent: (d.other_urgent || []).map(todoItem), checked: d.checked || null,
       // Google clicks far below their best 90 days (seo/metrics/long_view.py), pinned above the list (expert test C4).
       longView: (d.results?.long_view || []).map((v) => ({ host: v.host, title: say(v, "title"), detail: say(v, "detail") })),
       rivals: d.rival_changes.map((c) => ({ ...c, label: t(KINDS[c.kind] || c.kind), path: pathOf(c.url), my_path: pathOf(c.my_url), when: when(c.when) })),
@@ -252,7 +256,7 @@
   /* "See page": that page in Search → Overview → Pages, over the days the row speaks of. Overview owns its own state:
      OV.openPage when it has one, otherwise the same steps OV.openQuery takes for a search. */
   function openPage(page, host, range) {
-    if (range && UI.range?.set) UI.range.set({ preset: range });
+    window.TodayView.lendPeriod(range, "overview"); // the row's own days, for this view only: never saved as the app's period
     if (window.OV?.openPage) { window.OV.openPage({ host, page }); return; }
     const OV = window.OV;
     if (!OV) { UI.go("overview"); return; }
@@ -264,9 +268,8 @@
     UI.go("overview");
   }
   /* A keyword in Going up / Going down opens like every keyword link (keyword-links.js): its Keywords panel when tracked,
-     Overview → Queries filtered to it when not. Over the same 7 days the row speaks of, so the range is set first. */
-  function openKeyword(query, host, keywordId, range) {
-    if (range && UI.range?.set) UI.range.set({ preset: range });
+     Overview → Queries filtered to it when not. The app's period stays as it is: only the period buttons change it. */
+  function openKeyword(query, host, keywordId) {
     if (window.KeywordLink) { window.KeywordLink.open({ id: keywordId || null, keyword: query, host: host || null }); return; }
     if (window.OV?.openQuery) { window.OV.openQuery({ host, query }); return; }
     UI.go(keywordId ? "keywords" : "overview");
@@ -298,7 +301,7 @@
         }
         const long = e.target.closest?.("[data-today-long]");
         if (long) {
-          if (long.dataset.todayRange && UI.range?.set) UI.range.set({ preset: long.dataset.todayRange });
+          window.TodayView.lendPeriod(long.dataset.todayRange, "overview"); // 16 months for this view, not saved
           if (long.dataset.todayLong) UI.pickSite?.(long.dataset.todayLong);
           UI.go("overview"); return;
         }
@@ -306,7 +309,7 @@
         if (el) openPage(el.dataset.todayPage, el.dataset.todayHost, el.dataset.todayRange);
         const kw = e.target.closest?.("[data-today-keyword]");
         if (kw && (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)) return; // a new tab follows the link
-        if (kw) { e.preventDefault(); openKeyword(kw.dataset.todayKeyword, kw.dataset.todayHost, kw.dataset.todayKeywordId, kw.dataset.todayRange); }
+        if (kw) { e.preventDefault(); openKeyword(kw.dataset.todayKeyword, kw.dataset.todayHost, kw.dataset.todayKeywordId); }
       });
       window.addEventListener("seocc:site-added", () => { T.key = null; T.failed = null; });
       window.addEventListener("seocc:sources-changed", () => { T.key = null; T.failed = null; });

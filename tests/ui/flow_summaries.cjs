@@ -1,5 +1,6 @@
 // Google Ads is Soon. OpenRouter is off until a key is pasted, then a click summarises a competitor's change, and the answer is kept.
 const { open, menu } = require("./pw.cjs");
+const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const OUT = process.env.OUT, BASE = process.env.BASE;
 let failed = 0;
 // Competitors opens on all sites together. A site chip on a competitor's row opens its profile; since 2026-11-20 the
@@ -7,7 +8,7 @@ let failed = 0;
 let opened = null;
 async function activity(page) {
   await page.waitForSelector('[data-pt-tab="changes"]', { timeout: 8000 });
-  await page.click('[data-pt-tab="changes"]');
+  await openProfileTab(page, "changes");
   await page.waitForSelector("#cl-timeline", { timeout: 8000 }); await page.waitForTimeout(500);
 }
 async function toTimeline(page) {

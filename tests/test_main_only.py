@@ -7,14 +7,14 @@ from seo.core.errors import Refused
 from seo.serp import connections, refresh
 from tests.test_refresh import Fake, ask, run_now, track, world  # noqa: F401  (world is a fixture)
 
-MAIN, OTHER = connections.HASDATA, connections.SERPAPI
+MAIN, OTHER = connections.SEMSCRAPER, connections.SERPAPI
 
 
 @pytest.fixture
 def two(world):
     world.main, world.other = Fake(MAIN, free_monthly=1000), Fake(OTHER, free_monthly=250)
     world.other.gives_ai = True
-    world.bing = Fake(connections.BRIGHT, free_monthly=5000)
+    world.bing = Fake(connections.BROWSER, free_monthly=5000)
     world.tools.update(google=[world.other, world.main], bing=[world.bing])
     connections.save_setting(world.engine, "main_tool", MAIN)
     connections.save_setting(world.engine, "main_only", "1")
