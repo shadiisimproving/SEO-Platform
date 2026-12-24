@@ -17,7 +17,7 @@ import 'ai_common.dart';
 import 'settings_screen.dart';
 
 /// Settings → Important domains (settings-live.js domainsTab, indexNowCard): Moz and Cloudflare only ever run on these, from a
-/// button; IndexNow tells Bing and Yandex about new pages.
+/// button; IndexNow tells Bing and other search engines about new pages.
 
 final domainsReq = Req('important-domains');
 
@@ -199,7 +199,7 @@ class _IndexNowCardState extends ConsumerState<_IndexNowCard> {
     return Panel(
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        PanelHead(tr('Tell Bing and Yandex about new pages')),
+        PanelHead(tr('Tell Bing and other search engines about new pages')),
         Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 8), child: Text(tr("IndexNow. Google doesn't take part."), style: TextStyle(color: c.muted, fontSize: 12.5))),
         Loaded(sourcesReq, blocks: 1, data: (raw) {
           final on = raw.map['keys'].list.any((k) => k.map['id'] == 'indexnow' && k.map['connected'] == true);

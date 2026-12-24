@@ -21,7 +21,7 @@ import 'links_data.dart';
 import 'todo_section.dart';
 
 /// Links → Backlinks: the web's backlinksPage() (design/mockups/mockup.js) on a phone. Six number cards, then the
-/// sections as chips (In consideration · To do · Done · Bought links · Boost URL), each a list of rows; long-press ticks rows.
+/// sections as chips (In consideration · To do · Done · Bought links), each a list of rows; long-press ticks rows.
 class BacklinksScreen extends ConsumerStatefulWidget {
   const BacklinksScreen({super.key});
   @override
@@ -80,7 +80,6 @@ class _BacklinksScreenState extends ConsumerState<BacklinksScreen> {
                   ChipItem('todo', tr('To do'), count: d.planned.length),
                   ChipItem('done', tr('Done'), count: d.done.length),
                   ChipItem('bought', tr('Bought links')),
-                  ChipItem('boost', tr('Boost URL')),
                 ],
                 selected: _section,
                 onSelect: _setSection,
@@ -89,7 +88,6 @@ class _BacklinksScreenState extends ConsumerState<BacklinksScreen> {
                 'consideration' => ConsiderationSection(data: d, s: _cons, edit: edit, onChange: () => setState(() {})),
                 'todo' => TodoSection(data: d, s: _todo, edit: edit, onChange: () => setState(() {}), openSection: _setSection),
                 'bought' => BoughtSection(data: d, edit: edit),
-                'boost' => BoostSection(data: d, edit: edit),
                 _ => DoneSection(data: d, s: _done, edit: edit, onChange: () => setState(() {})),
               },
             ],
@@ -372,6 +370,6 @@ Widget listEnd(String words) => Builder(builder: (context) => Padding(
     ));
 
 extension LinksReq on WidgetRef {
-  /// Reads a cached GET (for the small lists inside sections: reclaim, bought, boosts, budget).
+  /// Reads a cached GET (for the small lists inside sections: reclaim, bought, budget).
   AsyncValue<Object?> getReq(Req r) => watch(apiGet(r));
 }

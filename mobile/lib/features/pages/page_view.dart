@@ -311,7 +311,7 @@ class _PageViewScreenState extends ConsumerState<PageViewScreen> with TickerProv
     if (tab == 'rankings') {
       final rk = p.ms('rankings');
       if (rk.isEmpty) return Quiet(tr('No tracked keyword ranks with this page. Track keywords on the Keywords screen.'));
-      const eng = {'google': 'Google', 'bing': 'Bing', 'yandex': 'Yandex', 'duckduckgo': 'DuckDuckGo'};
+      const eng = {'google': 'Google', 'bing': 'Bing', 'duckduckgo': 'DuckDuckGo'};
       return Column(children: [
         for (final r in rk)
           RowTile(

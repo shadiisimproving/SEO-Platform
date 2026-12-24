@@ -18,7 +18,7 @@ import 'settings_screen.dart';
 
 /// Settings → Sites (settings-live.js sitesTab, keyEventsCard; mockup.js addSitePanel and the site setup checklist).
 
-const _sources = [('gsc', 'Search Console'), ('ga4', 'GA4'), ('clarity', 'Clarity'), ('bing', 'Bing Webmaster'), ('yandex', 'Yandex Webmaster')];
+const _sources = [('gsc', 'Search Console'), ('ga4', 'GA4'), ('clarity', 'Clarity'), ('bing', 'Bing Webmaster')];
 
 /// One source's word for a site (sourceWord): Not used, Failing, the day its data reaches, Connected, Waiting, Not set up.
 (String, Tone) sourceWord(Map<String, Object?> src, int siteId, String source) {

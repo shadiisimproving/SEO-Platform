@@ -147,7 +147,7 @@ class _KeywordDetailPageState extends ConsumerState<KeywordDetailPage> {
   }
 
   // ---- Position over time, with what was done ---------------------------------------------------------------------
-  static const _kinds = {'link': 'Bought link', 'found': 'Backlink found', 'edit': 'Page edit', 'task': 'Task done', 'boost': 'Boost URL', 'google': 'Google update'};
+  static const _kinds = {'link': 'Bought link', 'found': 'Backlink found', 'edit': 'Page edit', 'task': 'Task done', 'google': 'Google update'};
 
   Widget _timeline(BuildContext context, KwRow row, KwView view, Map<String, Object?> d) {
     final c = C.of(context);
@@ -232,7 +232,7 @@ class _KeywordDetailPageState extends ConsumerState<KeywordDetailPage> {
               onSelect: (k) => setState(() => _hidden.contains(k) ? _hidden.remove(k) : _hidden.add(k)),
             ),
           if (all.isEmpty && undated.isEmpty)
-            Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(tr('Nothing logged for this keyword in this period: bought links, page edits, finished tasks, boosts.'), style: TextStyle(fontSize: 13, color: c.muted)))
+            Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(tr('Nothing logged for this keyword in this period: bought links, page edits, finished tasks.'), style: TextStyle(fontSize: 13, color: c.muted)))
           else
             Panel(
               child: Column(children: [
@@ -256,7 +256,7 @@ class _KeywordDetailPageState extends ConsumerState<KeywordDetailPage> {
     final words = switch (kind) {
       'link' || 'found' => '${m['text'] ?? ''}${(m['count'].integer ?? 1) > 1 ? ' +${(m['count'].integer ?? 1) - 1}' : ''}${m['detail'] != null ? ' · ${m['detail']}' : ''}',
       'edit' => '${tr('Changed')}: ${m['text'] ?? ''}',
-      'google' || 'boost' => '${m['kind'] == 'google' ? googleUpdateName('${m['text'] ?? ''}') : m['text'] ?? m['url'] ?? ''} · ${m['rolling'] == true ? tr('still rolling out') : '${tr('until')} ${m['end'] == null ? '' : Fmt.dayShort(m['end'].str!.substring(0, 10))}'}',
+      'google' => '${googleUpdateName('${m['text'] ?? ''}')} · ${m['rolling'] == true ? tr('still rolling out') : '${tr('until')} ${m['end'] == null ? '' : Fmt.dayShort(m['end'].str!.substring(0, 10))}'}',
       _ => '${m['text'] ?? ''}',
     };
     final day = m['day'].str;

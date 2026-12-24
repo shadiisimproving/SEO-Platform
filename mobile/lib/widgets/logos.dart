@@ -6,9 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../core/api.dart';
 import '../theme/theme.dart';
 
-/// Real brand logos beside brand names (owner's rule): the app ships the same 37 files as the web (design/mockups/logos).
+/// Real brand logos beside brand names (owner's rule): the app ships the web's logo files (design/mockups/logos).
 const _brandFiles = {
-  'google': 'google.svg', 'bing': 'bing.svg', 'duckduckgo': 'duckduckgo.png', 'yandex': 'yandex.png', 'semscraper': 'semscraper.png',
+  'google': 'google.svg', 'bing': 'bing.svg', 'duckduckgo': 'duckduckgo.png', 'semscraper': 'semscraper.png',
   'bright data': 'brightdata.png', 'brightdata': 'brightdata.png', 'serpapi': 'serpapi.png', 'hasdata': 'hasdata.png', 'searlo': 'searlo.png',
   'searxng': 'searxng.svg', 'search console': 'searchconsole.png', 'google analytics': 'analytics.svg', 'ga4': 'analytics.svg', 'clarity': 'clarity.png',
   'moz': 'moz.png', 'firecrawl': 'firecrawl.png', 'pagespeed': 'pagespeed.png', 'lighthouse': 'lighthouse.svg', 'ahrefs': 'ahrefs.png', 'semrush': 'semrush.png',

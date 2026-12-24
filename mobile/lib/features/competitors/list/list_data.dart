@@ -26,7 +26,7 @@ String nameOf(Map<String, Object?> c) {
 /// "{n} page" / "{n} pages", French singular for 0 and 1 as the web's many().
 String plural(num n, String one, String many) => trf((Words.lang == 'fr' ? n < 2 : n == 1) ? one : many, {'n': Fmt.n(n)});
 
-const engineNames = {'google': 'Google', 'duckduckgo': 'DuckDuckGo', 'bing': 'Bing', 'yandex': 'Yandex'};
+const engineNames = {'google': 'Google', 'duckduckgo': 'DuckDuckGo', 'bing': 'Bing'};
 String engineName(String? id) => engineNames[id] ?? (id ?? '');
 
 /// How long ago, as the web's COMP.ago ("3 h ago", "2 d ago", "il y a 3 h").

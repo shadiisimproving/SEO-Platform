@@ -68,7 +68,7 @@ String? connWhere(Conn c) => c.id == 'browser' ? tr("Runs on the owner's Mac, wh
 
 String connLogo(Conn c) => const {'Browser on this Mac': 'chrome'}[c.logo] ?? c.logo;
 
-const sourceOf = {'bing': 'bing', 'yandex': 'yandex', 'pagespeed': 'pagespeed'};
+const sourceOf = {'bing': 'bing', 'pagespeed': 'pagespeed'};
 
 String? sinceWord(Object? iso) {
   if (iso == null) return null;
@@ -288,7 +288,7 @@ class _ConnRow extends StatelessWidget {
 
 // ---- Rankings: the main tool and each engine's order ----------------------------------------------------------------------
 
-const rankEngines = [('google', 'Google'), ('bing', 'Bing'), ('yandex', 'Yandex')];
+const rankEngines = [('google', 'Google'), ('bing', 'Bing')];
 
 class RankToolsPage extends ConsumerStatefulWidget {
   const RankToolsPage({super.key});

@@ -84,7 +84,7 @@ String _pathOf(String url) {
   return Uri.decodeFull(u.path) + (u.hasQuery ? '?${u.query}' : '');
 }
 
-const _engines = {'google': 'Google', 'bing': 'Bing', 'yandex': 'Yandex', 'duckduckgo': 'DuckDuckGo'};
+const _engines = {'google': 'Google', 'bing': 'Bing', 'duckduckgo': 'DuckDuckGo'};
 const checkWords = {
   'broken_pages': 'Error pages',
   'broken_links': 'Broken links',

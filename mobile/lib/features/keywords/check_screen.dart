@@ -29,7 +29,7 @@ class CheckScreen extends ConsumerStatefulWidget {
   ConsumerState<CheckScreen> createState() => _CheckScreenState();
 }
 
-const _engineNames = {'google': 'Google', 'bing': 'Bing', 'duckduckgo': 'DuckDuckGo', 'yandex': 'Yandex'};
+const _engineNames = {'google': 'Google', 'bing': 'Bing', 'duckduckgo': 'DuckDuckGo'};
 
 class _CheckScreenState extends ConsumerState<CheckScreen> with AutomaticKeepAliveClientMixin {
   final _words = TextEditingController();

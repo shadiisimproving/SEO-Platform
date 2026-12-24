@@ -52,7 +52,7 @@ String readable(String? text) {
   return RegExp(r'\?{2,}').hasMatch(s) && marks > s.replaceAll(RegExp(r'[\s?]'), '').length ? '' : s;
 }
 
-const engineNames = {'google': 'Google', 'bing': 'Bing', 'duckduckgo': 'DuckDuckGo', 'yandex': 'Yandex'};
+const engineNames = {'google': 'Google', 'bing': 'Bing', 'duckduckgo': 'DuckDuckGo'};
 String engineName(String? id) => engineNames[id] ?? (id ?? '');
 
 String deviceWord(String? d) => d == 'mobile' ? tr('Mobile') : (d == 'desktop' ? tr('Desktop') : (d ?? ''));

@@ -31,13 +31,13 @@ class ConnectionPage extends ConsumerStatefulWidget {
 }
 
 const _resets = {
-  'google': 'Daily', 'clarity': 'Daily', 'bing': 'Not published', 'yandex': 'Not published', 'pagespeed': 'Daily', 'openpagerank': 'Monthly', 'brightdata': 'Monthly, on the 1st', 'serpapi': 'Monthly',
-  'hasdata': 'Monthly', 'searlo': 'Once only', 'semscraper-serp': 'Pay as you go', 'ddg': 'Nothing to refill', 'searxng': 'Nothing to refill', 'browser': 'Nothing to refill', 'moz': 'Monthly',
+  'google': 'Daily', 'clarity': 'Daily', 'bing': 'Not published', 'pagespeed': 'Daily', 'openpagerank': 'Monthly', 'serpapi': 'Monthly',
+  'semscraper-serp': 'Pay as you go', 'ddg': 'Nothing to refill', 'browser': 'Nothing to refill', 'moz': 'Monthly',
   'cloudflare': 'Every 5 minutes', 'indexnow': 'No fixed limit', 'openrouter': 'Daily', 'ahrefs': 'Monthly, per your plan',
 };
 
 class _ConnectionPageState extends ConsumerState<ConnectionPage> {
-  final key = TextEditingController(), zone = TextEditingController(), url = TextEditingController(), country = TextEditingController();
+  final key = TextEditingController(), country = TextEditingController();
   final json = TextEditingController(), client = TextEditingController(), secret = TextEditingController(), refresh = TextEditingController();
   final tokens = <int, TextEditingController>{};
   final notUsed = <int, bool>{};
@@ -87,7 +87,6 @@ class _ConnectionPageState extends ConsumerState<ConnectionPage> {
         }
       }
     }
-    zone.text = '${st.tool.map['zone'] ?? ''}';
     country.text = '${tools['settings'].map['mac_country'] ?? ''}';
     kind = 'robot';
     showAdd = src['google'].list.isEmpty;
@@ -256,12 +255,12 @@ class _ConnectionPageState extends ConsumerState<ConnectionPage> {
           changed = country.text.trim().toUpperCase() != '${(asMap(await ref.read(apiGet(toolsReq).future)))['settings'].map['mac_country'] ?? ''}';
           if (changed) await Api.instance.patch('tools/settings', {'mac_country': country.text.trim().toUpperCase()});
         } else if (c.auth != 'none' && c.auth != 'app') {
-          final k = (c.auth == 'url' ? url.text : key.text).trim();
-          changed = k.isNotEmpty || (c.auth == 'key+zone' && st.status != 'off' && zone.text.trim() != '${st.tool.map['zone'] ?? ''}');
+          final k = key.text.trim();
+          changed = k.isNotEmpty;
           if (changed) {
-            await Api.instance.put('connections/${Uri.encodeComponent(c.tool!)}', {'key': k, if (c.auth == 'key+zone') 'zone': zone.text.trim()});
+            await Api.instance.put('connections/${Uri.encodeComponent(c.tool!)}', {'key': k});
           } else if (st.status == 'off') {
-            throw ApiError(c.auth == 'url' ? 'Paste the address first.' : 'Paste the key first.');
+            throw ApiError('Paste the key first.');
           }
         } else {
           changed = false;
@@ -297,7 +296,6 @@ class _ConnectionPageState extends ConsumerState<ConnectionPage> {
         }
       }
       key.clear();
-      url.clear();
       for (final t in tokens.values) {
         t.clear();
       }
@@ -327,7 +325,7 @@ class _ConnectionPageState extends ConsumerState<ConnectionPage> {
     setState(() => busy = true);
     try {
       if (c.group == 'serp') {
-        if (key.text.trim().isNotEmpty || url.text.trim().isNotEmpty) {
+        if (key.text.trim().isNotEmpty) {
           say(NoteLine(tr('Save the key first.')));
           return;
         }
@@ -415,15 +413,8 @@ class _ConnectionPageState extends ConsumerState<ConnectionPage> {
         );
 
     final fields = <Widget>[];
-    if (c.auth == 'key' || c.auth == 'key+zone') {
+    if (c.auth == 'key') {
       fields.add(keyField(key, 'API key', st.last4));
-      if (c.auth == 'key+zone') {
-        fields.add(LabeledField(
-          label: tr('Zone name'),
-          help: tr('Your SERP API\'s name, such as serp_api1.'),
-          child: TextField(controller: zone, enabled: admin, autocorrect: false, style: const TextStyle(fontFamily: 'monospace')),
-        ));
-      }
     } else if (c.auth == 'app') {
       fields.add(NoteLine(tr('Uses the key saved under Extras → Semscraper. What AI says uses it too.'), icon: LucideIcons.keyRound, padding: const EdgeInsets.only(bottom: 8)));
       fields.add(Align(
@@ -432,11 +423,6 @@ class _ConnectionPageState extends ConsumerState<ConnectionPage> {
           onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const ConnectionPage(id: 'semscraper'))),
           child: Text(tr(st.status == 'off' ? 'Paste the Semscraper key' : 'Open the Semscraper key')),
         ),
-      ));
-    } else if (c.auth == 'url') {
-      fields.add(Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: TextField(controller: url, enabled: admin, keyboardType: TextInputType.url, autocorrect: false, decoration: InputDecoration(labelText: tr('Address'), hintText: 'https://')),
       ));
     } else if (c.auth == 'browser') {
       fields.add(LabeledField(
@@ -578,7 +564,7 @@ class _ConnectionPageState extends ConsumerState<ConnectionPage> {
       ];
     }
     if (tool['paid_per'] == null) {
-      return tool['auth'] == 'key' || tool['auth'] == 'key+zone' ? [NoteLine(tr('No pay-as-you-go price: paid use unavailable.'), padding: const EdgeInsets.only(bottom: 10))] : const [];
+      return tool['auth'] == 'key' ? [NoteLine(tr('No pay-as-you-go price: paid use unavailable.'), padding: const EdgeInsets.only(bottom: 10))] : const [];
     }
     return [
       SwitchListTile(

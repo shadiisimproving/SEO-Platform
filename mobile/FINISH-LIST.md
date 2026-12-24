@@ -29,7 +29,7 @@
 - [ ] Keyword detail: impressions 560 but chart "No Search Console impressions"; page "Searches that bring it 0" (accents? re-check after server fix 3).
 - [ ] Traffic → Leads: "4,746 visits had no key event" mixes site and all-sites; "No page had a key event" with 14.
 - [ ] Team → Add a person: Add enabled with empty username; error hidden behind the sticky bar; French "Done" = "Réalisés".
-- [ ] English left in French: Notifications on this phone, Google update names, "You", "Boost URL", "Site:", AI Overview vs aperçu IA, "Vous cité", "sur 6 relevé".
+- [ ] English left in French: Notifications on this phone, Google update names, "You", "Site:", AI Overview vs aperçu IA, "Vous cité", "sur 6 relevé".
 - [ ] French labels cut off on Today cards and the competitor page; Overview update pills overflow at 390 px; site picker squeezed by a long custom period.
 - [ ] Site map's website choice silently changes the whole app's site.
 - [ ] Task from "Do these first" still shows "+ Task" after; Board stays on an empty column after a move.

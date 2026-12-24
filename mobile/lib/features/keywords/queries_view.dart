@@ -14,7 +14,7 @@ import 'add_keywords_sheet.dart';
 import 'kw_common.dart';
 import 'positions_screen.dart' show fold;
 
-/// Keywords → Queries: the engine's own tool's searches (Search Console, Bing Webmaster, Yandex Webmaster), with Track
+/// Keywords → Queries: the engine's own tool's searches (Search Console, Bing Webmaster), with Track
 /// for those not followed yet (keywords-real.js queriesView).
 class QueriesView extends ConsumerStatefulWidget {
   const QueriesView({super.key, required this.engine, required this.rows, required this.allSites});
@@ -40,7 +40,7 @@ class _QueriesViewState extends ConsumerState<QueriesView> {
       if (all.isEmpty) {
         final words = widget.engine == 'google'
             ? ('No Search Console data yet', 'Connect it in Settings; queries appear within 3 days.')
-            : (widget.engine == 'bing' ? 'No Bing Webmaster data yet' : 'No Yandex Webmaster data yet', 'Connect it in Settings; queries appear here.');
+            : ('No Bing Webmaster data yet', 'Connect it in Settings; queries appear here.');
         return Empty(tr(words.$1), detail: tr(words.$2), icon: LucideIcons.search);
       }
       final exact = {for (final r in widget.rows) '${r.site}|${r.keyword.toLowerCase()}'};

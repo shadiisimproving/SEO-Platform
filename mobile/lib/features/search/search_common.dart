@@ -490,7 +490,7 @@ List<Widget> ga4Notes(BuildContext context, WidgetRef ref, J d, {bool leads = tr
 
 // ---- Refresh data: start the reads, follow them, say how it went -----------------------------------------
 
-const _sourceNames = {'gsc': 'Search Console', 'ga4': 'Google Analytics', 'bing': 'Bing Webmaster', 'yandex': 'Yandex Webmaster', 'clarity': 'Microsoft Clarity', 'pagespeed': 'PageSpeed Insights'};
+const _sourceNames = {'gsc': 'Search Console', 'ga4': 'Google Analytics', 'bing': 'Bing Webmaster', 'clarity': 'Microsoft Clarity', 'pagespeed': 'PageSpeed Insights'};
 
 /// Is a Refresh data running (one at a time on the phone, like the web's LV.reading)?
 final readingProvider = NotifierProvider<_Reading, String?>(_Reading.new);

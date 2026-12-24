@@ -45,13 +45,6 @@ const connections = <Conn>[
     GuideStep('Settings (top right) → API Access. Accept the terms the first time, then press API Key and Generate API Key. One key covers all your verified sites.', title: 'Create the key'),
     GuideStep('Paste it above and press Test.', title: 'Paste it here'),
   ]),
-  Conn(id: 'yandex', group: 'site', name: 'Yandex Webmaster', logo: 'yandex', desc: 'Average position on Yandex, shows and clicks', price: 'No price listed', limit: '500 queries per call', auth: 'key', url: 'https://webmaster.yandex.com/', steps: [
-    GuideStep('Sign in, then add and verify your site.', title: 'Add your website', url: 'https://webmaster.yandex.com/', link: 'Open Yandex Webmaster', logo: 'Yandex'),
-    GuideStep('Type any name, choose Web services as the platform, and add this Redirect URI:', title: 'Create an app', code: 'https://oauth.yandex.ru/verification_code', url: 'https://oauth.yandex.ru/client/new', link: 'App page'),
-    GuideStep('Under data access, add webmaster:hostinfo and webmaster:verify. Then create the app and copy its ClientID.', title: 'Choose its access'),
-    GuideStep('Replace YOUR_CLIENT_ID in this address with your ClientID and open it. Allow access, then copy the token shown.', title: 'Get the token', code: 'https://oauth.yandex.ru/authorize?response_type=token&client_id=YOUR_CLIENT_ID'),
-    GuideStep('Paste it above and press Test. The token lasts 6 months; then repeat step 4.', title: 'Paste it here'),
-  ]),
   Conn(id: 'pagespeed', group: 'site', name: 'PageSpeed Insights', logo: 'pagespeed', desc: 'Lighthouse scores and Core Web Vitals', price: 'Free', limit: '25,000 a day', auth: 'key', url: 'https://console.cloud.google.com/', steps: [
     GuideStep('Select your project at the top and press Enable (the Search Console one is fine).', title: 'Turn on the API', url: 'https://console.cloud.google.com/apis/library/pagespeedonline.googleapis.com', link: 'Open the PageSpeed Insights API', logo: 'PageSpeed Insights'),
     GuideStep('In Credentials, press Create credentials → API key, and copy it.', title: 'Create the key', url: 'https://console.cloud.google.com/apis/credentials', link: 'Credentials'),
@@ -63,36 +56,16 @@ const connections = <Conn>[
     GuideStep('Create your key and copy it.', title: 'Create the key', url: 'https://keywordseverywhere.com/account/openpagerank', link: 'Key page'),
     GuideStep('Paste it above and press Test.', title: 'Paste it here'),
   ]),
-  Conn(id: 'brightdata', group: 'serp', name: 'Bright Data', logo: 'Bright Data', desc: 'Checks rankings on Google, Bing and Yandex', price: 'Free', limit: '5,000 credits a month, then \$1.50 per 1,000', auth: 'key+zone', tool: 'Bright Data', url: 'https://brightdata.com/', steps: [
-    GuideStep('Create a free account. No card needed.', title: 'Create an account', url: 'https://brightdata.com/', link: 'Bright Data'),
-    GuideStep('Left menu → Web Access API → Create an API. Choose SERP API, press Continue, type a name such as serp_api1 (can\'t be renamed), and press Add API.', title: 'Create the SERP API', url: 'https://brightdata.com/cp/', link: 'Console'),
-    GuideStep('On its Overview tab, copy the zone name and API key. More keys: Account settings.', title: 'Copy its details'),
-    GuideStep('Paste the key and zone name above and press Save. Your first Refresh shows if they work (Test would use a credit).', title: 'Paste it here'),
-  ]),
-  Conn(id: 'serpapi', group: 'serp', name: 'SerpApi', logo: 'SerpApi', desc: 'Checks rankings on Google with AI Overview, Bing and Yandex', price: 'Free', limit: '250 a month, at most 50 an hour, then \$25 a month', auth: 'key', tool: 'SerpApi', url: 'https://serpapi.com/manage-api-key', steps: [
+  Conn(id: 'serpapi', group: 'serp', name: 'SerpApi', logo: 'SerpApi', desc: 'Checks rankings on Google with AI Overview, and on Bing', price: 'Free', limit: '250 a month, at most 50 an hour, then \$25 a month', auth: 'key', tool: 'SerpApi', url: 'https://serpapi.com/manage-api-key', steps: [
     GuideStep('Sign in, or create a free account.', title: 'Create an account', url: 'https://serpapi.com/users/sign_up', link: 'Open SerpApi', logo: 'SerpApi'),
     GuideStep('Copy your API key.', title: 'Copy the key', url: 'https://serpapi.com/manage-api-key', link: 'Key page'),
     GuideStep('Paste it above and press Save, then reopen this panel and press Test (free).', title: 'Paste it here'),
-  ]),
-  Conn(id: 'hasdata', group: 'serp', name: 'HasData', logo: 'HasData', desc: 'Checks rankings on Google and Bing', price: 'Free', limit: '1,000 credits a month, including 100 Google searches', auth: 'key', tool: 'HasData', url: 'https://hasdata.com/', steps: [
-    GuideStep('Create a free account.', title: 'Create an account', url: 'https://app.hasdata.com/sign-up', link: 'Open HasData', logo: 'HasData'),
-    GuideStep('Copy your API key from account settings.', title: 'Copy the key'),
-    GuideStep('Paste it above and press Save. Your first Refresh shows if it works (Test would use a credit).', title: 'Paste it here'),
-  ]),
-  Conn(id: 'searlo', group: 'serp', name: 'Searlo', logo: 'Searlo', desc: 'Checks rankings on Google with AI Overview', price: 'Free', limit: '3,000 credits once, valid 1 year', auth: 'key', tool: 'Searlo', url: 'https://searlo.tech/', steps: [
-    GuideStep('Press Start free and sign up. No card needed.', title: 'Create an account', url: 'https://dashboard.searlo.tech/auth', link: 'Open Searlo', logo: 'Searlo'),
-    GuideStep('In API keys, copy your key, or press new key if there\'s none.', title: 'Copy the key'),
-    GuideStep('Paste it above and press Save. Your first Refresh shows if it works (Test would use a credit).', title: 'Paste it here'),
   ]),
   Conn(id: 'semscraper-serp', group: 'serp', name: 'Semscraper', logo: 'semscraper', desc: 'Checks rankings on Google with AI Overview', price: 'Paid', limit: '€0.30 per 1,000; the first 1,000 free', auth: 'app', tool: 'Semscraper', url: 'https://www.semscraper.com/en/pricing', steps: [
     GuideStep('Paste the key under Extras → Semscraper. What AI says uses the same key.', title: 'Save its key once'),
     GuideStep('Tick Allow paid use above. Every Refresh shows its price in euros before anything is spent.', title: 'Switch on paid use'),
   ]),
-  Conn(id: 'searxng', group: 'serp', name: 'SearXNG', logo: 'SearXNG', desc: 'Free backup for Bing and Yandex', price: 'Free', limit: 'No credits', auth: 'url', tool: 'SearXNG', url: 'https://docs.searxng.org/', steps: [
-    GuideStep('Needs your own SearXNG server with JSON output on; the app doesn\'t install one. No server? Leave this off: Bright Data and SerpApi cover Bing and Yandex too.', title: 'Server needed'),
-    GuideStep('Paste its address above (such as https://search.example.com) and press Save, then reopen this panel and press Test.', title: 'Paste it here'),
-  ]),
-  Conn(id: 'browser', group: 'serp', name: 'Browser on this Mac', logo: 'Browser on this Mac', desc: 'Backup for Google, Bing, Yandex. This Mac only, never the live site', price: 'Free', limit: 'No credits, safe volume unknown', auth: 'browser', tool: 'Browser on this Mac', note: 'Not built yet.', risk: 'Search engines generally forbid automated searches, and overuse brings captchas to your whole connection. Keep it as a backup.', steps: [
+  Conn(id: 'browser', group: 'serp', name: 'Browser on this Mac', logo: 'Browser on this Mac', desc: 'Backup for Google and Bing. This Mac only, never the live site', price: 'Free', limit: 'No credits, safe volume unknown', auth: 'browser', tool: 'Browser on this Mac', note: 'Not built yet.', risk: 'Search engines generally forbid automated searches, and overuse brings captchas to your whole connection. Keep it as a backup.', steps: [
     GuideStep('Set this Mac\'s country above, once.'),
     GuideStep('On Keywords, press Refresh → Choose tools, and tick Browser on this Mac.'),
     GuideStep('A real browser on this Mac reads the results, one keyword at a time, spaced out.'),
@@ -140,7 +113,7 @@ const connections = <Conn>[
     GuideStep('Press Continue to summary, then Create Token. Copy it now: it shows only once.', title: 'Copy the token'),
     GuideStep('Paste it above and press Test.', title: 'Paste it here'),
   ]),
-  Conn(id: 'indexnow', group: 'extra', name: 'IndexNow', logo: 'indexnow', desc: 'Tell Bing and Yandex about new pages. Not Google', price: 'No price listed', limit: '10,000 URLs per request', auth: 'key', url: 'https://www.indexnow.org/', steps: [
+  Conn(id: 'indexnow', group: 'extra', name: 'IndexNow', logo: 'indexnow', desc: 'Tell Bing and other search engines about new pages. Not Google', price: 'No price listed', limit: '10,000 URLs per request', auth: 'key', url: 'https://www.indexnow.org/', steps: [
     GuideStep('Make up 8 to 128 letters, numbers or dashes, or let Bing\'s IndexNow page make one.', title: 'Make a key', url: 'https://www.bing.com/indexnow/getstarted', link: 'Open Bing\'s IndexNow page', logo: 'Bing'),
     GuideStep('Save only the key in a text file named after it, such as abcd1234.txt.', title: 'Make the key file'),
     GuideStep('Upload it to each site\'s main folder, so it opens at https://yoursite.com/abcd1234.txt.', title: 'Put it online'),

@@ -24,7 +24,7 @@ class _Reading extends Notifier<ReadingState?> {
   void set(ReadingState? s) => state = s;
 }
 
-const _sourceNames = {'gsc': 'Search Console', 'ga4': 'Google Analytics', 'bing': 'Bing Webmaster', 'yandex': 'Yandex Webmaster', 'clarity': 'Microsoft Clarity', 'pagespeed': 'PageSpeed Insights'};
+const _sourceNames = {'gsc': 'Search Console', 'ga4': 'Google Analytics', 'bing': 'Bing Webmaster', 'clarity': 'Microsoft Clarity', 'pagespeed': 'PageSpeed Insights'};
 const _pagesNote = 'Your pages are being read too, 3 seconds apart.';
 const _over = {'done', 'dead', 'waiting'};
 
