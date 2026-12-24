@@ -96,3 +96,41 @@ def test_an_upload_changes_only_the_addresses_of_files_that_changed(engine, tmp_
     after = stamps()
     assert after["one.js"] == before["one.js"] and after["two.js"] != before["two.js"]
     assert "immutable" in client.get(f"/two.js?v={after['two.js']}").headers["Cache-Control"]
+
+
+def test_todays_list_reads_each_history_once_then_keeps_it(engine, two_sites, monkeypatch):
+    monkeypatch.setattr(gu, "TODAY_DAYS", 5000)
+    gu._effects.clear()
+    with engine.connect() as conn:
+        saved = [dict(r) for r in conn.execute(text("SELECT * FROM google_updates WHERE ended IS NOT NULL ORDER BY began DESC")).mappings()]
+    alone = [(u["id"], site, abs(round(e["clicks_pct"]))) for site in two_sites for u in saved
+             if (e := gu.effect(Scope(engine, site, "2000-01-01", "2000-01-01"), u))["verdict"] == "lost"]
+    seen = _reads(monkeypatch)
+    rows = gu.today_rows(engine, None, list(two_sites))
+    assert [(r["update_id"], r["site_id"], r["lost_pct"]) for r in rows] == alone and alone
+    assert len(seen) == 2
+    assert gu.today_rows(engine, None, list(two_sites)) == rows and len(seen) == 2  # kept
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE site_rules SET pattern = 'company' WHERE site_id = :s AND kind = 'brand'"), {"s": two_sites[0]})
+    gu.today_rows(engine, None, list(two_sites))
+    assert len(seen) == 3  # new brand words: that site is worked out again, the other isn't
+
+
+def test_brand_matching_gives_the_same_answers_as_the_plain_way():
+    from itertools import product
+
+    from seo.metrics import search
+
+    def plain(query, words):
+        import unicodedata
+        def fold(v):
+            clean = search.store.clean_keyword(v).casefold()
+            return "".join(ch for ch in unicodedata.normalize("NFKD", clean) if not unicodedata.combining(ch))
+        have = search._word_list(fold(query))
+        return any((want := search._word_list(w)) and any(have[i:i + len(want)] == want for i in range(len(have) - len(want) + 1)) for w in words)
+
+    queries = ["créer société Dubaï", "dubaihomes", "DUBAI  setup", "always-improving", "improving always", "always improving llc", "Straße 5", "strasse", "ＤＵＢＡＩ", "دبي visa", "", "a.b c", "K2 \u212a", "my_shop", "my shop"]
+    brands = [["dubai"], ["always improving"], ["strasse"], ["creer societe"], ["دبي"], ["b c"], ["k"], ["my shop"], ["...", "k2"], [], ["shop", "dubai"]]
+    for query, words in product(queries, brands):
+        words = [search._fold(w) for w in words]
+        assert search.is_brand(query, words) == plain(query, words), (query, words)

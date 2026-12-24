@@ -176,6 +176,8 @@ def _hours_window(points: list[dict]) -> tuple[list[dict], list[dict]]:
 def _fold(value: str) -> str:
     """Case and accents don't matter for brand words: "créer société" matches "Creer Societe"."""
     clean = store.clean_keyword(value).casefold()
+    if clean.isascii():  # no accents to take off: most queries, and this runs for every query of a site
+        return clean
     return "".join(ch for ch in unicodedata.normalize("NFKD", clean) if not unicodedata.combining(ch))
 
 
@@ -194,10 +196,13 @@ def _word_list(folded: str) -> list[str]:
 def is_brand(query: str, words: list[str]) -> bool:
     """Whole words only, case and accents ignored: "dubai" marks "créer société Dubaï" but not "dubaihomes", and a brand of
     two words ("always improving") needs both, side by side (daily-monitoring F24)."""
-    have = _word_list(_fold(query))
+    folded, have = _fold(query), None
     for word in words:
         want = _word_list(word)
-        if want and any(have[i:i + len(want)] == want for i in range(len(have) - len(want) + 1)):
+        if not want or want[0] not in folded:  # a quick no, for nearly every query
+            continue
+        have = _word_list(folded) if have is None else have
+        if any(have[i:i + len(want)] == want for i in range(len(have) - len(want) + 1)):
             return True
     return False
 
