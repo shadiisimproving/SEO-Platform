@@ -133,7 +133,7 @@
     [SHORT.off]: "Le suivi est désactivé : les chiffres de mots-clés sont masqués et les pages ne sont pas lues.",
     "Paused": "En pause", "Not tracked for keywords.": "Pas suivi pour les mots-clés.",
     "Tracking is on, pages or off.": "Le suivi est activé, pages seulement ou désactivé.",
-    "{n} of {max} checked.": "{n} sur {max} vérifiés.",
+    "{n} of {max} checked.": "{n} concurrents vérifiés sur {max}.",
     "Pages are read for at most this many competitors per website. The others stay in your list, switched off.": "Les pages sont lues pour ce nombre de concurrents au plus par site. Les autres restent dans votre liste, désactivés.",
     "This website already has 10 competitors checked. Switch another one off first.": "Ce site a déjà 10 concurrents vérifiés. Désactivez-en un autre d'abord.",
     "Added, switched off: this website already has 10 competitors checked. Switch one off to check this one.": "Ajouté, désactivé : ce site a déjà 10 concurrents vérifiés. Désactivez-en un pour vérifier celui-ci.",

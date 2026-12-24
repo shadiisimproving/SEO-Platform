@@ -87,7 +87,7 @@ html[data-brand="ocean"] .tk-bar { padding: 8px; gap: 8px; border-radius: 12px; 
 html[data-brand="ocean"] .tk-bar .seg { box-shadow: none; background: var(--cb-sunk); }
 html[data-brand="ocean"] .tk-bar .tk-filters .input, html[data-brand="ocean"] .tk-bar .tk-filters .select { min-height: 32px; height: 32px; font-size: 13px; }
 html[data-brand="ocean"] .tk-filters { flex: 1 1 420px; }
-html[data-brand="ocean"] .tk-filters .field { flex: 1 1 110px; max-width: 150px; }
+html[data-brand="ocean"] .tk-filters .field { flex: 1 1 110px; max-width: 185px; } /* 185: "Tous les objectifs" whole (French walk 2026-12-24) */
 html[data-brand="ocean"] .tk-filters .tk-search { flex: 1.4 1 150px !important; max-width: 240px; }
 @media (min-width: 1281px) { html[data-brand="ocean"] .tk-filters { flex-wrap: nowrap; } }
 /* Board: white lanes with a thin border, a count chip, compact cards. */

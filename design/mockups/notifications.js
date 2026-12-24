@@ -11,6 +11,7 @@
   const WORDS = {
     "Notifications": "Notifications",
     "Mark all read": "Tout marquer comme lu",
+    "{what} ready to check": "{what} à vérifier", "1 post": "1 publication", "{n} posts": "{n} publications", "1 comment": "1 commentaire", "{n} comments": "{n} commentaires", "Drafts ready": "Brouillons prêts",
     "New search on Google": "Nouvelle recherche sur Google",
     "Position {n}": "Position {n}",
     "{n} impressions": "{n} impressions",
@@ -227,6 +228,14 @@
     </li>`;
   }
 
+  // The server writes this title in English ("2 posts and 2 comments ready to check"): it is said again here from the
+  // counts it sends, so French reads French (French walk 2026-12-24).
+  function socialTitle(item) {
+    const d = item.detail || {};
+    const parts = [[d.posts, "1 post", "{n} posts"], [d.comments, "1 comment", "{n} comments"]].filter(([n]) => n).map(([n, one, many]) => fill(n === 1 ? one : many, { n: num(n) }));
+    return parts.length ? fill("{what} ready to check", { what: parts.join(` ${t("and")} `) }) : t(item.title || "Drafts ready");
+  }
+
   function rowHtml(item) {
     if (QUERY_ITEM.includes(item.kind)) return dayHtml(item);
     const d = item.detail || {}, logo = UI.siteLogo ? UI.siteLogo(item.host, 14) : "";
@@ -236,7 +245,7 @@
       return `<li class="bell-row bell-ev bell-row-go ${item.read ? "" : "unread"}" data-bell-row="${item.id}" data-bell-social="${item.id}">
         <span class="bell-dot" aria-hidden="true"></span>
         <div class="bell-body">
-          <p class="bell-title"><button type="button" class="bell-go" data-bell-social="${item.id}"><span class="bell-kind" aria-hidden="true">${UI.icon("message-square-text")}</span> ${esc(t(item.title || "Drafts ready"))}</button></p>
+          <p class="bell-title"><button type="button" class="bell-go" data-bell-social="${item.id}"><span class="bell-kind" aria-hidden="true">${UI.icon("message-square-text")}</span> ${esc(socialTitle(item))}</button></p>
           <p class="bell-meta">${logo}<span>${esc(item.host)}</span><span>·</span><span>${esc(dayLabel(d.day))}</span></p>
         </div>
         <div class="bell-acts">${readBtn}</div>

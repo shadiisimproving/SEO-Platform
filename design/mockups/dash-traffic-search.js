@@ -315,9 +315,9 @@
   window.FR = window.FR || {};
   Object.entries({
     "Visits each day": "Visites par jour", "Visits by channel": "Visites par canal", "See all channels": "Voir tous les canaux",
-    "From visit to lead, by channel": "De la visite à la demande, par canal", "Pages that bring leads": "Pages qui apportent des demandes",
+    "From visit to lead, by channel": "De la visite au lead, par canal", "Pages that bring leads": "Pages qui apportent des leads",
     "Referring sites": "Sites référents", "Social networks": "Réseaux sociaux", "of social visits": "des visites des réseaux sociaux",
-    "No referring sites in this period.": "Aucun site référent sur cette période.", "No page brought a lead in this period.": "Aucune page n'a apporté de demande sur cette période.",
+    "No referring sites in this period.": "Aucun site référent sur cette période.", "No page brought a lead in this period.": "Aucune page n'a apporté de lead sur cette période.",
     "No key events. Mark your forms as key events in GA4.": "Aucun événement clé. Marquez vos formulaires comme événements clés dans GA4.",
     "Nothing stands out in this period.": "Rien ne ressort sur cette période.", "Open Queries & pages": "Ouvrir Requêtes et pages", "Queries & pages": "Requêtes et pages",
     "Almost on page 1": "Presque en page 1", "See all opportunities": "Voir toutes les opportunités", "To do first": "À faire d'abord",

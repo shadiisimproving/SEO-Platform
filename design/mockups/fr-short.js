@@ -2010,3 +2010,26 @@ Object.assign(window.FR, {
  "Google's shared free limit is used up, so speed isn't measured. Add a free PageSpeed key to measure your pages every week.": "La limite gratuite partagée de Google est atteinte : la vitesse n'est pas mesurée. Ajoutez une clé PageSpeed gratuite pour mesurer vos pages chaque semaine.",
  "PageSpeed Insights measures your home page and your 20 pages with the most clicks every week. With no key Google's shared free limit is often used up: add a free key in Settings.": "PageSpeed Insights mesure chaque semaine votre page d'accueil et vos 20 pages les plus cliquées. Sans clé, la limite gratuite partagée de Google est souvent atteinte : ajoutez une clé gratuite dans les Réglages."
 });
+// French walk of 2026-12-24: the app says "leads" everywhere else, so the menu and its screen do too.
+Object.assign(window.FR, {
+ "Traffic and leads": "Trafic et leads",
+ // One word for "shared": communs (it was "partagés" on two screens and "communs" on the others).
+ "Shared links": "Liens communs", "No shared links yet.": "Pas encore de liens communs.", "Shared": "Communs",
+ // One short word for "No change" (it was Pas de / Sans / Aucun changement by screen, and widened the Keywords table).
+ "No change": "Inchangé",
+ "{n} shared keyword": "{n} mot-clé commun", "{n} shared keywords": "{n} mots-clés communs",
+ "Shared links: domains that link to them and to at least one other competitor, not to you.": "Liens communs : les domaines qui font un lien vers eux et vers au moins un autre concurrent, pas vers vous.",
+});
+/* Three texts written in index.html, which no screen draws: the skip link and two names read aloud. They follow the
+   language whenever the app sets it on <html lang> (mockup.js render). */
+(() => {
+  const set = () => {
+    const fr = document.documentElement.lang === "fr";
+    const skip = document.getElementById("skip"), side = document.getElementById("sidebar"), bar = document.getElementById("cmdk");
+    if (skip) skip.textContent = fr ? "Aller au contenu" : "Skip to content";
+    if (side) side.setAttribute("aria-label", fr ? "Menu principal" : "Main");
+    if (bar) bar.setAttribute("aria-label", fr ? "Barre de commandes" : "Command bar");
+  };
+  new MutationObserver(set).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+  set();
+})();

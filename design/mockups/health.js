@@ -1158,7 +1158,7 @@
     "No page checked yet.": "Aucune page vérifiée pour l'instant.",
     "page checked is on Google.": "page vérifiée est sur Google.", "pages checked are on Google.": "pages vérifiées sont sur Google.",
     "isn't (why below).": "n'y est pas (raison ci-dessous).", "aren't (why below).": "n'y sont pas (raisons ci-dessous).",
-    "still to check": "encore à vérifier", "Google says": "Google dit", "Asked on": "Demandé le", "Google prefers": "Google préfère",
+    "still to check": "encore à vérifier", "about": "environ", "a day": "par jour", "Google says": "Google dit", "Asked on": "Demandé le", "Google prefers": "Google préfère",
     "Internal links": "Liens internes", "page read": "page lue", "pages read": "pages lues", "Links in": "Liens entrants",
     "sitemap page has no link from another page.": "page du sitemap n'a aucun lien depuis une autre page.",
     "sitemap pages have no link from another page.": "pages du sitemap n'ont aucun lien depuis une autre page.",

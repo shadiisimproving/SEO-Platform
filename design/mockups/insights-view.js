@@ -71,6 +71,7 @@
   window.INSIGHTS = IN;
 
   const fr = () => UI.state.lang === "fr";
+  const PC = () => (UI.state.lang === "fr" ? "\u00a0%" : "%"); // French puts a space before %
   const fill = (s, values) => Object.entries(values).reduce((out, [k, v]) => out.split(`{${k}}`).join(v), t(s));
   const pathOf = (url) => { try { return new URL(url).pathname || "/"; } catch { return url || "/"; } };
   const dec1 = (v) => (v === null || v === undefined ? "—" : UI.dec(Math.round(v * 10) / 10));
@@ -229,7 +230,7 @@
   // short words a feminine French ("Citée", "Non lue") for other things, and an AI Overview is masculine.
   const AI_STATE = { overview: ["Not cited", "Non cité"], cited: ["Cited", "Cité"], none: ["None", "Aucun"], "not-captured": ["Not read", "Non lu"] };
   const scrapedWord = (e) => (e.scraped !== null && e.scraped !== undefined ? num(e.scraped) : e.depth ? `>${e.depth}` : "—");
-  const pct = (v) => (v === null || v === undefined ? "" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${num(Math.abs(v))}%`);
+  const pct = (v) => (v === null || v === undefined ? "" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${num(Math.abs(v))}${PC()}`);
   /* The numbers each kind has, for the table's columns. Whatever a kind doesn't know stays blank and shows "—", never 0. */
   function figures(f) {
     const e = f.evidence || {};
@@ -237,7 +238,7 @@
     if (f.kind === "page_down" || f.kind === "page_up") out.change = e.percent === null || e.percent === undefined ? t("new") : pct(e.percent);
     else if (f.kind === "segment" || f.kind === "lead_page") out.change = pct(e.percent);
     else if (f.kind === "brand_split") { out.clicks = e.other?.clicks; out.change = pct(e.percent); }
-    else if (f.kind === "decay") { out.clicks = e.last === undefined ? undefined : Math.round(e.last * 4); out.change = `−${num(e.below_peak)}%`; }
+    else if (f.kind === "decay") { out.clicks = e.last === undefined ? undefined : Math.round(e.last * 4); out.change = `−${num(e.below_peak)}${PC()}`; }
     else if (f.kind === "odd_day") out.change = e.usual ? pct(Math.round((e.clicks - e.usual) / e.usual * 100)) : "";
     else if (f.kind === "dropped_out") { out.clicks = undefined; out.change = t("gone"); }
     else if ((f.kind === "task_result" || f.kind === "note_result") && e.ready) { out.clicks = e.after?.clicks; out.impressions = e.after?.impressions; out.position = e.after?.position; out.before = e.before?.position; out.change = verdictWord(e.verdict); }
@@ -324,7 +325,7 @@
     if (e.steady) return `<div class="ov-answer" dir="auto"><span class="ov-ans-head">${host}${badge(true, t("Steady"), true)}<span>${t("Clicks")} <b>${num(e.before.clicks)} → ${num(e.now.clicks)}</b></span></span></div>`;
     const up = e.change > 0;
     const imp = e.before.impressions ? Math.round((e.now.impressions - e.before.impressions) / e.before.impressions * 100) : null;
-    const head = `<span class="ov-ans-head">${host}${badge(up, `${num(Math.abs(e.percent ?? 0))}%`)}<span>${t("Clicks")} <b>${num(e.before.clicks)} → ${num(e.now.clicks)}</b></span>${imp === null ? "" : `<span class="in-ans-imp">${badge(imp >= 0, `${num(Math.abs(imp))}%`, imp === 0)}<span>${t("Impressions")}</span></span>`}</span>`;
+    const head = `<span class="ov-ans-head">${host}${badge(up, `${num(Math.abs(e.percent ?? 0))}${PC()}`)}<span>${t("Clicks")} <b>${num(e.before.clicks)} → ${num(e.now.clicks)}</b></span>${imp === null ? "" : `<span class="in-ans-imp">${badge(imp >= 0, `${num(Math.abs(imp))}${PC()}`, imp === 0)}<span>${t("Impressions")}</span></span>`}</span>`;
     const ex = many ? e.explains || [] : [];
     const top = Math.max(1, ...ex.map((p) => Math.abs(p.change)));
     const rows = ex.length ? `<span class="ov-ans-label">${t(up ? "Biggest gains" : "Biggest losses")}</span><ul class="ov-ans-list">${ex.map((p) => `<li><span class="ov-ans-name">${pageLink(p.page, { text: p.path })}</span><span class="ov-ans-bar" aria-hidden="true"><i class="${p.change < 0 ? "down" : "up"}" style="width:${Math.max(4, Math.round(Math.abs(p.change) / top * 100))}%"></i></span><b class="${p.change < 0 ? "down" : "up"}">${signed(p.change)}</b></li>`).join("")}</ul>` : "";
@@ -729,11 +730,11 @@
   function clicksCell(f) {
     const e = f.evidence || {};
     // A slow decline has no "before": its best 4 weeks against its last 4, in clicks a week.
-    if (f.kind === "decay" && known(e.peak) && known(e.last)) return `<td class="ov-n in-clicks" data-label="${t("Clicks")}"><span class="crit d-pill">${icon("arrow-down")}−${num(e.below_peak ?? 0)}%</span><div class="in-ba">${dec1(e.peak)} → ${dec1(e.last)} ${t("a week")}</div></td>`;
+    if (f.kind === "decay" && known(e.peak) && known(e.last)) return `<td class="ov-n in-clicks" data-label="${t("Clicks")}"><span class="crit d-pill">${icon("arrow-down")}−${num(e.below_peak ?? 0)}${PC()}</span><div class="in-ba">${dec1(e.peak)} → ${dec1(e.last)} ${t("a week")}</div></td>`;
     const before = f.kind === "decay" ? undefined : e.clicks_before, now = f.kind === "dropped_out" ? 0 : e.clicks;
     if (!known(before) || !known(now)) return `<td class="ov-n" data-label="${t("Clicks")}">${known(now) ? num(now) : "—"}</td>`;
     const p = before ? Math.round((now - before) / before * 100) : null;
-    const pill = p === null ? `<span class="sec d-pill">${t("new")}</span>` : `<span class="${p < 0 ? "crit" : p > 0 ? "good" : "sec"} d-pill">${p ? icon(p < 0 ? "arrow-down" : "arrow-up") : ""}${p > 0 ? "+" : p < 0 ? "−" : ""}${num(Math.abs(p))}%</span>`;
+    const pill = p === null ? `<span class="sec d-pill">${t("new")}</span>` : `<span class="${p < 0 ? "crit" : p > 0 ? "good" : "sec"} d-pill">${p ? icon(p < 0 ? "arrow-down" : "arrow-up") : ""}${p > 0 ? "+" : p < 0 ? "−" : ""}${num(Math.abs(p))}${PC()}</span>`;
     return `<td class="ov-n in-clicks" data-label="${t("Clicks")}">${pill}<div class="in-ba">${num(before)} → ${num(now)}</div></td>`;
   }
   const lostCell = (f) => `<td class="ov-n ov-sorted in-stake-col" data-label="${t("Lost / month")}"><span class="ov-v">${f.at_stake >= 1 ? num(Math.round(f.at_stake)) : "—"}</span></td>`;
@@ -916,7 +917,7 @@
     const rows = [
       li(e.same_country ? "Search Console position, same country" : "Search Console position, all countries", known(e.position) ? dec1(e.position) : "—"), li("Last check", esc(scrapedWord(e))),
       known(e.was) ? li("Previous check", num(e.was)) : "", li("Impressions", known(e.impressions) ? num(e.impressions) : "—"), li("Clicks", known(e.clicks) ? num(e.clicks) : "—"),
-      known(e.click_rate) ? li("Click rate", `${UI.dec(e.click_rate)}%`) : "", known(e.expected_rate) ? li("Usual rate", `${UI.dec(e.expected_rate)}%`, USUAL_TIP) : "",
+      known(e.click_rate) ? li("Click rate", `${UI.dec(e.click_rate)}${PC()}`) : "", known(e.expected_rate) ? li("Usual rate", `${UI.dec(e.expected_rate)}${PC()}`, USUAL_TIP) : "",
     ].join("");
     const how = `<p class="small muted">${esc(fill("Checked {d} with {tool} from {place}, top {n}.", { d: dayLabel((e.checked || "").slice(0, 10)), tool: e.tool || "", place: e.location || "—", n: num(e.depth ?? 0) }))}</p>`;
     const pages = e.clicked_page ? `<h3 class="ov-h3">${t("Pages")}</h3><ul class="rows ov-split">${li("Shown", pageLink(e.ranking_page, { text: pathOf(e.ranking_page), host: f.host }))}${li("Clicked", pageLink(e.clicked_page, { text: pathOf(e.clicked_page), host: f.host }))}</ul>` : "";
@@ -1146,9 +1147,9 @@
     else if (e.impressions !== undefined) rows.push(li("Impressions", num(e.impressions)));
     if (e.position_before !== undefined && e.position !== undefined) rows.push(li("Position", `${dec1(e.position_before)} → ${dec1(e.position)}`));
     else if (e.position !== undefined) rows.push(li("Position", dec1(e.position)));
-    if (e.click_rate !== undefined && e.click_rate !== null) rows.push(li("Click rate", `${UI.dec(e.click_rate)}%`));
-    if (e.expected_rate !== undefined) rows.push(li("Usual rate", `${UI.dec(e.expected_rate)}%`, USUAL_TIP));
-    if (e.target_rate !== undefined) rows.push(li(fill("Usual at position {p}", { p: e.target }), `${UI.dec(e.target_rate)}%`));
+    if (e.click_rate !== undefined && e.click_rate !== null) rows.push(li("Click rate", `${UI.dec(e.click_rate)}${PC()}`));
+    if (e.expected_rate !== undefined) rows.push(li("Usual rate", `${UI.dec(e.expected_rate)}${PC()}`, USUAL_TIP));
+    if (e.target_rate !== undefined) rows.push(li(fill("Usual at position {p}", { p: e.target }), `${UI.dec(e.target_rate)}${PC()}`));
     if (e.peak !== undefined) rows.push(li("Best 4 weeks, a week", dec1(e.peak)), li("Last 4 weeks, a week", dec1(e.last)));
     if (e.usual !== undefined) rows.push(li("Usual that weekday", num(Math.round(e.usual))));
     if (e.last_seen) rows.push(li("Last seen on Google", esc(dayLabel(e.last_seen))));
@@ -1164,7 +1165,7 @@
       <li><div class="what"><div class="t">${t("Clicks")}</div></div><span>${num(e.before.clicks)} → ${num(e.after.clicks)}</span></li>
       <li><div class="what"><div class="t">${t("Impressions")}</div></div><span>${num(e.before.impressions)} → ${num(e.after.impressions)}</span></li>
       <li><div class="what"><div class="t">${t("Position")}</div></div><span>${dec1(e.before.position)} → ${dec1(e.after.position)}</span></li>
-      <li><div class="what"><div class="t">${t("Click rate")}</div></div><span>${e.before.click_rate ?? "—"}% → ${e.after.click_rate ?? "—"}%</span></li></ul>
+      <li><div class="what"><div class="t">${t("Click rate")}</div></div><span>${e.before.click_rate ?? "—"}${PC()} → ${e.after.click_rate ?? "—"}${PC()}</span></li></ul>
       <p class="small muted">${t(e.on === "site" ? "Whole site, around the note's day." : e.on === "keywords" ? "The task's keywords." : "The task's pages.")}</p>` : "";
     const season = e.last_year ? `<p class="small ${e.seasonal ? "" : "muted"}">${e.seasonal ? `<b>${t("Seasonal")}</b>: ` : ""}${fill("Same weeks last year: {a} → {b} clicks ({p}%).", { a: num(e.last_year.clicks_before), b: num(e.last_year.clicks), p: signed(e.last_year.percent) })}${e.seasonal ? ` ${t("So it counts half.")}` : ""}</p>` : "";
     const leads = leadsLine(e) ? `<p class="small">${esc(leadsLine(e))} ${t("at stake")} <span class="muted">(${fill(e.lead_rate?.basis === "page" ? "this page converts {r}% of visits" : "the site converts {r}% of visits", { r: UI.dec(e.lead_rate?.rate ?? 0) })})</span></p>` : "";
@@ -1454,12 +1455,12 @@
     "Falling": "En baisse", "Can win": "À gagner",
     "Pages and searches that lost clicks: the last 28 days vs the 28 before, and slow slides over weeks.": "Pages et recherches qui ont perdu des clics : 28 derniers jours vs les 28 précédents, et les lents reculs sur plusieurs semaines.",
     "Searches and pages a small push would lift, biggest first.": "Recherches et pages qu'un petit effort ferait monter, les plus grosses d'abord.",
-    "Show {n} smaller findings": "Afficher {n} constats plus petits", "Hide {n} smaller findings": "Masquer {n} constats plus petits",
-    "Show 1 smaller finding": "Afficher 1 constat plus petit", "Hide 1 smaller finding": "Masquer 1 constat plus petit",
+    "Show {n} smaller findings": "Afficher {n} constats mineurs", "Hide {n} smaller findings": "Masquer {n} constats mineurs",
+    "Show 1 smaller finding": "Afficher 1 constat mineur", "Hide 1 smaller finding": "Masquer 1 constat mineur",
     "Under 10 clicks a month, or information only. Open one to act on it like any other.": "Moins de 10 clics par mois, ou simple information. Ouvrez-en un pour agir comme sur les autres.",
     "Nothing over 10 clicks a month here.": "Rien au-dessus de 10 clics par mois ici.", "a week": "par semaine",
-    "Clicks a month at stake on the open findings that lost clicks, in every tab. Smaller findings count too. Drops that could be chance are left out.": "Clics par mois en jeu sur les constats ouverts qui ont perdu des clics, dans tous les onglets. Les constats plus petits comptent aussi. Les baisses qui peuvent être dues au hasard ne sont pas comptées.",
-    "Clicks a month at stake on the open chances to win, in every tab, smaller findings too, not counting a query or page already counted as a loss.": "Clics par mois en jeu sur les occasions ouvertes, dans tous les onglets, constats plus petits compris, sans compter une requête ou une page déjà comptée comme perte.",
+    "Clicks a month at stake on the open findings that lost clicks, in every tab. Smaller findings count too. Drops that could be chance are left out.": "Clics par mois en jeu sur les constats ouverts qui ont perdu des clics, dans tous les onglets. Les constats mineurs comptent aussi. Les baisses qui peuvent être dues au hasard ne sont pas comptées.",
+    "Clicks a month at stake on the open chances to win, in every tab, smaller findings too, not counting a query or page already counted as a loss.": "Clics par mois en jeu sur les occasions ouvertes, dans tous les onglets, constats mineurs compris, sans compter une requête ou une page déjà comptée comme perte.",
     "No site yet": "Pas encore de site", "Add a site and connect Search Console to get insights.": "Ajoutez un site et connectez la Search Console pour obtenir des analyses.",
     "No AI chosen yet, so nothing is sent. Pick one in Settings → AI.": "Aucune IA choisie : rien n'est envoyé. Choisissez-en une dans Réglages → IA.",
     "Add a site": "Ajouter un site", "Run": "Lancer", "What to do": "Que faire",
@@ -1647,7 +1648,7 @@
     "{n} use all-country positions": "{n} utilisent des positions tous pays", "1 uses all-country positions": "1 utilise des positions tous pays",
     "final days only": "jours définitifs seulement", "Last 28 days vs the 28 before": "28 derniers jours vs les 28 précédents",
     "How clicks at stake are counted": "Comment les clics en jeu sont comptés", "Not counted for this kind": "Pas compté pour ce type",
-    "usual {u}%": "habituel {u} %", "The facts behind it": "Les faits derrière", "Create task": "Créer une tâche", "Track": "Suivre",
+    "usual {u}%": "habituel {u} %", "The facts behind it": "Les faits à l'appui", "Create task": "Créer une tâche", "Track": "Suivre",
     "Clicks a month at stake on the open findings that lost clicks.": "Clics par mois en jeu sur les constats ouverts qui ont perdu des clics.",
     "Clicks a month at stake on the open chances to win, not counting a query or page already counted as a loss.": "Clics par mois en jeu sur les occasions ouvertes, sans compter une requête ou une page déjà comptée comme perte.",
     "Findings done, or gone by themselves, in the last 30 days.": "Constats réglés, ou disparus d'eux-mêmes, ces 30 derniers jours.",

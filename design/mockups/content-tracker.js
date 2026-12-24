@@ -322,7 +322,7 @@
   };
 
   const fr = {
-    "Content tracker": "Suivi des contenus", "All pieces": "Tous les contenus", "Bring clicks": "Apportent des clics", "No clicks yet": "Pas encore de clic", "Bring leads": "Apportent des demandes", "Top 10": "Top 10",
+    "Content tracker": "Suivi des contenus", "All pieces": "Tous les contenus", "Bring clicks": "Apportent des clics", "No clicks yet": "Pas encore de clic", "Bring leads": "Apportent des leads", "Top 10": "Top 10",
     "Content": "Contenu", "Published": "Publié le", "Target query": "Requête visée", "Google position": "Position Google", "Avg. position": "Pos. moyenne",
     "Pick a query": "Choisir une requête", "Checked {day} · {tool}": "Vérifiée le {day} · {tool}",
     "Monthly · {day}": "Chaque mois · {day}", "Suggested": "Suggérée", "Search Console's top search for this page. Open the row to change it.": "La première recherche Search Console pour cette page. Ouvrez la ligne pour la changer.",
@@ -333,9 +333,9 @@
     "Articles show here once the page reader has read your site and found their publish date. You can also add any page.": "Les articles s'affichent ici dès que le lecteur de pages a lu votre site et trouvé leur date de publication. Vous pouvez aussi ajouter n'importe quelle page.",
     "{names}: not connected, so some numbers show —.": "{names} : non connecté, certains chiffres affichent donc —.",
     "Search content": "Chercher un contenu", "No piece matches.": "Aucun contenu ne correspond.", "from the publish date": "depuis la date de publication",
-    "A lead counts on the page the visit landed on. Position: your rank check when the query is a tracked keyword, else Search Console's average over 28 days.": "Une demande compte sur la page d'arrivée de la visite. Position : votre vérification quand la requête est un mot-clé suivi, sinon la moyenne Search Console sur 28 jours.",
+    "A lead counts on the page the visit landed on. Position: your rank check when the query is a tracked keyword, else Search Console's average over 28 days.": "Un lead compte sur la page d'arrivée de la visite. Position : votre vérification quand la requête est un mot-clé suivi, sinon la moyenne Search Console sur 28 jours.",
     "The months didn't load.": "Les mois n'ont pas chargé.", "No Search Console or Analytics data for this page yet.": "Pas encore de données Search Console ou Analytics pour cette page.",
-    "Month": "Mois", "Position": "Position", "Google clicks": "Clics Google", "Visits": "Visites", "Leads": "Demandes", "Searches that bring it": "Recherches qui y mènent",
+    "Month": "Mois", "Position": "Position", "Google clicks": "Clics Google", "Visits": "Visites", "Leads": "Leads", "Searches that bring it": "Recherches qui y mènent",
     "What you track": "Ce que vous suivez", "Type or pick a search": "Saisir ou choisir une recherche", "Left empty, Search Console's top search for the page is used.": "Vide, la première recherche Search Console de la page est utilisée.",
     "Title": "Titre", "Found: {day}, {from}. Type a date to change it.": "Trouvée : {day}, {from}. Saisissez une date pour la changer.", "Left empty, the date the app finds is used.": "Vide, la date trouvée par l'app est utilisée.",
     "Numbers for {period}, counted from {day}.": "Chiffres pour {period}, comptés depuis le {day}.", "Month by month": "Mois par mois",

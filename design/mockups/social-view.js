@@ -201,7 +201,7 @@
     return `<details class="so-add"><summary class="btn btn-ghost">${UI.icon("plus")}${esc(t("Add a post to comment on"))}</summary>
       <form class="so-add-form" id="so-add-form" novalidate>
         <label class="small" for="so-add-url">${esc(t("The post's address"))}</label>
-        <input class="input" id="so-add-url" type="url" required placeholder="https://x.com/… or https://www.linkedin.com/posts/…">
+        <input class="input" id="so-add-url" type="url" required placeholder="https://x.com/… ${t("or")} https://www.linkedin.com/posts/…">
         <label class="small" for="so-add-text">${esc(t("The post's text (needed for LinkedIn: Claude can't open it)"))}</label>
         <textarea class="input" id="so-add-text" rows="3" dir="auto"></textarea>
         <div class="so-row"><label class="small" for="so-add-lang">${esc(t("Comment in"))}</label>
