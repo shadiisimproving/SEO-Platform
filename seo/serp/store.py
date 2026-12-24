@@ -45,6 +45,7 @@ def _latin_bare(ch: str) -> str:
     return "".join(part for part in unicodedata.normalize("NFKD", ch) if not unicodedata.combining(part))
 
 
+@lru_cache(maxsize=65536)  # the same queries are matched several times for one screen
 def keyword_key(value: str) -> str:
     """For matching only: cleaned, any case, any Latin accent ("Café en grains" = "cafe en grains" = "CAFÉ EN GRAINS").
     Never the keyword's identity: Google ranks "créer société dubai" and "creer societe dubai" differently (live checks,

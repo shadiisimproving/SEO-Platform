@@ -89,9 +89,13 @@ class Spellings:
 
     @classmethod
     def many(cls, conn, site_id: int, keywords, start: date, end: date) -> dict:
-        """{keyword: Spellings} for several keywords of one site, reading the queries once."""
-        seen = cls.read(conn, site_id, start, end)
-        return {k: cls(conn, site_id, k, start, end, seen) for k in keywords}
+        """{keyword: Spellings} for several keywords of one site, reading the queries once and sorting them by matching key
+        once: comparing every keyword with every query took 30 s for 1,000 keywords (live, 2026-12-24)."""
+        shared, seen = cls.read(conn, site_id, start, end)
+        by_key: dict[tuple, list] = defaultdict(list)
+        for query_hash, query in seen:
+            by_key[store.match_key(query, shared)].append((query_hash, query))
+        return {k: cls(conn, site_id, k, start, end, (shared, by_key.get(store.match_key(k, shared), []))) for k in keywords}
 
     def matches(self, query: str) -> bool:
         return store.match_key(query, self.shared) == self.want
