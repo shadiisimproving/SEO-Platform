@@ -46,6 +46,35 @@ html[data-brand="ocean"] .okp-kw { font: inherit; font-weight: 550; color: var(-
 html[data-brand="ocean"] .okp-kw:hover { color: var(--accent-text); text-decoration: underline; }
 html[data-brand="ocean"] .okp-moves .cb-pg { display: flex; flex-direction: column; min-width: 0; }
 html[data-brand="ocean"] #okp-ladder .cb-rung { grid-template-columns: 128px minmax(0, 1fr) 64px; }
+/* The summary line above the table (2026-12-24): one row, so the first keywords show without scrolling. What the chips
+   under it count is not said again here; the charts open with its button. */
+html[data-brand="ocean"] .okp-strip { display: flex; align-items: center; gap: 8px 16px; padding: 8px 10px 8px 16px; margin-bottom: 12px; min-height: 48px; }
+html[data-brand="ocean"] .okp-stats { flex: 1; min-width: 0; overflow: hidden; font-size: 13px; color: var(--text-2); }
+/* A thin line between two facts, never at the start of a row: each fact carries it on its left, and the row starts 29px
+   outside its clipped box. */
+html[data-brand="ocean"] .okp-stats-in { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; margin-left: -29px; }
+html[data-brand="ocean"] .okp-stat { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--line); min-height: 20px; }
+html[data-brand="ocean"] .okp-stat b { font-size: 15px; font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+html[data-brand="ocean"] .okp-stat .brand-mention { color: var(--text); }
+html[data-brand="ocean"] .okp-stat-s, html[data-brand="ocean"] .okp-strip .okp-age { color: var(--muted); }
+html[data-brand="ocean"] .okp-strip .okp-age-old { color: var(--cb-warn); font-weight: 600; }
+html[data-brand="ocean"] .okp-strip .okp-rule { color: var(--muted); cursor: help; border-radius: 6px; }
+html[data-brand="ocean"] .okp-strip .okp-rule:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+html[data-brand="ocean"] .okp-strip .okp-rule svg.i { width: 13px; height: 13px; }
+html[data-brand="ocean"] .okp-more-btn { flex: none; align-self: flex-start; }
+html[data-brand="ocean"] .okp-more-btn .okp-chev { width: 14px; height: 14px; transition: transform .15s; }
+html[data-brand="ocean"] .okp-more-btn[aria-expanded="true"] .okp-chev { transform: rotate(180deg); }
+html[data-brand="ocean"] .okp-more[hidden] { display: none; }
+html[data-brand="ocean"] .okp-more > .okp-row2 { margin-bottom: 12px; }
+@media (prefers-reduced-motion: reduce) { html[data-brand="ocean"] .okp-more-btn .okp-chev { transition: none; } }
+@media (max-width: 860px) {
+  html[data-brand="ocean"] .okp-strip { flex-direction: column; align-items: stretch; padding: 10px 12px; }
+  html[data-brand="ocean"] .okp-stats-in { flex-direction: column; align-items: flex-start; margin-left: 0; }
+  html[data-brand="ocean"] .okp-stat { white-space: normal; flex-wrap: wrap; margin-left: 0; padding-left: 0; border-left: 0; }
+  html[data-brand="ocean"] .okp-strip .okp-rule { display: block; }
+  html[data-brand="ocean"] .okp-strip .okp-rule svg.i { vertical-align: -2px; margin-inline-start: 4px; }
+  html[data-brand="ocean"] .okp-more-btn { align-self: stretch; justify-content: center; }
+}
 /* Keywords by ranking, on Keywords only (Today keeps its own): flat rows, the place as a quiet chip. */
 html[data-brand="ocean"] [data-rank-trends="keywords"] { margin-bottom: 12px; }
 html[data-brand="ocean"] [data-rank-trends="keywords"] .card-head { padding: 14px 16px 4px; }
@@ -58,7 +87,12 @@ html[data-brand="ocean"] [data-rank-trends="keywords"] .rt-foot { padding: 8px 1
 html[data-brand="ocean"] [data-rank-trends="keywords"] .chg { border-radius: 999px; }
 /* The engine tabs and the view switch. */
 html[data-brand="ocean"] .kw-simple .kw-tabs-row { margin-bottom: 12px; }
+/* One engine: no tabs, so no empty row with a line under it. */
+html[data-brand="ocean"] .kw-simple .kw-tabs-row:not(:has(.page-tab)) { display: none; }
 html[data-brand="ocean"] .kw-simple .kw-bar { gap: 8px; }
+/* Four buttons since Check any keyword joined them (2026-12-24): on a narrow screen they wrap under the search instead of
+   pushing the page sideways. */
+@media (max-width: 860px) { html[data-brand="ocean"] .kw-simple .kw-bar-end { flex-wrap: wrap; margin-inline-start: 0; max-width: 100%; } }
 html[data-brand="ocean"] .kw-simple .kw-chips .chip b { font-weight: 650; margin-inline-start: 5px; }
 /* The table: compact one-line rows, quiet headings, the position as a small chip. */
 html[data-brand="ocean"] :is(.kw-simple, .content) #kw-table tbody td { padding-top: 7px; padding-bottom: 7px; }

@@ -88,7 +88,7 @@
     else {
       const knewThen = p.was !== null && p.was !== undefined;
       const share = Math.round((p.value / p.of) * 100), was = knewThen ? Math.round((p.was / p.of) * 100) : 0;
-      body = `<span class="cb-v"><b>${num(p.value)}</b>${knewThen ? pill(p.value - p.was) : ""}</span><span class="cb-s">${t("Last 28 days")} · ${knewThen ? `${t("was")} <b>${num(p.was)}</b> · ` : ""}${t("of")} ${num(p.of)} ${t("tracked")}</span>
+      body = `<span class="cb-v"><b>${num(p.value)}</b>${knewThen ? pill(p.value - p.was) : ""}</span><span class="cb-s">${t("Search Console, 28 days")} · ${knewThen ? `${t("was")} <b>${num(p.was)}</b> · ` : ""}${t("of")} ${num(p.of)} ${t("tracked")}</span>
         <span class="cb-share" aria-hidden="true"><i class="now" style="width:${share}%"></i>${knewThen ? `<i class="was" style="width:${was}%"></i>` : ""}</span>`;
     }
     const tip = t("Search Console average position over the last 28 days. Counts keywords with at least {n} impressions: {c} of {m}.").replace("{n}", num(p.min_impressions || 20)).replace("{c}", num(p.counted || 0)).replace("{m}", num(p.of || 0));
@@ -248,7 +248,7 @@
     const rows = rivals.slice(0, 5).map((r) => `<li>${UI().siteLogo ? UI().siteLogo(r.host, 16) : ""}<span class="cb-x" dir="auto"><b>${esc(r.host)}</b> ${esc(t(KIND[r.kind] || "changed"))} ${esc(r.path)}<em> · ${t("your page")} ${esc(r.my_path)}${r.when ? ` · ${esc(r.when)}` : ""}</em></span><button class="btn btn-small" data-today-pair="${esc(String(r.pair_id))}" data-today-site="${esc(String(r.site_id))}">${t("Compare")}</button></li>`).join("");
     const total = rivals.length + (other || 0);
     return `<section class="card cb-card cb-rivals"><div class="cb-ch"><h2>${t("Competitors moved")}</h2><span class="cb-meta">${t("last 7 days")}${total ? ` · ${num(total)} ${t("edits")}` : ""}</span><a class="cb-more" href="#competitors">${t("Competitors")}${icon("chevron-right")}</a></div>
-      <div class="cb-body">${rows ? `<ul class="cb-feed">${rows}</ul>` : `<p class="cb-s">${checked && !checked.rivals && !other ? t("Not checked yet") : t("No rival changes in the last 7 days.")}</p>`}${other ? `<a class="cb-more cb-more-under" href="#competitors">${num(other)} ${t("other edits")}${icon("chevron-right")}</a>` : ""}</div></section>`;
+      <div class="cb-body">${rows ? `<ul class="cb-feed">${rows}</ul>` : `<p class="cb-s">${checked && !checked.rivals && !other ? t("Not checked yet") : t("No rival changes in the last 7 days.")}</p>`}${other ? `<a class="cb-more cb-more-under" href="#competitors">${num(other)} ${t(other === 1 ? "other edit" : "other edits")}${icon("chevron-right")}</a>` : ""}</div></section>`;
   }
 
   /* ---- the page ---- */
@@ -294,10 +294,10 @@
     "No Search Console data yet": "Pas encore de données Search Console", "Last 28 days": "28 derniers jours", "28 days": "28 jours",
     "Search Console average position over the last 28 days. Counts keywords with at least {n} impressions: {c} of {m}.": "Position moyenne Search Console sur les 28 derniers jours. Compte les mots-clés avec au moins {n} impressions : {c} sur {m}.",
     "Pages going up": "Pages en hausse", "this week": "cette semaine", "Competitors moved": "Mouvements des concurrents", "last 7 days": "7 derniers jours", "edits": "modifications",
-    "other edits": "autres modifications", "your page": "votre page", "added a page": "a ajouté une page", "removed": "a retiré", "changed": "a modifié",
+    "other edits": "autres modifications", "other edit": "autre modification", "your page": "votre page", "added a page": "a ajouté une page", "removed": "a retiré", "changed": "a modifié",
     "changed content on": "a modifié le contenu de", "changed structured data on": "a modifié les données structurées de", "changed the title of": "a modifié le titre de",
     "changed the description of": "a modifié la description de", "changed headings on": "a modifié les titres de", "changed links on": "a modifié les liens de",
-    "Urgent on your other sites": "Urgent sur vos autres sites", "Not checked yet": "Pas encore vérifié", "Task": "Tâche", "Nothing on this site today.": "Rien sur ce site aujourd'hui.",
+    "Search Console, 28 days": "Search Console, 28 j", "Urgent on your other sites": "Urgent sur vos autres sites", "Not checked yet": "Pas encore vérifié", "Task": "Tâche", "Nothing on this site today.": "Rien sur ce site aujourd'hui.",
     "Warning": "Attention", "All": "Tout", "Traffic": "Trafic", "Pages": "Pages", "Keywords": "Mots-clés", "Competitors": "Concurrents",
   };
   window.FR = window.FR || {};

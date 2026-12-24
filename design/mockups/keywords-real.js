@@ -76,7 +76,7 @@
     "Our check": "Notre contrôle", "our checks": "nos contrôles", "Checked by": "Contrôlé par", "Rankings from engines' own tools and our own checks": "Positions venant de l'outil de chaque moteur et de nos propres contrôles",
     "Not confirmed yet": "Pas encore confirmé", "First check with this tool, and nothing to compare it with yet.": "Premier contrôle avec cet outil, et rien encore pour le comparer.",
     "A competitor is cited instead": "Un concurrent est cité à la place", "No AI Overview on this search": "Pas d'aperçu IA sur cette recherche", "The check couldn't read the AI Overview": "Le contrôle n'a pas pu lire l'aperçu IA",
-    "vs last check": "vs dernier contrôle", "No Change column yet.": "Pas encore de colonne Variation.", "No change": "Pas de changement", "First check": "Premier contrôle", "Only one check so far: nothing to compare yet.": "Un seul contrôle pour l'instant : rien à comparer.",
+    "vs last check": "vs précédent", "No Change column yet.": "Pas encore de colonne Variation.", "No change": "Pas de changement", "First check": "Premier contrôle", "Only one check so far: nothing to compare yet.": "Un seul contrôle pour l'instant : rien à comparer.",
     "Checking with {tool}…": "Contrôle avec {tool}…", "Checking…": "Contrôle en cours…", "Waiting for its first check": "En attente de son premier contrôle",
     "{n} up": "{n} en hausse", "{n} down": "{n} en baisse", "{n} new in top 10": "{n} nouveaux dans le top 10", "Nothing moved": "Rien n'a bougé", "Show them": "Les afficher", "This Refresh": "Cette actualisation",
     "Uses {n} of your {left} free {tool} searches": "Utilise {n} de vos {left} recherches {tool} gratuites", "Uses {n} of your {left} free {tool} search": "Utilise {n} de vos {left} recherches {tool} gratuites",
@@ -1183,18 +1183,21 @@
       ${searchScope(chips)}${outOfChecks(all)}
       ${noToolCard(all) || `${table(shown)}${selectionBar()}`}`;
     const sub = [K.data.data_through ? `${t("Data through")} ${UI.fmtDateOnly(K.data.data_through)}` : "", lastCheckWords(all)].filter(Boolean).join(" · ");
+    // Keywords by ranking ranks Google only: on Bing it listed Google #1s beside "Ranked 0" (test walk 2026-11-23). With the new
+    // design it sits behind the summary line's Charts and moves button (ocean-keywords-pages.js), so the table comes first.
+    const trends = window.RankTrends && (googleOnly(state.engine) || state.engine === "all") ? window.RankTrends.card("keywords") : "";
     const phone = phoneActions();
     const main = `${addButton}<button class="btn ${K.selected.size ? "" : "btn-main"}" id="kwr-refresh">${icon("refresh-cw")}${t("Refresh")}</button>`;
     return UI.topbar(title, sub, main, false) + `
       <div class="content page-enter">
         ${phone}
-        ${ocean() ? ocean().keywords({ all, e, engine: state.engine, good, sure, ...aged, moved, gsc: e === "google" && state.engine !== "all" && kwbSource() === "gsc", through: K.data.data_through, engineName: name(e), brand: brandLabel }) : `<section class="tiles" id="kw-tiles">
+        ${ocean() ? ocean().keywords({ all, e, engine: state.engine, good, sure, ...aged, moved, gsc: e === "google" && state.engine !== "all" && kwbSource() === "gsc", through: K.data.data_through, engineName: name(e), brand: brandLabel, chips: state.view !== "bucket" && state.view !== "queries", more: trends }) : `<section class="tiles" id="kw-tiles">
           ${UI.tile(t("Tracked"), num(all.length), "", { ic: "key-round" })}
           ${UI.tile(t("Ranked"), num(all.filter((r) => good(r)).length), `<span class="ab">${t("of")} ${num(all.length)} · ${brandLabel(name(e))}${aged.checkedAgo ? ` · ${esc(aged.checkedAgo)}` : ""}</span>`, { ic: "list-ordered" })}
           ${UI.tile(`${t("Top 10")} <span class="muted">· ${t(state.engine === "all" ? "Google only" : "our checks")}</span>`, num(all.filter((r) => sure(r) && sure(r) <= 10).length), `${moved.compared ? `${moved.change ? UI.delta(moved.change, { noWord: false }) : ""}<span class="ab">${num(moved.compared)} ${t("compared")}</span>` : ""}<span class="ab" data-tip="${esc(t(TOP_RULE))}">${t("only when sure")}</span>`, { ic: "target" })}
           ${googleOnly(state.engine) || state.engine === "all" ? UI.tile(`${t("Cited by AI")}${state.engine === "all" ? ` <span class="muted kw-google-only">· ${t("Google only")}</span>` : ""}`, num(all.filter((r) => r.ai.state === "cited").length), `<span class="ab">${t("of")} ${num(all.length)}</span>`, { ic: "sparkles" }) : ""}
         </section>`}
-        ${window.RankTrends && (googleOnly(state.engine) || state.engine === "all") ? window.RankTrends.card("keywords") : ""}${/* the card ranks Google only: on Bing it listed Google #1s beside "Ranked 0" (test walk 2026-11-23) */ ""}
+        ${ocean() ? "" : trends}
         <div class="tabs-row">
           <div class="tabs" role="tablist" aria-label="${t("Engines")}">
             ${engineTabs().map(([id, label]) => `<button class="tab" role="tab" data-engine="${id}" aria-selected="${state.engine === id}">${id === "all" ? "" : logo(id, 16)}${label}</button>`).join("")}
@@ -1256,6 +1259,9 @@
       ${noToolCard(all) || `${table(shown)}${selectionBar()}`}`;
     const main = `${addButton}<button class="btn ${K.selected.size ? "" : "btn-main"}" id="kwr-refresh">${icon("refresh-cw")}${t("Refresh")}</button>`;
     const head = UI.head({ title, period: state.view === "bucket", line: headLine(all), info: ["Rankings from engines' own tools and our own checks"], main });
+    // Keywords by ranking ranks Google only: on Bing it listed Google #1s beside "Ranked 0" (test walk 2026-11-23). With the new
+    // design it sits behind the summary line's Charts and moves button (ocean-keywords-pages.js), so the table comes first.
+    const trends = window.RankTrends && (googleOnly(state.engine) || state.engine === "all") ? window.RankTrends.card("keywords") : "";
     return head + `
       <div class="content page-enter kw-simple">
         ${phoneActions()}
@@ -1264,13 +1270,13 @@
             ${engineTabs().map(([id, label]) => `<button class="page-tab" role="tab" data-engine="${id}" aria-selected="${state.engine === id}">${id === "all" ? "" : logo(id, 16)}${label}</button>`).join("")}
           </div>
         </div>
-        ${state.view !== "bucket" && ocean() ? ocean().keywords({ all, e, engine: state.engine, good, sure, ...aged, moved, gsc: e === "google" && state.engine !== "all" && kwbSource() === "gsc", through: K.data.data_through, engineName: name(e), brand: brandLabel }) : state.view === "bucket" ? bucketTiles(all) : `<section class="tiles" id="kw-tiles">
+        ${state.view !== "bucket" && ocean() ? ocean().keywords({ all, e, engine: state.engine, good, sure, ...aged, moved, gsc: e === "google" && state.engine !== "all" && kwbSource() === "gsc", through: K.data.data_through, engineName: name(e), brand: brandLabel, chips: positions, more: positions ? trends : "" }) : state.view === "bucket" ? bucketTiles(all) : `<section class="tiles" id="kw-tiles">
           ${UI.card({ id: "kw-tracked", label: t("Tracked"), value: all.length, cls: "tile" })}
           ${UI.card({ id: "kw-ranked", label: t("Ranked"), value: ranked, sub: `${t("of")} ${num(all.length)} · ${brandLabel(name(e))}${aged.checkedAgo ? ` · ${esc(aged.checkedAgo)}` : ""}`, cls: "tile" })}
           ${UI.card({ id: "kw-top10", label: `${t("Top 10")} <span class="muted">· ${t(state.engine === "all" ? "Google only" : "our checks")}</span>`, def: "Top 10", value: top10, change: moved.compared ? { value: moved.change, unit: "" } : null, sub: `${moved.compared ? `${num(moved.compared)} ${t("compared")} · ` : ""}<span data-tip="${esc(t(TOP_RULE))}">${t("only when sure")}</span>`, cls: "tile" })}
           ${googleOnly(state.engine) || state.engine === "all" ? UI.card({ id: "kw-cited", label: `${t("Cited by AI")}${state.engine === "all" ? ` <span class="muted kw-google-only">· ${t("Google only")}</span>` : ""}`, value: cited, sub: `${t("of")} ${num(all.length)}`, cls: "tile" }) : ""}
         </section>`}
-        ${window.RankTrends && (googleOnly(state.engine) || state.engine === "all") ? window.RankTrends.card("keywords") : ""}${/* the card ranks Google only: on Bing it listed Google #1s beside "Ranked 0" (test walk 2026-11-23) */ ""}
+        ${positions && ocean() ? "" : trends}
         ${autoLine()}${body}
       </div>`;
   }

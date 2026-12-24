@@ -104,7 +104,6 @@
   }
 
   function ladderCard(c, r) {
-    const more = `<span class="cb-meta okp-src">${r.source === "Search Console" ? c.brand("Search Console") : esc(t("Our checks"))}</span>`;
     let body;
     if (r.state === "loading") body = `<p class="cb-s">${t("Loading…")}</p>`;
     else if (r.state === "error") body = `<p class="cb-s">${esc(r.error)}</p>`;
@@ -124,7 +123,7 @@
     // The title names its source: on All sites the ladder counts our checks, on one site Search Console's average (expert test
     // 2026-12-05, M7: one title, two sources).
     const title = `${t("Keyword positions")} <span class="okp-l-sub">· ${esc(t(r.source === "Search Console" ? "Search Console" : "our checks"))}</span>`;
-    return card("okp-ladder", title, body, more);
+    return card("okp-ladder", title, body);
   }
 
   const MIN_IMPRESSIONS = 20; // a Search Console move on fewer impressions in 28 days is noise, not news
@@ -155,11 +154,9 @@
     return card("okp-moves", t("Biggest moves"), body);
   }
 
-  /* The Keywords screen's top, in place of its four tiles: four number cards, then the ladder and the biggest moves.
+  /* The four number cards, as the Keywords Dashboard tab shows them (dash-keywords-pages.js).
      c = { all, e, engine, good, moved, gsc, through, engineName, brand } from keywords-real.js. */
-  function keywords(c) {
-    if (!on()) return "";
-    kwLast = c;
+  function kwCards(c) {
     const n = c.all.length, ranked = c.all.filter((r) => c.good(r)).length, cited = c.all.filter((r) => r.ai?.state === "cited").length;
     // Top 10 counts only positions the app is sure of (rankings.trust_of): the main tool's fresh check, two tools agreeing,
     // or Search Console roughly agreeing. The rest are said beside it, never hidden (SEO-expert test C2, 2026-12-05).
@@ -169,22 +166,55 @@
     // How old the numbers are, on the cards themselves, not only in the table (Fable expert test C2).
     const fresh = c.checkedAgo ? `<span class="okp-age${c.checkedOld ? " okp-age-old" : ""}">${esc(c.checkedAgo)}</span>` : "";
     const google = c.engine === "google" || c.engine === "all";
-    const kpis = `<section class="cb-grid cb-kpis okp-kpis" id="kw-tiles">
+    return `<section class="cb-grid cb-kpis okp-kpis" id="kw-tiles">
       ${kpi({ id: "kw-tracked", label: t("Tracked"), value: num(n), sub: UI().siteHostPicked?.() ? `${t("keywords on")} ${esc(UI().siteHostPicked())}` : `${t("keywords on")} ${num(new Set(c.all.map((r) => r.site)).size)} ${t("sites")}` })}
       ${kpi({ id: "kw-ranked", label: t("Ranked"), value: num(ranked), sub: `${t("of")} ${num(n)} · ${c.brand(c.engineName)}${fresh ? ` · ${fresh}` : ""}`, extra: share(pctOf(ranked, n)) })}
       ${kpi({ id: "kw-top10", label: `${t("Top 10")} <span class="okp-l-sub">· ${t(c.engine === "all" ? "Google only" : "our checks")}</span>`, value: num(top10), change: c.moved.compared && c.moved.change ? pill(c.moved.change) : "", sub: [c.moved.compared ? `${num(c.moved.compared)} ${t("compared")}` : `${t("of")} ${num(n)}`, rule].filter(Boolean).join(" · "), extra: share(pctOf(top10, n)) })}
       ${google ? kpi({ id: "kw-cited", label: `${t("Cited by AI")}${c.engine === "all" ? ` <span class="okp-l-sub">· ${t("Google only")}</span>` : ""}`, value: num(cited), sub: `${t("of")} ${num(n)}`, extra: share(pctOf(cited, n)) }) : ""}
     </section>`;
-    const r = readings(c);
-    return `${kpis}<div class="cb-grid okp-row2" id="okp-kw-row">${ladderCard(c, r)}${movesCard(c, r)}</div>`;
   }
-  /* The Keywords Dashboard tab (dash-keywords-pages.js): the same four cards, ladder and biggest moves, each on its own. */
+
+  /* The Keywords screen's top (2026-12-24): one line, then the table. The line says only what the chips under it don't
+     (they count All, Top 3, Top 10, Cited by AI): how many are ranked and how fresh, how Top 10 moved, and which positions
+     Top 3 / Top 10 count. The ladder, the biggest moves and Keywords by ranking open with its button, one click away, and
+     the choice is kept in this browser. c.chips false (Queries has no chips): the line says those counts itself.
+     c.more: the Keywords by ranking card, drawn by rank-trends.js. */
+  const MORE_KEY = "seocc-kw-charts";
+  // Today's "Keywords by ranking" line leads to that card: it arrives with the charts open, whatever was kept.
+  let moreAsked = false;
+  document.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest('[data-go="keywords-dash"], a[href^="#keywords-dash"]')) moreAsked = true; }, true);
+  const moreOpen = () => { if (moreAsked) return true; try { return localStorage.getItem(MORE_KEY) === "1"; } catch { return false; } };
+  const moreWord = (open) => t(open ? "Hide charts and moves" : "Charts and moves");
+  function keywords(c) {
+    if (!on()) return "";
+    kwLast = c;
+    const n = c.all.length, ranked = c.all.filter((r) => c.good(r)).length;
+    const sure = c.sure || c.good, top10 = c.all.filter((r) => sure(r) && sure(r) <= 10).length;
+    const unsure = c.all.filter((r) => c.good(r) && c.good(r) <= 10).length - top10;
+    const google = c.engine === "google" || c.engine === "all";
+    const fresh = c.checkedAgo ? `<span class="okp-age${c.checkedOld ? " okp-age-old" : ""}">${esc(c.checkedAgo)}</span>` : "";
+    const stat = (id, body) => `<span class="okp-stat" id="${id}">${body}</span>`;
+    const [before, after = ""] = t("{n} ranked on {engine}").split("{engine}");
+    const parts = [];
+    if (!c.chips) parts.push(stat("kw-tracked", `<b>${num(n)}</b> ${t("tracked")}`));
+    parts.push(stat("kw-ranked", `${esc(before).replace("{n}", `<b>${num(ranked)}</b>`)}${c.brand(c.engineName)}${esc(after)}${fresh ? ` · ${fresh}` : ""}`));
+    if (!c.chips || c.moved.compared) parts.push(stat("kw-top10", `${t("Top 10")}${c.chips ? "" : ` <b>${num(top10)}</b>`}${c.moved.compared ? ` ${pill(c.moved.change)} <span class="okp-stat-s">${num(c.moved.compared)} ${t("compared")}</span>` : ""}`));
+    if (!c.chips && google) parts.push(stat("kw-cited", `${t("Cited by AI")} <b>${num(c.all.filter((r) => r.ai?.state === "cited").length)}</b>`));
+    // Which positions Top 3 and Top 10 count, said once for the chips: our own checks, never Search Console's average
+    // (Today's Keywords on page 1), so nobody reads the two as one number.
+    const ruleTip = `${t("Counted only when sure: the main tool's check is under 14 days old, two tools agree, or Search Console's average is within 5 places.")} ${t("Today's Keywords on page 1 is another measure: Search Console's average position over 28 days.")}`;
+    if (c.sure) parts.push(`<span class="okp-stat okp-rule" id="kw-rule" tabindex="0" data-tip="${esc(ruleTip)}">${t("Top 3 and Top 10:")} ${t(c.engine === "all" ? "Google only" : "our checks")}, ${t("only when sure")}${unsure > 0 ? ` · ${esc(t("{n} not sure").replace("{n}", num(unsure)))}` : ""}${icon("info")}</span>`);
+    const open = moreOpen();
+    const button = `<button type="button" class="btn btn-small okp-more-btn" id="okp-more-btn" aria-expanded="${open}" aria-controls="okp-more">${icon("trending-up")}<span>${moreWord(open)}</span>${icon("chevron-down", "okp-chev")}</button>`;
+    const r = readings(c);
+    return `<section class="card okp-strip" id="kw-tiles" aria-label="${esc(t("Summary"))}"><div class="okp-stats"><div class="okp-stats-in">${parts.join("")}</div></div>${button}</section>
+      <div class="okp-more" id="okp-more"${open ? "" : " hidden"}><div class="cb-grid okp-row2" id="okp-kw-row">${ladderCard(c, r)}${movesCard(c, r)}</div>${c.more || ""}</div>`;
+  }
+  /* The Keywords Dashboard tab (dash-keywords-pages.js): the four cards, ladder and biggest moves, each on its own. */
   function keywordsDash(c, redraw) {
     if (!on()) return null;
-    const html = keywords(c);
-    const kpis = html.slice(0, html.indexOf('<div class="cb-grid okp-row2"'));
     const r = readings(c, redraw);
-    return { kpis, ladder: ladderCard(c, r), moves: movesCard(c, r) };
+    return { kpis: kwCards(c), ladder: ladderCard(c, r), moves: movesCard(c, r) };
   }
   function kwFill() {
     if (!kwLast || !on() || UI().state.route !== "keywords") return;
@@ -387,6 +417,19 @@
   /* ---- clicks ---- */
   document.addEventListener("click", (e) => {
     if (!on() || !(e.target instanceof Element)) return;
+    const more = e.target.closest("#okp-more-btn");
+    if (more) {
+      const box = document.getElementById("okp-more");
+      if (!box) return;
+      const open = box.hidden;
+      moreAsked = false;
+      box.hidden = !open;
+      more.setAttribute("aria-expanded", String(open));
+      const word = more.querySelector("span");
+      if (word) word.textContent = moreWord(open);
+      try { localStorage.setItem(MORE_KEY, open ? "1" : "0"); } catch { /* no storage: open for this visit only */ }
+      return;
+    }
     const check = e.target.closest("[data-okp-check]");
     if (check) {
       const box = document.querySelector(`details.ht-check[data-ht-check="${CSS.escape(check.dataset.okpCheck)}"]`);
@@ -411,6 +454,9 @@
   Object.assign(window.OceanKP, { keywordsDash, contentTop }); // the Keywords and Pages Dashboard tabs (2026-12-04)
 
   const words = {
+    "{n} ranked on {engine}": "{n} classés sur {engine}", "tracked": "suivis", "Top 3 and Top 10:": "Top 3 et Top 10 :", "Summary": "Synthèse",
+    "Charts and moves": "Graphiques et mouvements", "Hide charts and moves": "Masquer graphiques et mouvements",
+    "Today's Keywords on page 1 is another measure: Search Console's average position over 28 days.": "« Mots-clés en page 1 » sur Aujourd'hui est une autre mesure : la position moyenne Search Console sur 28 jours.",
     "only when sure": "seulement si sûr", "{n} not sure": "{n} pas sûrs",
     "Counted only when sure: the main tool's check is under 14 days old, two tools agree, or Search Console's average is within 5 places.": "Compté seulement si sûr : le contrôle de l'outil principal a moins de 14 jours, deux outils sont d'accord, ou la moyenne Search Console est à 5 places près.",
     "Keyword positions": "Positions des mots-clés", "Biggest moves": "Plus gros mouvements", "Going down": "En baisse", "Lower": "Plus bas", "Lower or not found": "Plus bas ou absent", "Not sure": "Pas sûr",
