@@ -107,6 +107,9 @@ ENDPOINTS: dict[str, tuple[str, str, str]] = {
     "push_api.prefs": ("*", "read", "free"),
     "push_api.save_prefs": ("*", "self", "free"),
     "auth_api.change_password": ("*", "self", "free"),
+    "auth_api.forgot": ("*", "read", "free"),  # open to everyone, like login: it says the same whoever asks
+    "auth_api.use_reset": ("*", "read", "free"),  # open to everyone: the emailed link is the proof
+    "auth_api.recovery_email": ("*", "self", "free"),
     "auth_api.team": ("*", "read", "free"),  # names only for anyone who isn't an admin (task assignees)
     "auth_api.create_user": ("*", "admin", ""),
     "auth_api.update_user": ("*", "admin", ""),
