@@ -335,7 +335,6 @@
     const user = me(), dark = state.theme === "dark", fr = state.lang === "fr";
     const who = user ? `<div class="acct-who"><div class="t" dir="auto">${esc(user.name)}</div><div class="s muted" dir="auto">${esc(user.email || "")}</div></div><hr>` : "";
     return `${who}<button data-go="settings">${icon("settings")}${t("Settings")}</button>
-      ${window.NEWMENU && !window.NEWMENU.designOn() ? `<button data-design="new">${icon("layout-dashboard")}${t("Use the new design")}</button>` : ""}
       <button data-mock="lang" data-v="${fr ? "en" : "fr"}" lang="${fr ? "en" : "fr"}">${icon("languages")}${fr ? "English" : "Français"}</button>
       ${user ? `<hr><button data-lv-signout title="${esc(t("Signs you out on every device"))}">${icon("log-out")}${t("Sign out everywhere")}</button>` : ""}`;
   };
@@ -344,16 +343,8 @@
     const c = attentionCounts();
     const urgent = state.firstRun ? 0 : c.crit + c.warn;
     if (state.route !== "today") setTimeout(() => window.UI?.todayBadge?.(), 0); // the badge asks for the site now picked, when it changed
-    // Only the sections this person has, and a group heading only when something under it is left.
-    const mine = [];
-    NAV.forEach((n) => {
-      if (n.group) { mine.push(n); return; }
-      if (!window.ACCESS || ACCESS.can(n.id)) mine.push(n);
-    });
-    for (let i = mine.length - 1; i >= 0; i -= 1) if (mine[i].group && (!mine[i + 1] || mine[i + 1].group)) mine.splice(i, 1);
-    // The new menu (new-menu.js, ?new=1): nine areas, each opening its first tab. Off, the list above is drawn as before.
-    const newMenu = window.NEWMENU?.on?.();
-    const nowArea = newMenu ? window.NEWMENU.areaOf(state.route)?.id : null;
+    // The menu (new-menu.js): nine areas, each opening its first tab. The old list of twenty screens went with the old design (2026-12-24).
+    const nowArea = window.NEWMENU.areaOf(state.route)?.id;
     const areaItem = (n) => {
       const current = nowArea === n.id ? 'aria-current="page"' : "";
       const healthAlerts = n.id === "pages" && (!window.ACCESS || ACCESS.can("health")) ? (window.HealthTest?.openAlerts?.() || 0) : 0;
@@ -365,19 +356,7 @@
       const tip = state.rail ? `data-tip="${esc(t(n.label))}"` : "";
       return `<button class="nav-item" data-nm-route="${n.route}" ${n.comp ? `data-nm-comp="${n.comp}"` : ""} data-area="${n.id}" ${current} ${tip} aria-label="${esc(t(n.label))}${countWords ? `, ${esc(countWords)}` : ""}">${icon(n.icon)}<span class="label">${t(n.label)}</span>${badge}</button>`;
     };
-    const items = newMenu ? window.NEWMENU.sideItems(BUILT).map((n) => (n.group ? `<div class="nav-group">${t(n.group)}</div>` : areaItem(n))).join("") : mine.map((n) => {
-      if (n.group) return `<div class="nav-group">${t(n.group)}</div>`;
-      const current = state.route === n.id ? 'aria-current="page"' : "";
-      const healthAlerts = n.id === "health" ? (window.HealthTest?.openAlerts?.() || 0) : 0;
-      // The count says what it counts: the button's own name carries the words ("Today, 6 to do"), the number is only seen.
-      const countN = n.id === "today" && urgent ? urgent : healthAlerts;
-      const countWords = !countN ? "" : t(n.id === "today" ? "{n} to do" : "{n} to fix").replace("{n}", num(countN));
-      const badge = countN ? `<span class="count" aria-hidden="true">${num(countN)}</span>` : "";
-      // Not built yet: it says so before anyone clicks, and there's nothing to click.
-      if (!BUILT.has(n.id)) return `<span class="nav-item nav-soon" role="link" aria-disabled="true" ${state.rail ? `data-tip="${esc(t(n.label))} · ${t("Soon")}"` : ""} aria-label="${esc(t(n.label))}: ${t("Not built yet")}">${n.logo ? logo(n.logo) : icon(n.icon)}<span class="label">${t(n.label)}</span><span class="soon-tag">${t("Soon")}</span></span>`;
-      const tip = state.rail ? `data-tip="${esc(t(n.label))}"` : "";
-      return `<button class="nav-item" data-go="${n.id}" ${current} ${tip} aria-label="${esc(t(n.label))}${countWords ? `, ${esc(countWords)}` : ""}">${n.logo ? logo(n.logo) : icon(n.icon)}<span class="label">${t(n.label)}</span>${badge}</button>`;
-    }).join("");
+    const items = window.NEWMENU.sideItems(BUILT).map((n) => (n.group ? `<div class="nav-group">${t(n.group)}</div>` : areaItem(n))).join("");
     setHTML($("#sidebar"), `
       <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 9.5 10.5l4.5 3.5 6-8"/></svg></span><span class="brand-name">Command Center</span></div>
       <div class="side-top">

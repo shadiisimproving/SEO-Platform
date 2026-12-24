@@ -1,33 +1,19 @@
 /* The new side menu (owner, 2026-11-24: "Yes, build it"). Twenty items become nine areas, and a screen that moved lives
    as a tab of its area: nothing is deleted. Plan: ~/.claude/plans/plan-seo-command-center-full-ui-ux-redesign-2026-11-24.md.
 
-   Switch: on by default since 2026-11-26 (owner: "i like it deploy all places"). ?new=0 or the account menu's "Use the old design"
-   turns it off in this browser (localStorage seocc-newmenu = "0"), ?new=1 back on. Off, the app is exactly as before.
-   On, html[data-newmenu] is set, the side menu lists the areas, and a row of area tabs sits under the screen's head.
+   The only design since 2026-12-24 (owner: remove the old design). It came on by default on 2026-11-26 with a way back
+   (?new=0, ?brand=0 and four other looks, an item in the account menu); none of those change anything now, and what a
+   browser kept from them (localStorage seocc-newmenu, seocc-brand) is forgotten. html[data-newmenu] and
+   html[data-brand="ocean"] are always set: the side menu lists the areas, and a row of area tabs sits under the screen's head.
 
    A tab is a route (a screen of window.SCREENS or the shell's own) or a Competitors tab (comp): Keyword check and AI Overview
    watch moved to Keywords, Link gaps to Links. The Competitors screen hides those three from its own tab row (competitors.js).
    Addresses don't change, so old links, bookmarks, bell notifications and task links still open the same screen. */
 (() => {
-  const KEY = "seocc-newmenu";
-  try {
-    const q = new URLSearchParams(location.search).get("new");
-    if (q === "1") localStorage.setItem(KEY, "1");
-    if (q === "0") localStorage.setItem(KEY, "0");
-  } catch (err) { /* private mode: the switch only lasts for this page */ }
-  // Looks: ?brand=ocean (look-ocean.css, the pick) or navy|midnight|graphite|ink (brand-looks.css, compared earlier), ?brand=0 back to Clear.
-  try {
-    const b = new URLSearchParams(location.search).get("brand");
-    if (["navy", "midnight", "graphite", "ink", "ocean"].includes(b)) localStorage.setItem("seocc-brand", b);
-    if (b === "0") localStorage.setItem("seocc-brand", "0");
-    // Ocean (look-ocean.css, picked 2026-11-26) comes with the new menu unless ?brand=0 asked for Clear.
-    const kept = localStorage.getItem("seocc-brand");
-    const menuOn = localStorage.getItem(KEY) !== "0";
-    const look = kept && kept !== "0" ? kept : (menuOn && kept !== "0" ? "ocean" : null);
-    if (look) document.documentElement.dataset.brand = look;
-  } catch (err) { /* private mode */ }
-  const on = () => { try { return new URLSearchParams(location.search).get("new") === "1" || localStorage.getItem(KEY) !== "0"; } catch { return true; } };
-  if (on()) document.documentElement.dataset.newmenu = "1";
+  try { localStorage.removeItem("seocc-newmenu"); localStorage.removeItem("seocc-brand"); } catch (err) { /* private mode: nothing was kept */ }
+  document.documentElement.dataset.brand = "ocean"; // look-ocean.css
+  document.documentElement.dataset.newmenu = "1";
+  const on = () => true; // kept for the screens that ask (window.NEWMENU.on)
 
   /* label, route, and for a tab that is a part of another screen its id there (a Competitors tab, or an AI search tab).
      The owner's menu of 2026-12-24: 32 tabs became 19 screens. An area that is one screen has one tab, so no tab row.
@@ -152,7 +138,6 @@
   /* An address that moved (LAND): the address bar is put right before the shell reads it, so Back never lands on it again. */
   let jumpTo = null;
   function landed() {
-    if (!on()) return;
     const m = /^#([a-z-]+)([/?].*)?$/.exec(location.hash || "");
     if (!m) return;
     // #competitors with no tab named is the Competitors screen itself, never the tab of it last opened from Keywords, Links or AI search.
@@ -182,13 +167,11 @@
     setTimeout(look, 0);
   }
   /* The same for a link or button inside the app that still names the old screen (data-go, ⌘K, a "See all"): its page
-     function opens the screen that holds it now. With the menu off, the old screen draws as it always did. */
+     function opens the screen that holds it now. */
   Object.entries(LAND).forEach(([from, to]) => {
     const screen = window.SCREENS?.[from];
     if (!screen?.page) return;
-    const own = screen.page;
     screen.page = function landedPage(...args) {
-      if (!on()) return own.apply(this, args);
       const UI = window.UI;
       UI.state.route = to;
       if (from === "conversions") jumpTo = "tl-leads";
@@ -203,7 +186,7 @@
 
   /* The area's tabs, under the screen's head. One tab only: no row. */
   function decorate(page, route, built) {
-    if (!on() || !page) return;
+    if (!page) return;
     jump();
     const found = tabOf(route, subOf(route));
     if (!found) return;
@@ -236,7 +219,7 @@
 
   document.addEventListener("click", (e) => {
     const b = e.target.closest?.("[data-nm-route]");
-    if (!b || !on()) return;
+    if (!b) return;
     e.preventDefault();
     e.stopPropagation();
     // simplify T1: the red count on Pages counts Site health problems, so a click on the count opens Site health.
@@ -249,23 +232,6 @@
   window.FR = window.FR || {};
   Object.entries({ Dashboard: "Tableau de bord", Results: "Résultats", Market: "Marché", Team: "Équipe", Traffic: "Trafic", Search: "Recherche", Links: "Liens", Work: "Travail", Leads: "Demandes", "Check any keyword": "Vérifier un mot-clé", "{n} to fix in Site health": "{n} à corriger dans Santé du site", "Open Site health": "Ouvrir Santé du site", "What AI says": "Ce que dit l'IA", "Assistants": "Assistants", "Page types": "Types de pages", "Landing pages": "Pages d'arrivée", "Cited pages": "Pages citées", "Questions to win": "Questions à gagner", "Google AI report": "Rapport IA de Google", "Queries & pages": "Requêtes et pages", "Traffic and leads": "Trafic et demandes", "Content tracker": "Suivi des contenus", "AI Overviews": "Aperçus IA", "AI visits": "Visites IA", "Tasks, notes and resources": "Tâches, notes et ressources", "Back to positions": "Retour aux positions", Positions: "Positions", Tasks: "Tâches", Notes: "Notes", Resources: "Ressources" })
     .forEach(([k, v]) => { if (!(k in window.FR)) window.FR[k] = v; });
-
-  /* The way back (owner, 2026-11-26: "we will have option to return to the old design"): one item in the account menu
-     switches the new menu and the new look together, kept in this browser, and the page draws again. */
-  const designOn = () => on() && document.documentElement.dataset.brand === "ocean";
-  document.addEventListener("click", (e) => {
-    const b = e.target.closest?.("[data-design]");
-    if (!b) return;
-    try {
-      if (b.dataset.design === "old") { localStorage.setItem(KEY, "0"); localStorage.setItem("seocc-brand", "0"); }
-      else { localStorage.setItem(KEY, "1"); localStorage.setItem("seocc-brand", "ocean"); }
-    } catch { /* private mode: nothing to keep */ }
-    const url = new URL(location.href);
-    url.searchParams.delete("new"); url.searchParams.delete("brand");
-    // Same address: only the hash would move, so the page wouldn't load again by itself.
-    if (url.toString() === location.href) location.reload(); else location.replace(url.toString());
-  });
-  Object.entries({ "Use the old design": "Revenir à l'ancien design", "Use the new design": "Passer au nouveau design" }).forEach(([k, v]) => { if (!(k in window.FR)) window.FR[k] = v; });
 
   /* A reload keeps the Settings tab (#settings?tab=team). Settings keeps its tab to itself (settings-live.js), so the tab is
      read from the screen and opened the way the app's own "Open Settings" links do: a click that names it. */
@@ -286,10 +252,9 @@
   /* The name a screen goes by in the new menu: its tab's name ("Leads", "Queries & pages"), for the browser title and ⌘K
      (expert test 2026-12-05: tab "Leads" but title "Conversions"). Null when the menu is off or the route is no plain tab. */
   const tabName = (route) => {
-    if (!on()) return null;
     for (const a of AREAS) for (const [label, r, c] of [...(a.tabs || []), ...(a.inside || [])]) if (r === route && !c && label !== "Dashboard") return label;
     return null;
   };
 
-  window.NEWMENU = { on, designOn, AREAS, MOVED, LAND, areaOf, sideItems, decorate, open, tabList, tabName, isMoved: (id) => MOVED.has(id) };
+  window.NEWMENU = { on, AREAS, MOVED, LAND, areaOf, sideItems, decorate, open, tabList, tabName, isMoved: (id) => MOVED.has(id) };
 })();

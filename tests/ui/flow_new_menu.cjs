@@ -1,11 +1,11 @@
-/* The new side menu (new-menu.js, ?new=1): nine areas, area tabs, the three Competitors tabs that moved, old addresses,
-   and the switch off leaving the old menu exactly as it was.
+/* The side menu (new-menu.js): nine areas, area tabs, the three Competitors tabs that moved, old addresses, and the old
+   design gone for good (2026-12-24): ?new=0, ?brand=0 or another look, and what a browser kept from them change nothing.
    Run against tests/ui/app_server.py: BASE=http://127.0.0.1:8331 node tests/ui/flow_new_menu.cjs */
 const assert = require("assert");
 const { open } = require("./pw.cjs");
 const BASE = process.env.BASE || "http://127.0.0.1:8210";
 (async () => {
-  const { browser, page } = await open({ url: `${BASE}/?new=1&simple=1` });
+  const { browser, page } = await open({ url: `${BASE}/` });
   const errs = []; page.on("pageerror", (e) => errs.push(e.message));
   await page.waitForSelector('#sidebar [data-area="today"]');
   const lit = () => page.$eval("#sidebar [aria-current=page]", (e) => e.dataset.area).catch(() => null);
@@ -74,37 +74,46 @@ const BASE = process.env.BASE || "http://127.0.0.1:8210";
   // An old address opens in its new area.
   await page.goto(`${BASE}/#health/links`); await page.waitForTimeout(2000);
   assert.strictEqual(await lit(), "pages");
-  // The new look (Cobalt, data-brand ocean) comes with the new menu: Today's three number cards pick the big chart, and Do these first sits beside it.
-  await page.goto(`${BASE}/?new=1&simple=1#today`); await page.waitForTimeout(3000);
-  assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.brand), "ocean");
-  assert.ok((await page.$$eval(".cb-kpi", (e) => e.length)) >= 3, "the number cards");
+  // The look (Cobalt, data-brand ocean) is the only one: Today's number cards pick the big chart, and Do these first sits beside it.
+  const design = () => page.evaluate(() => ({ menu: document.documentElement.dataset.newmenu || "", brand: document.documentElement.dataset.brand || "", areas: document.querySelectorAll("#sidebar .nav-item[data-area]").length, oldItems: document.querySelectorAll("#sidebar .nav-item[data-go]").length, cards: document.querySelectorAll(".cb-kpi").length, kept: [localStorage.getItem("seocc-newmenu"), localStorage.getItem("seocc-brand")] }));
+  const isNew = async (why) => {
+    const d = await design();
+    assert.strictEqual(d.menu, "1", `${why}: the menu`); assert.strictEqual(d.brand, "ocean", `${why}: the look`);
+    assert.strictEqual(d.areas, 9, `${why}: nine areas`); assert.strictEqual(d.oldItems, 0, `${why}: no old menu item`);
+    assert.ok(d.cards >= 3, `${why}: Today's number cards`); assert.deepStrictEqual(d.kept, [null, null], `${why}: nothing kept in the browser`);
+  };
+  await page.goto(`${BASE}/#today`); await page.waitForSelector(".cb-kpi"); await page.waitForTimeout(1500);
+  await isNew("the default");
   assert.ok(await page.$("#cb-hero .cb-plot svg rect"), "the big chart has bars");
   assert.ok(await page.$("#cb-todo"), "Do these first is drawn");
   await page.click('[data-cb-metric="visits"]'); await page.waitForTimeout(300);
   assert.match(await page.$eval("#cb-hero h2", (e) => e.textContent), /Visits/);
   assert.strictEqual(await page.$eval('[data-cb-metric="visits"]', (e) => e.getAttribute("aria-pressed")), "true");
-  // ?brand=0: the old look and the old Today layout.
-  await page.goto(`${BASE}/?new=1&brand=0&simple=1#today`); await page.waitForTimeout(2500);
-  assert.strictEqual(await page.$$eval(".cb-kpi", (e) => e.length), 0);
-  await page.goto(`${BASE}/?brand=ocean`); await page.waitForTimeout(500);
-  // The way back: the account menu switches to the old design and back, and it stays after a reload.
-  await page.goto(`${BASE}/?new=1&brand=ocean&simple=1#today`); await page.waitForTimeout(2500);
-  await page.click("#acct-btn"); await page.click('#popover [data-design="old"]');
-  await page.waitForLoadState("load"); await page.waitForTimeout(2500);
-  assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.newmenu || ""), "");
-  assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.brand || ""), "");
-  assert.strictEqual(await page.$$eval(".cb-kpi", (e) => e.length), 0);
-  await page.reload(); await page.waitForTimeout(2500);
-  assert.strictEqual(await page.$$eval(".cb-kpi", (e) => e.length), 0, "the old design stays after a reload");
-  await page.click("#acct-btn"); await page.click('#popover [data-design="new"]');
-  await page.waitForLoadState("load"); await page.waitForTimeout(3000);
-  assert.strictEqual(await page.evaluate(() => document.documentElement.dataset.brand), "ocean");
-  assert.ok((await page.$$eval(".cb-kpi", (e) => e.length)) >= 3, "the new design is back");
-  // Switched off: the old menu, all seven Competitors tabs, no area tabs.
-  await page.goto(`${BASE}/?new=0&simple=1#competitors/summary?site=site-one.example`); await page.waitForTimeout(2500);
-  assert.strictEqual(await page.$$eval("#sidebar .nav-item[data-area]", (e) => e.length), 0);
-  assert.strictEqual(await page.$$eval(".area-tabs", (e) => e.length), 0);
-  assert.strictEqual((await page.$$eval(".comp-tabs .page-tab, .comp-tabs .tab", (els) => els.length)), 7);
+  // The old switches are dead: each address that used to turn the old design or another look on opens the same app.
+  for (const q of ["new=0", "brand=0", "new=0&brand=0", "brand=navy", "brand=midnight", "brand=graphite", "brand=ink", "new=1&brand=ocean"]) {
+    await page.goto("about:blank"); await page.goto(`${BASE}/?${q}#today`); await page.waitForSelector(".cb-kpi"); await page.waitForTimeout(600);
+    await isNew(`?${q}`);
+  }
+  // What a browser kept from the old switch is forgotten on the next load, and changes nothing.
+  await page.evaluate(() => { localStorage.setItem("seocc-newmenu", "0"); localStorage.setItem("seocc-brand", "0"); });
+  await page.reload(); await page.waitForSelector(".cb-kpi"); await page.waitForTimeout(600);
+  await isNew("seocc-newmenu = 0 and seocc-brand = 0 kept");
+  await page.evaluate(() => { localStorage.setItem("seocc-brand", "navy"); });
+  await page.reload(); await page.waitForSelector(".cb-kpi"); await page.waitForTimeout(600);
+  await isNew("seocc-brand = navy kept");
+  // The account menu has no way back and no dark mode: Settings, the language, and nothing about the design.
+  await page.click("#acct-btn"); await page.waitForSelector("#popover.acct-menu");
+  assert.strictEqual(await page.$$eval("#popover [data-design], #popover [data-mock=theme]", (e) => e.length), 0, "no design or theme item in the account menu");
+  assert.ok(await page.$('#popover [data-go="settings"]'), "Settings is in the account menu");
+  assert.ok(await page.$('#popover [data-mock="lang"]'), "the language is in the account menu");
+  assert.doesNotMatch(await page.$eval("#popover", (e) => e.textContent), /old design|new design|Dark|Light/i);
+  await page.keyboard.press("Escape");
+  // The old looks' stylesheet is gone with them.
+  assert.strictEqual(await page.$$eval('link[href*="brand-looks"]', (e) => e.length), 0, "brand-looks.css is not loaded");
+  // Competitors keeps no tab row of its own, whatever the address asks.
+  await page.goto(`${BASE}/?new=0#competitors/summary?site=site-one.example`); await page.waitForTimeout(2500);
+  assert.strictEqual(await page.$$eval("#sidebar .nav-item[data-area]", (e) => e.length), 9);
+  assert.strictEqual((await page.$$eval(".comp-tabs .page-tab, .comp-tabs .tab", (els) => els.length)), 0);
   assert.deepStrictEqual(errs, []);
   console.log("flow_new_menu: all checks passed");
   await browser.close();

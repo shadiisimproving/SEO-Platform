@@ -35,20 +35,6 @@
     if (states.includes("failing")) return t("Google stopped answering. See Settings.");
     return t("Connect Google to see leads, visits and clicks.");
   }
-  /* What a box says when it has no number: the source's real state, in Channels' words. */
-  function stateWord(source, name) {
-    if (source === "waiting") return t("Connected. Waiting for data");
-    if (source === "failing") return `${name}: ${t("stopped working")}`;
-    if (source === "not_used") return `${name}: ${t("not used")}`;
-    if (source === "ok") return t("No data in this period");
-    return `${name}: ${t("not connected")}`;
-  }
-  function needsYou(count) {
-    const fr = UI().state.lang === "fr";
-    if (!count) return fr ? "Rien à traiter aujourd'hui." : "Nothing needs you today.";
-    if (fr) return `${num(count)} ${count === 1 ? "point" : "points"} à traiter aujourd'hui.`;
-    return `${num(count)} ${count === 1 ? "thing needs" : "things need"} you today.`;
-  }
 
   // ---- three numbers ------------------------------------------------------------------------------
   const pill = (value, unit, withWord = true) => {
@@ -57,91 +43,8 @@
     const better = value > 0;
     return `<span class="${better ? "good" : "crit"} d-pill">${icon(better ? "arrow-up" : "arrow-down")}${better ? "+" : "−"}${num(Math.abs(value))}${unit}${withWord ? ` ${t(better ? "better" : "worse")}` : ""}</span>`;
   };
-  /* Each number has its own graph, so three different scales never share an axis. This period is solid, the one before is dashed and grey. */
-  function graph(key, label, points) {
-    if (!points?.length || !window.LV?.lineChart || !points.some((p) => p.now !== null)) return "";
-    const days = points.map((p) => p.day);
-    // Leads are too few per day to read as a line of 0s and 1s, so they build up: above the dashed line means ahead of the period before.
-    const building = key === "leads";
-    const values = (field) => {
-      let running = 0;
-      return Object.fromEntries(points.map((p) => { if (p[field] === null) return [p.day, null]; running += p[field]; return [p.day, building ? running : p[field]]; }));
-    };
-    const series = [{ name: "This period", color: "var(--ch-1)", values: values("now") }];
-    if (points.some((p) => p.was !== null)) series.push({ name: "Period before", color: "var(--muted)", values: values("was"), dash: true });
-    return window.LV.lineChart(`today-${key}`, days, series, { legend: false });
-  }
   /* A link to another screen keeps the site picked here; the period goes along by itself (the app's one range). */
   const withSite = (href, host = allSites() ? null : UI().siteHostPicked?.()) => (host && !href.includes("?") ? `${href}?site=${encodeURIComponent(host)}` : href);
-  /* "vs 28 before": the period before's own total, from the graph's days, only when it gives the server's change. */
-  function beforeWords(data) {
-    const points = data.points || [], was = points.filter((p) => p.was !== null && p.was !== undefined);
-    if (data.change === null || typeof data.value !== "number" || !points.length || was.length !== points.length) return "";
-    const before = was.reduce((sum, p) => sum + p.was, 0);
-    return data.value - before === data.change ? `<span class="muted">${esc(t("{n} in the period before").replace("{n}", num(before)))}</span>` : "";
-  }
-  function figure(key, label, href, data, unit, emptyWord) {
-    // The change can cover fewer sites than the sum (one has too little data before): said under it (final review N3).
-    const fewer = data.change !== null && data.compared && data.compared < data.sites;
-    const covers = fewer ? `<span class="muted">${esc(t("Change on {n} of {m} sites").replace("{n}", num(data.compared)).replace("{m}", num(data.sites)))}</span>`
-      : data.sites && data.sites < data.of ? `<span class="muted">${num(data.sites)} ${t("of")} ${num(data.of)} ${t("sites")}</span>` : "";
-    let fig = esc(data.value === null ? "—" : num(data.value)), note;
-    if (data.state === "not_set_up") { fig = `<span class="today-fig-word">${t("Not set up")}</span>`; note = `<span class="muted">${t("Mark forms as GA4 key events")}</span>`; }
-    else if (data.value === null) note = `<span class="muted">${data.source ? esc(stateWord(data.source, key === "clicks" ? "Search Console" : "GA4")) : t(emptyWord)}</span>`;
-    else note = `${data.change === null ? `<span class="muted">${t("No earlier period")}</span>` : pill(data.change, unit, false)}${key === "leads" ? beforeWords(data) : ""}${covers}`;
-    // Leads build up day by day, so the graph says so under it: a dashed line climbing faster is the period before, not a fall.
-    const cap = key === "leads" && data.state !== "not_set_up" && data.points?.some((p) => p.now !== null) ? `<p class="small muted today-graph-cap">${t("Running total, day by day. Dashed: the period before.")}</p>` : "";
-    return `<section class="tile today-num"><a class="today-num-link" href="${withSite(href)}"><div class="lab">${t(label)}</div><div class="fig">${fig}</div></a><div class="delta">${note}</div>${data.state === "not_set_up" ? "" : graph(key, label, data.points)}${cap}</section>`;
-  }
-  /* The simpler screens (UI.simple()): one number card each, through UI.card, with a tall graph of its own (owner, 2026-11-05)
-     but no axis numbers and no "Show as a table": the screen each card opens has the full chart and its table. The dates
-     and the comparison are in the head's date line, so the caption under the cards goes when the real app sends them. */
-  const shiftDay = (iso, by) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + by); return d.toISOString().slice(0, 10); };
-  function simpleCard(key, label, href, data, unit, emptyWord, dates = "", full = "") {
-    const points = data.points || [];
-    let spark = null;
-    if (data.state !== "not_set_up" && points.some((p) => p.now !== null)) {
-      const run = (field) => { let sum = 0; return points.map((p) => { if (p[field] === null || p[field] === undefined) return null; sum += p[field]; return key === "leads" ? sum : p[field]; }); };
-      spark = { now: run("now"), days: points.map((p) => p.day) };
-      if (points.some((p) => p.was !== null && p.was !== undefined)) spark.before = run("was");
-      // Unusual days (a burst of visits) get a dot on their line: this period's by its day, the period before's by its place.
-      const odd = data.unusual;
-      if (odd?.days?.length) spark.marks = points.map((p) => odd.days.includes(p.day));
-      if (odd?.days_before?.length && data.compareFrom) spark.marksBefore = points.map((_, i) => odd.days_before.includes(shiftDay(data.compareFrom, i)));
-    }
-    const fewer = data.change !== null && data.change !== undefined && data.compared && data.compared < data.sites;
-    const covers = fewer ? t("Change on {n} of {m} sites").replace("{n}", num(data.compared)).replace("{m}", num(data.sites))
-      : data.sites && data.sites < data.of ? `${num(data.sites)} ${t("of")} ${num(data.of)} ${t("sites")}` : "";
-    let value = data.value, sub = null;
-    if (data.state === "not_set_up") { value = `<span class="today-fig-word">${t("Not set up")}</span>`; sub = esc(t("Mark forms as GA4 key events")); }
-    else if (data.value === null) sub = esc(data.source ? stateWord(data.source, key === "clicks" ? "Search Console" : "GA4") : t(emptyWord));
-    else if (data.change === null) sub = esc(t(data.blank ? "Counting changed" : data.note === "little_before" ? "Too little data before" : "No earlier period"));
-    else if (covers) sub = esc(covers);
-    // Each card's own days when the sources end on different days (GA4 runs ahead of Search Console): said under it.
-    if (dates && data.value !== null && data.state !== "not_set_up") sub = sub ? `${sub} · ${esc(dates)}` : esc(dates);
-    let change = data.value === null || data.change === null || data.state === "not_set_up" ? null : { value: data.change, unit };
-    // "before → now" under the figure: the period before's total from the graph's own days, only when it gives the server's change.
-    const was = points.filter((p) => p.was !== null && p.was !== undefined);
-    if (change && was.length === points.length && typeof data.value === "number") {
-      const before = was.reduce((sum, p) => sum + p.was, 0);
-      const same = unit ? before > 0 && Math.round(((data.value - before) / before) * 100) === data.change : data.value - before === data.change;
-      if (same) change = { ...change, now: data.value, before };
-    }
-    return UI().card({ id: key, label, value, change, sub, spark, tall: true, href: withSite(href), cls: "tile today-num today-num-link", info: [full && full !== label ? `${full}.` : "", key === "leads" && spark ? "Graph: running total." : ""].filter(Boolean) });
-  }
-  function simpleNumbers(r) {
-    const w = r.window;
-    // The plain-file sample has no dates in its head, so it keeps its one line saying what the numbers cover.
-    const caption = w ? "" : `<p class="small muted today-caption"><span>${t("Last 28 days vs the 28 before")}${r.through ? ` · ${t("Data through")} ${esc(day(r.through))}` : ""}</span></p>`;
-    const split = w?.ga4 && w.from && w.ga4.to !== w.to;
-    const ga4Dates = split ? `${day(w.ga4.from)} – ${day(w.ga4.to)}` : "", gscDates = split ? `${day(w.from)} – ${day(w.to)}` : "";
-    const visits = { ...r.visits, compareFrom: w?.ga4?.compare_from || null };
-    return `<div class="tiles today-nums">
-        ${simpleCard("leads", window.GA4W.short("Leads", r.leads), "#conversions", r.leads, "", r.leads.state === "no_ga4" ? "GA4 not connected" : "No data yet", ga4Dates, window.GA4W.word("Leads", r.leads))}
-        ${simpleCard("visits", "Visits", "#channels", visits, "%", "GA4 not connected", ga4Dates)}
-        ${simpleCard("clicks", "Google clicks", "#overview", r.clicks, "%", "Search Console not connected", gscDates)}
-      </div>${caption}${ga4Notes(r)}`;
-  }
   /* What Today says about its Google Analytics numbers (ga4-words.js): lead events to pick, a change in how GA4 counts,
      too little data before, unusual days, and a property that also records another website. */
   function ga4Notes(r) {
@@ -151,67 +54,8 @@
     const hosts = window.GA4W.hostsNote(r.other_hosts);
     return said || hosts ? `<div class="ga4-notes">${hosts}${said.replace(/^<div class="ga4-notes">|<\/div>$/g, "")}</div>` : "";
   }
-  function numbers(r, range) {
-    if (UI().simple?.()) return simpleNumbers(r);
-    const w = r.window, period = w?.from && w?.to ? `${day(w.from)} – ${day(w.to)}` : "";
-    const against = !w ? "" : w.compare_unavailable === "google" ? t("No comparison: Google keeps 16 months of data.") : w.compare_unavailable ? (w.history_from ? t("No comparison: stored data starts on {day}.").replace("{day}", day(w.history_from)) : t("No earlier period stored")) : w.compare === "none" ? t("No comparison") : w.compare === "yoy" ? t("vs last year") : w.compare === "custom" && w.compare_from ? `${t("vs")} ${day(w.compare_from)} – ${day(w.compare_to)}` : t("vs period before");
-    const caption = w ? `${esc(range?.label || "")}${range?.label ? " · " : ""}${esc(period)} · ${esc(against)}` : `${t("Last 28 days vs the 28 before")}${r.through ? ` · ${t("Data through")} ${esc(day(r.through))}` : ""}`;
-    const drawn = [r.leads, r.visits, r.clicks].some((x) => x.points?.some((p) => p.now !== null));
-    const key = drawn ? `<span class="today-legend"><span><i class="today-key"></i>${t("This period")}</span><span><i class="today-key was"></i>${t("Period before")}</span></span>` : "";
-    return `<div class="tiles today-nums">
-        ${figure("leads", window.GA4W.word("Leads", r.leads), "#conversions", r.leads, "", r.leads.state === "no_ga4" ? "GA4 not connected" : "No data yet")}
-        ${figure("visits", "Visits", "#channels", r.visits, "%", "GA4 not connected")}
-        ${figure("clicks", "Google clicks", "#overview", r.clicks, "%", "Search Console not connected")}
-      </div><p class="small muted today-caption"><span>${caption}</span>${key}</p>${w?.ga4 && w.ga4.to !== w.to ? `<p class="small muted today-caption">${esc(t("Visits and leads: {a} – {b}, where Google Analytics' data ends.").replace("{a}", day(w.ga4.from)).replace("{b}", day(w.ga4.to)))}</p>` : ""}${ga4Notes(r)}`;
-  }
 
-  // ---- do these first -----------------------------------------------------------------------------
-  /* Why a row is where it is (seo/metrics/today.py _reason), so the order explains itself: an icon and a word, never colour alone. */
-  const REASONS = {
-    offline: ["globe", "Site is offline", "crit"], may_go_offline: ["clock", "Site could go offline", "crit"], losing_leads: ["arrow-down", "Losing leads", "crit"], losing_clicks: ["arrow-down", "Losing clicks", "warn"],
-    losing_link: ["link-2-off", "Lost a backlink", "warn"], data_lost: ["clock", "Data being lost", "warn"], data_stopped: ["ban", "Data stopped", "warn"],
-    site_problem: ["heart-pulse", "Site problem", "warn"], chance: ["target", "Chance to win", "info"], info: ["info", "Good to know", "info"], check: ["info", "Worth a look", "info"],
-    setup: ["settings", "Needs setting up", "warn"], data_old: ["clock", "Data is old", "warn"],
-  };
-  const reasonTag = (item) => {
-    const r = REASONS[item.reason];
-    return r ? `<span class="today-why today-why-${r[2]}">${icon(r[0])}${esc(t(r[1]))}</span>` : "";
-  };
-  /* What shows before Show all: every serious row, always, then warnings up to three rows in all, in the order given
-     (the server ranks by what is being lost: a domain or certificate about to expire comes first). */
-  function firstRows(todo) {
-    let warnLeft = Math.max(0, 3 - todo.filter((item) => item.severity === "crit").length);
-    return todo.filter((item) => item.severity === "crit" || (item.severity === "warn" && warnLeft-- > 0));
-  }
-  const severityIcon = (severity) => (severity === "crit" ? icon("octagon-alert", "crit") : severity === "warn" ? icon("triangle-alert", "warn") : icon("info", "sec"));
-  // A row's Task button shows on hover or keyboard focus with the simpler screens switch on (.row-act, table-tools.css).
-  const taskLook = () => (UI().simple?.() ? { label: "Task", cls: "btn btn-small row-act" } : { label: "Task" });
   const hostTag = (host, title = "") => (host && allSites() && !title.includes(host) ? ` <span class="small muted today-host" dir="auto">${esc(host)}</span>` : "");
-  /* The rival change behind a drop, in one short line (seo/metrics/today.py _add_rival_changes): the rival's logo, then
-     "Rival changed /abonnement/ 2 days before" with the path a button to that Page vs page (or the competitor when unpaired). */
-  function rivalLine(rival, words) {
-    if (!rival || !words) return "";
-    const [key, values] = words;
-    const said = t(key).split("{n}").join(num(values?.n ?? 0));
-    const attrs = rival.pair_id ? `data-today-pair="${esc(String(rival.pair_id))}" data-today-site="${esc(String(rival.site_id))}"` : `data-today-rival="${esc(String(rival.competitor_id))}" data-today-site="${esc(String(rival.site_id))}"`;
-    const tip = `${rival.host}${rival.path} · ${day(rival.day)}${rival.pair_id ? ` · ${t("Compare")}` : ""}`;
-    const link = `<button type="button" class="link-btn mono today-rival-path" ${attrs} data-tip="${esc(tip)}" dir="ltr">${esc(rival.path)}</button>`;
-    const [a, b = ""] = said.split("{path}");
-    return `<div class="d today-cause today-rival">${UI().siteLogo ? UI().siteLogo(rival.host, 14) : ""}<span dir="auto">${esc(a)}${link}${esc(b)}</span></div>`;
-  }
-  const todoRow = (item) => `<li data-row="${esc(item.id)}"><span>${severityIcon(item.severity)}</span>
-      <div class="what"><div class="t" dir="auto">${item.titleHtml || esc(item.title)}${hostTag(item.host, item.title)}</div>${item.reason || item.detail ? `<div class="d">${reasonTag(item)}${item.detail ? `<span dir="auto">${esc(item.detail)}</span>` : ""}${item.period ? `<span class="today-period">${esc(item.period)}</span>` : ""}</div>` : ""}${item.cause ? `<div class="d today-cause" dir="auto">${esc(item.cause)}</div>` : ""}${item.week ? `<div class="d today-cause" dir="auto">${esc(item.week)}</div>` : ""}${rivalLine(item.rival, item.rivalWords)}</div>
-      <div class="acts">${item.seenAttr ? `<button class="btn btn-small btn-ghost ack" ${item.seenAttr} aria-label="${t("Mark seen")}: ${esc(item.title)}" data-tip="${t("Hide it until something changes. Undo in the message.")}">${icon("eye")}<span>${t("Mark seen")}</span></button>` : ""}
-        ${UI().taskButton(item.find, taskLook())}${item.mainHtml}</div></li>`;
-  function todoCard(todo, checked = null) {
-    const first = firstRows(todo);
-    const shown = UI().state.attentionAll ? todo : first;
-    const more = todo.length > first.length;
-    const body = todo.length
-      ? `${shown.length ? `<ul class="rows">${shown.map(todoRow).join("")}</ul>` : ""}${more ? `<div class="row-item" style="border-bottom:0"><button class="link-btn" id="show-all">${UI().state.attentionAll ? t("Show less") : `${t("Show all")} ${num(todo.length)}`}</button></div>` : ""}`
-      : `<div class="empty today-empty"><p>${checked && !checked.anything ? t("Not checked yet") : t("Nothing needs you today.")}</p></div>`;
-    return `<section class="card"><div class="card-head"><h2>${t("Do these first")}</h2></div>${body}</section>`;
-  }
 
   // ---- my work ------------------------------------------------------------------------------------
   // With All sites picked, each task says its site: two "Error pages" tasks from two sites would look the same (2026-11-11).
@@ -235,55 +79,10 @@
         <div id="today-tasks">${tasksHtml()}</div>${count("Backlinks to follow up", vm.followUp)}${count("Renewals in 30 days", vm.renewals)}${vm.sourcesInHead ? "" : line}</section>`;
   }
 
-  // ---- going down, going up -----------------------------------------------------------------------
-  /* Search Console's average position over a week, never a rank: "avg pos 8.4 → 12.1" (daily-monitoring F8). */
-  const dec1 = (v) => (UI().dec ? UI().dec(v) : num(v));
-  const avgPos = (move) => `${t("avg pos")} ${dec1(move.was_pos ?? move.was)} → ${dec1(move.now_pos ?? move.now)}`;
-  function moveFind(move) {
-    if (move.type === "keyword") return { title: `${move.query}: ${avgPos(move)}`, host: move.host, keywords: [move.query], source: { type: "keyword", label: move.query, host: move.host, facts: [avgPos(move), "Search Console"], link: "#keywords", key: `move|keyword|${move.host}|${move.query}` } };
-    return { title: `${move.path}: ${t("Google clicks")} ${move.was} → ${move.clicks}`, host: move.host, pages: [move.path], source: { type: "alert", label: move.path, host: move.host, facts: [`${t("Google clicks")} ${move.was} → ${move.clicks}`], link: "#content", key: `move|page|${move.host}|${move.path}` } };
-  }
-  function moveRow(move, down) {
-    const task = down ? `<div class="acts">${UI().taskButton(moveFind(move), taskLook())}</div>` : "";
-    if (move.type === "keyword") {
-      const up = move.places > 0;
-      const target = move.keyword_id ? "#keywords" : "#overview";
-      return `<li><div class="what"><div class="t"><a class="today-link" href="${esc(window.KeywordLink ? window.KeywordLink.href(move.query, move.host) : target)}" data-today-keyword="${esc(move.query)}" data-today-host="${esc(move.host || "")}" data-today-keyword-id="${esc(move.keyword_id || "")}" data-today-range="7d" dir="auto">${esc(move.query)}</a>${hostTag(move.host)}</div>${down ? rivalLine(move.rival, move.words?.rival) : ""}</div>
-        <span class="chg ${up ? "good" : "crit"}">${icon(up ? "arrow-up" : "arrow-down")}${esc(avgPos(move))}</span>${task}</li>`;
-    }
-    const up = move.clicks > move.was;
-    const size = move.new || move.change === null || move.change === undefined ? t("New") : `${up ? "+" : "−"}${num(Math.abs(move.change))}%`;
-    const pageLine = `${PageLink.html(move.url || move.path, { text: move.path, host: move.host, cls: "today-link mono" })}${hostTag(move.host)}`;
-    return `<li><div class="what"><div class="t">${window.PageThumb ? window.PageThumb.row(move.url || move.path, { host: move.host, inner: pageLine, size: 36 }) : pageLine}</div><div class="d">${UI().logoOnly("Google", t("Google clicks"))} ${num(move.was)} → ${num(move.clicks)} ${t("clicks")}${monthWords(move)}</div>${down ? rivalLine(move.rival, move.words?.rival) : ""}</div>
-      <span class="chg ${up ? "good" : "crit"}">${icon(up ? "arrow-up" : "arrow-down")}${size}</span>${task}</li>`;
-  }
-  // With the switch on, "7 days" sits in each card head instead of the "Week on week" line above the pair (plan, change 4).
-  // Where the positions come from is said once in the head, not as a boxed logo on every row (owner, 2026-11-16: "this logo looks bad").
-  const moveSource = (moves) => (moves.some((m) => m.type === "keyword") ? `<span class="today-moves-src" title="${esc(t("Search Console average position"))}">${t("Search Console")}</span>` : "");
-  /* The 28-day change beside the week's, so a page up this week but down over the month says so (expert test M9). */
-  const monthWords = (move) => (move.month_change === null || move.month_change === undefined ? "" : ` · ${t("28 days")} ${move.month_change > 0 ? "+" : move.month_change < 0 ? "−" : ""}${num(Math.abs(move.month_change))}%`);
   /* The two weeks compared, said on the card: "14–20 Oct vs 7–13 Oct" (daily-monitoring F8). */
   const span = (a, b) => `${day(a)} – ${day(b)}`;
   const weeksWords = (w) => (w ? `${span(w.from, w.to)} ${t("vs")} ${span(w.before_from, w.before_to)}` : "");
-  /* Nothing moved this week, but Do these first holds longer drops: said, so "Nothing fell" never reads as all is well beside a −80%. */
-  const emptyWords = (down, drops) => (down ? (drops ? "Nothing fell this week. Longer drops are in Do these first." : "Nothing fell much this week.") : "Nothing rose much this week.");
-  const moveCard = (title, moves, down, w, drops) => `<section class="card"><div class="card-head"><h2>${t(title)}</h2>${UI().simple?.() ? `<span class="end small muted today-moves-meta">${moveSource(moves)}${moveSource(moves) ? `<span aria-hidden="true">·</span>` : ""}<span>${w ? esc(weeksWords(w)) : t("7 days")}</span></span>` : moveSource(moves) ? `<span class="end small muted today-moves-meta">${moveSource(moves)}</span>` : ""}</div>
-      ${moves.length ? `<ul class="rows">${moves.map((move) => moveRow(move, down)).join("")}</ul>` : `<div class="empty today-empty"><p>${t(emptyWords(down, drops))}</p></div>`}</section>`;
 
-  // ---- rivals -------------------------------------------------------------------------------------
-  function rivalRow(r) {
-    const find = { title: `${r.host}: ${r.label} ${r.path}`, host: r.my_host, pages: [r.my_path], rivals: [r.host], source: { type: "competitor", label: `${r.host}: ${r.label}`, host: r.my_host, facts: [r.path, `${t("Your page")} ${r.my_path}`], link: `#competitors/pairs/${r.pair_id}`, key: `change|${r.id}` } };
-    return `<li><div class="what"><div class="t"><span class="mono" dir="auto">${esc(r.host)}</span> · ${esc(r.label)} · ${PageLink.html(r.url || r.path, { text: r.path, host: r.host, cls: "mono" })}</div>
-        <div class="d">${t("Your page")} ${PageLink.html(r.my_url || r.my_path, { text: r.my_path, host: r.my_host, cls: "mono" })}${hostTag(r.my_host)}${r.when ? ` · ${esc(r.when)}` : ""}</div>${window.ChangeSummary?.slot(r) || ""}</div>
-      <div class="acts">${UI().taskButton(find, taskLook())}<button class="btn btn-small" data-today-pair="${esc(String(r.pair_id))}" data-today-site="${esc(String(r.site_id))}">${t("Compare")}</button></div></li>`;
-  }
-  function rivalCard(rivals, other, checked = null) {
-    const word = UI().state.lang === "fr" ? `${num(other)} ${other === 1 ? "autre modification" : "autres modifications"}` : `${num(other)} other ${other === 1 ? "edit" : "edits"}`;
-    const more = other ? `<div class="row-item" style="border-bottom:0"><a class="link-btn" href="#competitors">${word}</a></div>` : "";
-    const none = rivals.length ? "" : `<div class="empty today-empty"><p>${checked && !checked.rivals && !other ? t("Not checked yet") : t("No rival changes in the last 7 days.")}</p></div>`;
-    return `<section class="card"><div class="card-head"><h2>${t("Rival changes on competing pages")}</h2><span class="end small muted">${t("Last 7 days")}</span></div>
-        ${rivals.length ? `<ul class="rows">${rivals.map(rivalRow).join("")}</ul>` : ""}${none}${more}</section>`;
-  }
 
   // ---- sites --------------------------------------------------------------------------------------
   function sitesCard(sites) {
@@ -316,36 +115,18 @@
   }
   function page(vm) {
     const r = vm.results;
-    const urgent = vm.todo.filter((item) => item.severity !== "info").length;
     const hasData = r.leads.value !== null || r.visits.value !== null || r.clicks.value !== null;
-    const stopped = vm.googleStopped && r.through ? ` ${t("Google numbers stop at")} ${esc(day(r.through))}.` : "";
     // Keywords moved to the Keywords by ranking card (2026-11-20), so the pair below keeps the pages. The card itself lives on
     // the Keywords Dashboard tab since 2026-12-04 (owner: shown only on Keywords): Today keeps one line that leads to it.
     const ranks = window.RankTrends ? `<p class="today-rank-link"><button type="button" class="link-btn" data-go="keywords-dash" data-nm-route="keywords-dash">${esc(t("Keywords by ranking"))}${UI().icon("arrow-right")}</button></p>` : "";
     const pagesOnly = (mixed, pages) => (ranks ? pages || mixed.filter((m) => m.type !== "keyword") : mixed);
     const goingDown = pagesOnly(vm.goingDown, vm.pagesDown), goingUp = pagesOnly(vm.goingUp, vm.pagesUp);
-    const anyMove = goingDown.length || goingUp.length;
-    // A verdict badge and the count; the numbers are in the cards below, so they aren't said again here (2026-11-12).
-    const crit = vm.todo.filter((item) => item.severity === "crit").length;
-    // Before any number exists, "All clear" would be a false all-clear: the verdict says what's missing and the way on.
+    // Before any number exists: what's missing and the way on.
     const before = hasData ? null : firstRun(r, vm);
-    const verdict = before ? UI().status(before.sev, t(before.badge)) : crit ? UI().status("crit", `${t("Urgent")}: ${num(crit)}`) : urgent ? UI().status("warn", t("To do")) : vm.checked && !vm.checked.anything ? UI().status("info", t("Not checked yet")) : UI().status("good", t("All clear"));
-    const second = before ? (urgent ? needsYou(urgent) : t(before.line)) : `${needsYou(urgent)}${stopped}`;
     const state = hasData || before ? "" : `<p class="today-state" dir="auto">${esc(answer(r, vm.range))}</p>`;
-    const movesHtml = anyMove || hasData ? `${UI().simple?.() ? "" : `<div class="today-moves-head"><span class="small muted">${t("Week on week")}${vm.movesWindow ? ` · ${esc(weeksWords(vm.movesWindow))}` : ""}</span></div>`}<div class="today-moves">${moveCard("Going down", goingDown, true, vm.movesWindow, vm.todoDrops)}${moveCard("Going up", goingUp, false, vm.movesWindow, 0)}</div>` : "";
-    // The Ocean look (today-ocean.js) draws its own top half, then the same cards as below.
-    if (window.TodayOcean?.on()) {
-      return window.TodayOcean.page(vm, { firstAct: `${state}${before?.act ? `<p class="today-first-act">${before.act}</p>` : ""}`, notes: ga4Notes(r), goingUp, goingDown, ranks, workHtml: workCard(vm), sitesHtml: allSites() && vm.sites.length > 1 ? sitesCard(vm.sites) : "" });
-    }
-    return `<div class="today-answer"><p class="today-verdict">${verdict} <span class="today-second" dir="auto">${esc(second)}</span></p>${state}${before?.act ? `<p class="today-first-act">${before.act}</p>` : ""}</div>
-      ${vm.setupHtml || ""}
-      ${longViewHtml(vm.longView)}
-      ${numbers(r, vm.range)}
-      <div class="cols"><div>${todoCard(vm.todo, vm.checked || null)}</div><div>${workCard(vm)}</div></div>
-      ${ranks}
-      ${anyMove || hasData ? `${UI().simple?.() ? "" : `<div class="today-moves-head"><span class="small muted">${t("Week on week")}${vm.movesWindow ? ` · ${esc(weeksWords(vm.movesWindow))}` : ""}</span></div>`}<div class="today-moves">${moveCard("Going down", goingDown, true, vm.movesWindow, vm.todoDrops)}${moveCard("Going up", goingUp, false, vm.movesWindow, 0)}</div>` : ""}
-      ${vm.rivals.length || vm.otherEdits || hasData ? rivalCard(vm.rivals, vm.otherEdits, vm.checked || null) : ""}
-      ${allSites() && vm.sites.length > 1 ? sitesCard(vm.sites) : ""}`;
+    // today-ocean.js draws the page: its own top half, then the cards handed to it here. The layout this file used to draw
+    // went with the old design (2026-12-24).
+    return window.TodayOcean.page(vm, { firstAct: `${state}${before?.act ? `<p class="today-first-act">${before.act}</p>` : ""}`, notes: ga4Notes(r), goingUp, goingDown, ranks, workHtml: workCard(vm), sitesHtml: allSites() && vm.sites.length > 1 ? sitesCard(vm.sites) : "" });
   }
 
   /* The simpler head's parts for Today (today-live.js hands them to UI.head): the sources as one chip that opens Settings
