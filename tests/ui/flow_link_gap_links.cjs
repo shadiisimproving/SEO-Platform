@@ -31,8 +31,8 @@ fs.writeFileSync(FILE, "﻿" + [
 
   // Upload, as the owner does: the Upload links button beside Add a domain. The Sources bar is gone.
   check("the Sources bar is gone", (await page.locator("#cg-sources-fold").count()) === 0);
-  check("Upload links sits beside Add a domain", (await page.locator(".cg-picktools #cg-upload + [data-cg-add-domain]").count()) === 1);
-  await page.click("#cg-upload");
+  check("Upload links sits beside Add a domain", (await page.locator("#cg-upload-head").count()) === 1 && (await page.locator("#cg-add-domain-head").count()) === 1); // in the head bar in the new design
+  await page.click("#cg-upload-head");
   await page.waitForSelector("#cg-up-file");
   check("the upload window says which competitors have a file", (await page.locator("#cg-up-who option").allTextContents()).every((o) => / · /.test(o)));
   const who = await page.locator("#cg-up-who option").evaluateAll((opts) => opts.find((o) => o.textContent.trim().startsWith("rival-one.example "))?.value);
@@ -108,6 +108,7 @@ fs.writeFileSync(FILE, "﻿" + [
   await page.click('[data-cg-sort="authority"]'); await page.waitForTimeout(300);
 
   // Filtering by Page Authority.
+  await page.click("#cg-filters"); await page.waitForSelector("#cg-pa", { timeout: 8000 }); // the filters sit in the Filter box in the new design
   await page.selectOption("#cg-pa", "40"); await page.waitForTimeout(400);
   const strong = await order();
   check("Page Authority 40 or more keeps only domains with such a link", strong.join() === "coffee-review.example", strong.join(", "));

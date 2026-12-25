@@ -28,7 +28,7 @@ const settle = (page, ms = 700) => page.waitForTimeout(ms);
     await page.fill("#password", "demo-password-1");
     await page.click("#go");
   }
-  await page.waitForSelector("[data-go]");
+  await page.waitForSelector("#sidebar .nav-item[data-area]");
   const oneId = await page.evaluate((h) => window.SITES.find((s) => s.host === h)?.id, ONE.host);
 
   const allCited = SITES.reduce((n, x) => n + x.citations, 0);

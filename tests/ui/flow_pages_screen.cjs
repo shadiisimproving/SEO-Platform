@@ -1,9 +1,9 @@
 // By hand: the Pages screen. Every page of my site with what's linked to it, and one page with everything we know.
-// Made-up demo world only.
+// On the app's real default (the menu of 2026-12-24, the ocean look, the simpler screens). Made-up demo world only.
 //   DB_NAME_TEST=test_pagesflow_test .venv/bin/python tests/ui/app_server.py --port 8284 --login
 // Usage: node tests/ui/flow_pages_screen.cjs [base url] [folder for screenshots]
 const fs = require("fs");
-const { open, menu } = require("./pw.cjs");
+const { open, nav } = require("./pw.cjs");
 const base = process.argv[2] || "http://127.0.0.1:8284/";
 const shots = process.argv[3] || "var/ui-pages-screen";
 fs.mkdirSync(shots, { recursive: true });
@@ -47,9 +47,10 @@ const check = (name, ok, extra = "") => { results.push(ok); console.log(`${ok ? 
   await settle(2500);
   await page.goto(`${base}?p=1#today?site=site-one.example`);
   await settle(1500);
-  await page.locator('#sidebar [data-go="pages"], #sidebar a[href*="pages"]').first().click();
+  // The menu of 2026-12-24: the Pages area opens on its Dashboard, and the list is its Pages tab.
+  await nav(page, "pages");
   await page.waitForSelector("#pg-table tbody tr");
-  check("Pages is in the side menu and opens the list", (await page.locator("h1").innerText()).includes("Pages"));
+  check("Pages is a tab of the Pages area and opens the list", (await page.locator("h1").innerText()).includes("Pages") && (await page.getAttribute("#sidebar [aria-current=page]", "data-area")) === "pages" && (await page.getAttribute('.area-tabs [data-nm-route="pages"]', "aria-current")) === "page");
   const rows = await page.locator("#pg-table tbody tr").count();
   check("one row per page", rows >= 5, `${rows} rows`);
   check("most clicks first", (await page.locator("#pg-table tbody tr").first().locator(".second").innerText()).includes("/abonnement"));
@@ -66,18 +67,18 @@ const check = (name, ok, extra = "") => { results.push(ok); console.log(`${ok ? 
   await page.waitForFunction((n) => document.querySelectorAll("#pg-table tbody tr .pthumb-none").length === n, rows);
   check("a broken picture gives way to the site's icon", true);
 
-  await page.locator('[data-pg-filter="clicks"]').click();
+  await page.locator('.pg-counts [data-pg-filter="clicks"]').click();
   await settle(300);
   const withClicks = await page.locator("#pg-table tbody tr").count();
   check("Get clicks keeps only pages with clicks", withClicks > 0 && withClicks < rows, `${withClicks}`);
-  await page.locator('[data-pg-filter="noclicks"]').click();
+  await page.locator('.pg-counts [data-pg-filter="noclicks"]').click();
   await settle(300);
   check("No clicks keeps the rest", (await page.locator("#pg-table tbody tr").count()) === rows - withClicks);
-  await page.locator('[data-pg-filter="links"]').click();
+  await page.locator('.pg-counts [data-pg-filter="links"]').click();
   await settle(300);
   check("Have backlinks keeps pages with links", (await page.locator("#pg-table tbody tr").count()) >= 1);
   check("Export is in the top bar", (await page.locator("header button, .topbar button").filter({ hasText: "Export" }).count()) >= 1);
-  await page.locator('[data-pg-filter=""]').click();
+  await page.locator('.pg-counts [data-pg-filter=""]').click();
   await page.locator(".tp-search input, input[type=search]").first().fill("brew");
   await settle(400);
   check("search narrows the list", (await page.locator("#pg-table tbody tr").count()) === 1);
@@ -136,21 +137,18 @@ const check = (name, ok, extra = "") => { results.push(ok); console.log(`${ok ? 
   check("All pages goes to the list", true);
 
   // A Content row opens its page here.
-  await page.goto(`${base}?p=3#content?site=site-one.example`);
+  await page.goto(`${base}?p=3&simple=0#content?site=site-one.example`); // the fuller Content: its rows open the page here
   await page.waitForSelector("[data-pg-goto]");
   await page.locator("[data-pg-goto]").first().locator("td").nth(2).click();
   await page.waitForSelector("#pg-tab-search");
   check("a Content row opens the page on Pages", page.url().includes("#pages") && page.url().includes("page=https://site-one.example/"));
 
-  // Phone and dark.
+  // A phone (dark mode was removed on 2026-12-24).
   await page.setViewportSize({ width: 390, height: 844 });
   await settle(400);
   check("no sideways scroll on a phone", !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
   await page.screenshot({ path: `${shots}/list-phone.png`, fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await menu(page, "theme");
-  await settle(500);
-  await page.screenshot({ path: `${shots}/list-dark.png` });
 
   check("no page errors", !problems.filter((p) => !p.includes("auth/me") && !/ERR_NAME_NOT_RESOLVED|Failed to load resource/.test(p)).length, problems.join(" | "));
   await browser.close();

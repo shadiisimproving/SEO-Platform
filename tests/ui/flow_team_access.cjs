@@ -3,7 +3,7 @@
 // Needs a fresh server with a login and several own sites:
 //   DB_POOL_SIZE=2 DB_MAX_OVERFLOW=6 DB_NAME_TEST=test_team_ui_test .venv/bin/python tests/ui/app_server.py --login --port 8231
 // Run: node tests/ui/flow_team_access.cjs <folder for screenshots> http://127.0.0.1:8231/
-const { open, menu } = require("./pw.cjs");
+const { open } = require("./pw.cjs");
 const out = process.argv[2] || "/tmp";
 const BASE = process.argv[3] || "http://127.0.0.1:8231/";
 const fails = [];
@@ -82,8 +82,8 @@ const level = (page, key) => page.$eval(`#lv-access-form input[name="ax_${key}"]
   await page.check('#lv-access-form input[name="ax_spend"]');
   await page.click("[data-lv-access-save]"); await page.waitForSelector("#panel", { state: "detached", timeout: 8000 }); await settle(page, 600);
   const all = sites.length === 2 ? "all sites" : "2 sites";
-  // 18 since Social (2026-11-20) and Site map (2026-11-20) became sections of their own (seo/accounts/access.py SECTIONS).
-  check(await summary() === `18 sections · ${all} · can spend credits`, `the row follows the change ("${await summary()}")`);
+  // 17: the 18 of seo/accounts/access.py SECTIONS less Google Ads, which the editor leaves out while its screen is not built (2026-12-01).
+  check(await summary() === `17 sections · ${all} · can spend credits`, `the row follows the change ("${await summary()}")`);
 
   // Back to the first choice for the sign-in below, then phone width and dark mode on the open editor.
   await (await editButton()).click(); await page.waitForSelector("#lv-access-form");
@@ -105,12 +105,6 @@ const level = (page, key) => page.$eval(`#lv-access-form input[name="ax_${key}"]
   check(!overflow, "no sideways scroll in the editor at 390 px");
   await page.click("#panel [data-discard-panel]"); await settle(page, 300);
   await page.setViewportSize({ width: 1440, height: 900 }); await settle(page, 300);
-  await menu(page, "theme"); await settle(page, 400);
-  await (await editButton()).click(); await page.waitForSelector("#lv-access-form"); await settle(page, 500);
-  await page.$eval("#lv-access-form", (f) => f.scrollTop = 320); await settle(page, 200);
-  await shot(page, "09-dark-editor");
-  await page.click("#panel [data-discard-panel]"); await settle(page, 300);
-  await menu(page, "theme"); await settle(page, 300);
   check(a.problems.length === 0, `no errors on the admin's page${a.problems.length ? `: ${a.problems.slice(0, 3).join(" | ")}` : ""}`);
   await a.browser.close();
 

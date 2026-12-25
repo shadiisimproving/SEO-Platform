@@ -27,7 +27,7 @@ fs.writeFileSync(FILE, "﻿" + [
   const failed = [];
   page.on("response", (r) => { if (r.status() >= 400 && !r.url().includes("/api/auth/me")) failed.push(`${r.status()} ${r.url()}`); });
   await page.goto(BASE + "#competitors/gaps"); await page.waitForSelector("#cg-table", { timeout: 20000 }); await page.waitForTimeout(600);
-  await page.click("#cg-upload");
+  await page.click("#cg-upload-head, #cg-upload"); // the simpler screen keeps Upload links in the head
   await page.waitForSelector("#cg-up-file");
   const who = await page.locator("#cg-up-who option").evaluateAll((opts) => opts.find((o) => o.textContent.trim().startsWith("rival-one.example "))?.value);
   await page.selectOption("#cg-up-who", who);

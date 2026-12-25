@@ -1,11 +1,14 @@
 // Competitors fixes of 2026-11-10 (agent E), driven as a person would on the demo app:
 //  1. Competitors when its first call fails: what failed, and Try again that works.
-//  2. The table: search box, sortable headers, a search that survives a reload, row order kept after a tracking change.
+//  2. The competitors' cards: search box, a search that survives a reload, card order kept after a tracking change.
+//     (The sortable headers belonged to the old table, which the real app no longer draws.)
 //  3. Keyword check: an empty box in words, a repeat Check that spends nothing, Add to my keywords firing keywords:changed,
 //     Remove with Undo.
 //  4. Notes: two people on one note get Keep mine / Use theirs; a note deleted by someone else says so and keeps the words.
 //  5. The Firecrawl box follows a run on competitors/<id>/reading, never by reloading the profile.
-// Plus French, dark and 390 px screenshots of what changed. Made-up sites only.
+// Plus French and 390 px screenshots of what changed. Made-up sites only.
+// Rewritten 2026-12-24 for the real app: cards for the competitors, Keyword check by its address, no dark look.
+//   DB_NAME_TEST=test_x_test .venv/bin/python tests/ui/app_server.py --port 8285
 //   node tests/ui/flow_competitors_fixes.cjs [http://127.0.0.1:8285/] [out dir]
 const { open, menu } = require("./pw.cjs");
 const fs = require("fs");
@@ -17,7 +20,7 @@ let bad = 0;
 const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra !== "" ? `  [${typeof extra === "string" ? extra : JSON.stringify(extra)}]` : ""}`); };
 
 (async () => {
-  const { browser, page, problems } = await open({ width: 1440, height: 950 });
+  const { browser, page, problems } = await open({ width: 1700, height: 950 }); // whole cards: under 1600 px they fold to logos
   const call = (method, p, body) => page.evaluate(([m, u, b]) => fetch(u, { method: m, headers: { "content-type": "application/json" }, body: b ? JSON.stringify(b) : undefined }).then(async (r) => ({ status: r.status, ...(await r.json().catch(() => ({}))) })), [method, BASE + "api/" + p, body]);
   const settle = (ms = 1200) => page.waitForTimeout(ms);
   const until = async (test, ms = 30000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await test()) return true; await page.waitForTimeout(400); } return false; };
@@ -37,56 +40,64 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   check("1b. and offers Try again", Boolean(await page.$("#comp-load-failed [data-comp-retry]")));
   await page.screenshot({ path: OUT + "1-load-failed.png" });
   await page.click("#comp-load-failed [data-comp-retry]"); await settle(2500);
-  check("1c. Try again loads the screen", Boolean(await page.$("#cs-rivals-table")) && !(await page.$("#comp-load-failed")));
+  check("1c. Try again loads the screen", Boolean(await page.$("#cs-rivals-list .cs-card[data-cs-card]")) && !(await page.$("#comp-load-failed")));
   await page.unroute("**/api/links/sites");
 
   // ---- 2. search and sort ---------------------------------------------------------------------------------
   const listed = (await call("GET", `competitors?site_id=${site.id}`)).competitors || [];
   for (let n = listed.length; n < 11; n += 1) await call("POST", "competitors", { site_id: site.id, address: `find-me-${n}.example` }); // the search box shows past 10 rows (FIND_FROM in comp-summary.js)
-  await page.goto("about:blank"); await page.goto(BASE + `#competitors/summary?${q}`); await until(() => page.$("#cs-rivals-table"));
+  const CARDS = "#cs-rivals-list .cs-card[data-cs-card]";
+  await page.goto("about:blank"); await page.goto(BASE + `#competitors/summary?${q}`); await until(() => page.$(CARDS));
   await settle(1500);
-  const names = () => texts("#cs-rivals-table tbody tr[data-cs-row] .logo-text");
+  // The competitors' cards, without my own site's card (which has no Open and no menu).
+  const names = () => page.$$eval(CARDS, (x) => x.filter((c) => c.querySelector("[data-cs-menu]")).map((c) => c.querySelector(".cs-card-host, .cs-card-name").textContent.trim()));
   const all = await names();
-  check("2a. a search box shows with this many competitors", Boolean(await page.$("#cs-find")), all.length);
-  const cols = (await texts("#cs-rivals-table thead th:not(.tt-pick)")).length;
-  check("2b. the table keeps its columns", cols === 7, cols);
+  check("2a. a search box shows with this many competitors", Boolean(await page.$("#cs-find")) && all.length >= 11, all.length);
+  check("2b. the real app draws cards, not the old table", !(await page.$("#cs-rivals-table")));
   const target = all.find((n) => /find-me-3/.test(n)) || all[all.length - 1];
   const part = target.slice(0, 9);
   await page.fill("#cs-find", part.toUpperCase()); await settle(500);
   const found = await names();
-  check("2c. typing part of a name, any case, narrows the table", found.length >= 1 && found.length < all.length && found.every((n) => n.toLowerCase().includes(part.toLowerCase())), found);
+  check("2c. typing part of a name, any case, narrows the cards", found.length >= 1 && found.length < all.length && found.every((n) => n.toLowerCase().includes(part.toLowerCase())), found);
   check("2d. the box keeps the focus while typing", await page.evaluate(() => document.activeElement?.id === "cs-find"));
   check("2e. the search is in the address", /find=/.test(await page.evaluate(() => location.hash)), await page.evaluate(() => location.hash));
-  await page.reload(); await until(() => page.$("#cs-rivals-table")); await settle(1500);
+  await page.reload(); await until(() => page.$("#cs-find")); await settle(1500);
   check("2f. a reload keeps the search", (await page.inputValue("#cs-find").catch(() => "")).toLowerCase() === part.toLowerCase() && (await names()).length === found.length);
   await page.fill("#cs-find", "zzz-nothing"); await settle(400);
   check("2g. no match says so, with a way back", /No competitor matches/.test(await text("#cs-rivals-list")) && Boolean(await page.$("[data-cs-find-clear]")));
   await page.screenshot({ path: OUT + "2-find-none.png" });
   await page.click("[data-cs-find-clear]"); await settle(400);
-  check("2h. Show all brings every row back", (await names()).length === all.length);
-  await page.click('[data-cs-sort="name"]'); await settle(400);
-  const az = await names();
-  check("2i. the name header sorts A to Z", JSON.stringify(az) === JSON.stringify([...az].sort((a, b) => a.localeCompare(b))), az);
-  const sortState = await page.evaluate(() => { const b = document.querySelector('[data-cs-sort="name"]'); return [b.classList.contains("on"), b.closest("th").getAttribute("aria-sort")]; });
-  check("2j. and says so to screen readers", sortState[0] && sortState[1] === "ascending", sortState);
-  await page.click('[data-cs-sort="name"]'); await settle(400);
-  const za = await names();
-  check("2k. a second press sorts Z to A", JSON.stringify(za) === JSON.stringify([...az].reverse()), za);
-  // A tracking change keeps every row where it was (F12).
-  const before = await names();
-  const second = await page.$("#cs-rivals-table tbody tr[data-cs-row]:nth-child(3)"); // the second competitor: my own site's You row is first
-  const options = second ? await second.$$("[data-ct-set], .ct-switch button, [role=radio]") : [];
-  if (options.length >= 2) {
-    await options[1].click(); await settle(2500);
-    check("2l. a tracking change keeps the rows in place", JSON.stringify(await names()) === JSON.stringify(before), await names());
-  } else check("2l. a tracking switch is in the row", false, "no switch found");
-  await page.screenshot({ path: OUT + "2-sorted.png", fullPage: true });
+  check("2h. Show all brings every card back", (await names()).length === all.length);
+  // A tracking change keeps every card where it was (F12). The choices are in the card's ⋯ menu.
+  // The cards' order, by each card's own id: a card's name can change while this runs (a site's title arrives after it is read).
+  const order = () => page.$$eval(CARDS, (x) => x.map((c) => c.querySelector("[data-cs-menu]")?.dataset.csMenu).filter(Boolean));
+  const before = await order();
+  const secondId = await page.$$eval(CARDS, (x) => x.filter((c) => c.querySelector("[data-cs-menu]"))[1]?.dataset.csCard);
+  // The cards redraw while new competitors are being read, which closes the menu: open it again until the press lands.
+  const setTracking = async () => {
+    for (let i = 0; i < 6; i += 1) {
+      try {
+        if (!(await page.locator(`.cs-menu-pop [data-ct-id="${secondId}"]`).count())) await page.click(`#cs-rivals-list [data-cs-menu="${secondId}"]`, { timeout: 5000 });
+        await page.locator(`.cs-menu-pop [data-ct-id="${secondId}"][data-ct-set="pages"]`).click({ timeout: 3000 });
+        return true;
+      } catch { await page.keyboard.press("Escape"); await page.waitForTimeout(500); }
+    }
+    return false;
+  };
+  if (await setTracking()) {
+    await settle(2500);
+    await page.keyboard.press("Escape"); await settle(300);
+    const saved = (await call("GET", `competitors?site_id=${site.id}`)).competitors.find((c) => String(c.id) === String(secondId))?.tracking;
+    check("2l. a tracking change is saved and keeps the cards in place", saved === "pages" && JSON.stringify(await order()) === JSON.stringify(before), [saved, before, await order()]);
+    await call("PUT", `competitors/${secondId}/tracking`, { site_id: site.id, tracking: "on" });
+  } else check("2l. a tracking switch is in the card's menu", false, "no switch found");
+  await page.screenshot({ path: OUT + "2-cards.png", fullPage: true });
 
   // ---- 3. Keyword check ----------------------------------------------------------------------------------
   let changed = 0;
   await page.exposeFunction("__kwChanged", () => { changed += 1; });
   await page.evaluate(() => document.addEventListener("keywords:changed", () => window.__kwChanged()));
-  await page.click('[data-comp-tab="check"]'); await settle();
+  await page.evaluate((h) => { location.hash = h; }, `#competitors/check?${q}`); await until(() => page.$("[data-kc-words]")); await settle(); // Keyword check is opened from Keywords now; its address is unchanged
   await page.fill("[data-kc-words]", "   "); await page.click("[data-kc-add]"); await settle(400);
   const empty = await text("[data-kc-add-error]");
   check("3a. an empty box is said in a sentence", /Type at least one keyword/.test(empty) && !/required/.test(empty), empty);
@@ -147,13 +158,16 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   await call("POST", "app-keys/firecrawl/test");
   // As a person would: open a competitor whose box offers Firecrawl, press it, read the cost, confirm.
   // The demo internet's JavaScript-only site, which only Firecrawl can read.
+  // Pages are read for at most 10 competitors per website (the owner, 2026-12-24), and part 2 added enough to pass that:
+  // the made-up ones are switched off first, so the new one is among those read.
+  for (const c of (await call("GET", `competitors?site_id=${site.id}`)).competitors.filter((x) => /^find-me-/.test(x.host))) await call("PUT", `competitors/${c.id}/tracking`, { site_id: site.id, tracking: "off" });
   if (!(await call("GET", `competitors?site_id=${site.id}`)).competitors.some((c) => c.host === "spa-rival.example")) await call("POST", "competitors", { site_id: site.id, address: "spa-rival.example" });
   await until(async () => { const c = (await call("GET", `competitors?site_id=${site.id}`)).competitors.find((x) => x.host === "spa-rival.example"); return c && ["ok", "blocked", "failed"].includes(c.crawl?.status); }, 90000);
   const rivals = (await call("GET", `competitors?site_id=${site.id}`)).competitors.filter((c) => c.tracking !== "off").sort((a, b) => (b.host === "spa-rival.example") - (a.host === "spa-rival.example"));
   let pressed = false;
   for (const c of rivals) {
-    await page.goto("about:blank"); await page.goto(BASE + `#competitors/summary?${q}`); await until(() => page.$(`[data-cs-open="${c.id}"]`));
-    await page.click(`[data-cs-open="${c.id}"]`); await settle(1800);
+    await page.goto("about:blank"); await page.goto(BASE + `#competitors/summary?${q}`); await until(() => page.$(`#cs-rivals-list .cs-card-open[data-cs-open="${c.id}"]`));
+    await page.click(`#cs-rivals-list .cs-card-open[data-cs-open="${c.id}"]`); await settle(1800);
     // Since 2026-11-10 the first reading note says how the site is followed; Firecrawl's offer folds under it.
     await page.locator(".rd-fold").evaluateAll((folds) => folds.forEach((d) => { d.open = true; }));
     const ask = await page.$('[data-rd-ask]:not([disabled]):not([data-rd-ask="weekly"])');
@@ -174,23 +188,25 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   }
   if (!pressed) check("5. a demo competitor offers Firecrawl", false);
 
-  // ---- French, dark, 390 px --------------------------------------------------------------------------------
+  // ---- French, 390 px --------------------------------------------------------------------------------------
   await menu(page, "lang"); await settle(600);
-  await page.goto("about:blank"); await page.goto(BASE + `#competitors/summary?${q}&find=find`); await until(() => page.$("#cs-rivals-table")); await settle(1500);
+  await page.goto("about:blank"); await page.goto(BASE + `#competitors/summary?${q}&find=find`); await until(() => page.$("#cs-find")); await settle(1500);
   check("FR. the search box is in French", (await page.getAttribute("#cs-find", "placeholder")) === "Chercher un concurrent");
   await page.screenshot({ path: OUT + "fr-find.png", fullPage: true });
-  await page.click('[data-comp-tab="check"]'); await settle();
+  await page.goto("about:blank"); await page.goto(BASE + `#competitors/check?${q}`); await until(() => page.$("[data-kc-words]")); await settle();
   await page.fill("[data-kc-words]", ""); await page.click("[data-kc-add]"); await settle(300);
   check("FR. the empty box sentence is French", /Tapez au moins un mot-clé/.test(await text("[data-kc-add-error]")));
   await page.screenshot({ path: OUT + "fr-keyword-check.png", fullPage: true });
-  await menu(page, "lang"); await settle(300); await menu(page, "theme"); await settle(600);
+  await menu(page, "lang"); await settle(600);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("about:blank"); await page.goto(BASE + `#competitors/summary?${q}`); await until(() => page.$("#cs-rivals-table")); await settle(1500);
+  await page.goto("about:blank"); await page.goto(BASE + `#competitors/summary?${q}`); await until(() => page.$(CARDS)); await settle(1500);
   const wide = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector("#main")?.scrollWidth || 0) - window.innerWidth);
   check("390. no sideways scroll", wide <= 1, wide);
-  await page.screenshot({ path: OUT + "dark-390-competitors.png", fullPage: true });
-  await page.click('[data-comp-tab="check"]'); await settle();
-  await page.screenshot({ path: OUT + "dark-390-keyword-check.png", fullPage: true });
+  await page.screenshot({ path: OUT + "390-competitors.png", fullPage: true });
+  await page.goto("about:blank"); await page.goto(BASE + `#competitors/check?${q}`); await until(() => page.$("[data-kc-words]")); await settle();
+  const wideCheck = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector("#main")?.scrollWidth || 0) - window.innerWidth);
+  check("390. Keyword check has no sideways scroll", wideCheck <= 1, wideCheck);
+  await page.screenshot({ path: OUT + "390-keyword-check.png", fullPage: true });
 
   const errors = problems.filter((p) => !/auth\/me|404 \(NOT FOUND\)|Failed to load resource/.test(p));
   check("no page errors", errors.length === 0, errors.slice(0, 4));

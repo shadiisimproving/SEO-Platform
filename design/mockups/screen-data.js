@@ -100,7 +100,9 @@
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
   const copy = (v) => (v === undefined || v === null ? v : typeof structuredClone === "function" ? structuredClone(v) : JSON.parse(JSON.stringify(v)));
   const busy = () => othersFlying - quietFlying > 0; // a screen's own request is on its way
-  const mark = (e, route, opts) => { if (route) e.route = route; if (opts.redraw) e.redraw = opts.redraw; return e; };
+  /* Another screen taking over an answer still on its way drops the first screen's own redraw: a dashboard's redraw draws
+     dashboards only, so Content opened straight after the Pages dashboard stayed on "Loading…" (2026-12-24). */
+  const mark = (e, route, opts) => { if (route) { if (e.route !== route) e.redraw = null; e.route = route; } if (opts.redraw) e.redraw = opts.redraw; return e; };
   const retryMs = (said) => { if (!said) return 0; const ms = /^\d+$/.test(said.trim()) ? Number(said) * 1000 : new Date(said).getTime() - Date.now(); return Number.isFinite(ms) ? Math.min(ms, 600000) : 0; };
 
   /* Every request the page sends is counted, so the warm-up only asks while nothing else is on its way, and a change sent
@@ -326,6 +328,10 @@
     const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 50));
     idle(() => round(), { timeout: 2000 });
   }
+  /* What opens a screen: the side menu's items and the tabs under the head (the menu of 2026-12-24 names its screen in
+     data-nm-route; a tab that opens a part of a screen, data-nm-comp, is that screen too). */
+  const MENU_ITEMS = "#sidebar [data-go], #sidebar [data-nm-route], .area-tabs [data-nm-route]";
+  const menuItemRoute = (item) => item.dataset.go || item.dataset.nmRoute || null;
   function round() {
     if (!on() || stopped) return;
     if (document.hidden) { wantRound = true; return; }
@@ -333,7 +339,7 @@
     wantRound = false;
     const here = UIx()?.state?.route;
     let room = ROUND_MOST;
-    const menu = [...document.querySelectorAll("#sidebar [data-go]")].map((b) => b.dataset.go);
+    const menu = [...document.querySelectorAll(MENU_ITEMS)].map(menuItemRoute);
     for (const route of new Set([...menu.filter((r) => routes().has(r)), ...routes()])) {
       if (route === here) continue; // the screen on view asks for its own
       if (window.ACCESS?.can && !window.ACCESS.can(route)) continue; // a screen this person can't open is never warmed up
@@ -441,7 +447,7 @@
 
   // ---- the hover, the events, the start ------------------------------------------------------------------
   let restTimer = 0, restingOn = null;
-  const menuRoute = (el) => el?.closest?.("#sidebar [data-go]")?.dataset.go || null;
+  const menuRoute = (el) => { const item = el?.closest?.(MENU_ITEMS); return item ? menuItemRoute(item) : null; };
   function rest(route) {
     if (route === restingOn) return;
     clearTimeout(restTimer);

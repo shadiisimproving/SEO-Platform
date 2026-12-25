@@ -1,5 +1,7 @@
 // Keywords and Refresh on the real app, the way a person uses them, with screenshots to look at.
 // Needs a fresh one (it signs in as the admin): DB_NAME_TEST=seo_cc_refresh_test .venv/bin/python tests/ui/keywords_server.py --port 8222 --login
+// The server's rank tools are fakes of the three the app has: Semscraper (paid on every search, so unused until its paid use
+// is on), SerpApi (250 free searches) and the browser on this Mac (searches from AE), on Google and Bing.
 // Run: node tests/ui/flow_keywords.cjs <folder for screenshots> http://127.0.0.1:8222/
 const { open } = require("./pw.cjs");
 const out = process.argv[2] || "/tmp";
@@ -27,10 +29,10 @@ const settle = (page, ms = 500) => page.waitForTimeout(ms);
   // An engine nothing was checked on has no tab and no name on the screen (owner, 2026-11-24); with Google alone, no tabs at all.
   const tabsNow = await page.$$eval("[data-engine]", (els) => els.map((el) => el.dataset.engine));
   note("   engine tabs:", tabsNow.join(",") || "none");
-  check(!tabsNow.includes("bing") && !tabsNow.includes("yandex"), "Bing and Yandex, never checked here, have no tab");
-  check(!/\bBing\b|\bYandex\b/.test(await page.locator("#page").innerText()), "and aren't named anywhere on the screen");
+  check(!tabsNow.includes("bing"), "Bing, never checked here, has no tab");
+  check(!/\bBing\b/.test(await page.locator("#page").innerText()), "and isn't named anywhere on the screen");
   check(tabsNow.length === 0 || tabsNow.includes("all"), "All engines only shows with a second engine");
-  for (const id of tabsNow) { await page.click(`[data-engine="${id}"]`); await settle(page, 200); if (id === "all" || id === "duckduckgo") await shot(page, `02-engine-${id}`); }
+  for (const id of tabsNow) { await page.click(`[data-engine="${id}"]`); await settle(page, 200); if (id === "all") await shot(page, `02-engine-${id}`); }
   if (tabsNow.includes("google")) { await page.click('[data-engine="google"]'); await settle(page, 200); }
   await page.click('[data-view="bucket"]'); await settle(page, 200); await shot(page, "03-bucket");
   await page.click('[data-view="queries"]'); await settle(page, 300); await shot(page, "04-queries");
@@ -40,7 +42,10 @@ const settle = (page, ms = 500) => page.waitForTimeout(ms);
   await page.click('[data-view="positions"]'); await settle(page, 200);
   for (const f of ["top3", "top10", "up", "down", "none", "cited", "two", "all"]) { await page.click(`[data-filter="${f}"]`); await settle(page, 80); }
   await page.click('[data-sort="pos"]'); await settle(page, 80); await page.click('[data-sort="chg"]'); await settle(page, 80); await page.click('[data-sort="k"]'); await settle(page, 80);
-  await page.click("#density"); await settle(page, 80); await page.click("#density");
+  // Compact rows sits inside Filter.
+  await page.click("#kw-filter"); await settle(page, 200);
+  await page.click("#density"); await settle(page, 80); await page.click("#density"); await settle(page, 80);
+  await page.click("#kw-filter-close"); await settle(page, 200);
 
   // The panel, with Esc
   await page.click("[data-kwr-open]"); await page.waitForSelector("#tool-table", { timeout: 8000 }); await settle(page, 400);
@@ -67,7 +72,8 @@ const settle = (page, ms = 500) => page.waitForTimeout(ms);
   await page.click('[data-kwr-mode="auto"]'); await settle(page, 300);
   await page.keyboard.press("Escape"); await settle(page, 200);
   check(!(await page.$eval("#dlg", (d) => d.open)), "Esc closes the dialog");
-  const before = await page.evaluate(async () => (await (await fetch("api/tools")).json()).tools.find((t) => t.name === "Bright Data").left);
+  const toolsNow = () => page.evaluate(async () => { const list = (await (await fetch("api/tools")).json()).tools; const of = (n) => list.find((t) => t.name === n) || {}; return { serp: of("SerpApi").left, sem: of("Semscraper").free_serps_left, semPaid: of("Semscraper").paid_on }; });
+  const before = await toolsNow();
   await page.click("#kwr-refresh"); await page.waitForSelector("#kwr-recent", { timeout: 8000 }); await page.check("#kwr-recent"); await page.waitForFunction(() => { const b = document.querySelector("#kwr-confirm"); return b && !b.disabled; }, null, { timeout: 8000 });
   check(await page.evaluate(() => document.activeElement?.id === "kwr-recent"), "ticking Check them again keeps the keyboard there");
   await page.dblclick("#kwr-confirm"); await page.waitForSelector("#tray", { timeout: 8000 }); await settle(page, 700);
@@ -78,28 +84,36 @@ const settle = (page, ms = 500) => page.waitForTimeout(ms);
   await page.waitForFunction(() => /saved|enregistr/.test(document.querySelector("#tray .top")?.textContent || ""), null, { timeout: 60000 });
   await settle(page, 800); await shot(page, "11-tray-finished");
   note("   tray:", (await page.textContent("#tray")).replace(/\s+/g, " "));
-  const after = await page.evaluate(async () => (await (await fetch("api/tools")).json()).tools.find((t) => t.name === "Bright Data").left);
-  note("   Bright Data left:", before, "->", after);
-  // On Google, SerpApi (the only tool that reads AI Overviews) goes ahead of the saved order while it has free searches,
-  // so Bright Data, first in the saved order, isn't touched.
-  check(after === before, `SerpApi goes first for Google, so Bright Data isn't used (${before} -> ${after})`);
+  const after = await toolsNow();
+  note("   SerpApi left:", before.serp, "->", after.serp, " Semscraper free left:", before.sem, "->", after.sem);
+  // Semscraper is first in Google's order, but it is paid on every search: with its paid use off it isn't touched, and
+  // SerpApi, the next tool, does the run on its free searches.
+  check(before.semPaid === false && after.sem === before.sem, `with its paid use off, Semscraper isn't used (${before.sem} -> ${after.sem})`);
+  check(after.serp < before.serp, `SerpApi does the run on its free searches (${before.serp} -> ${after.serp})`);
   await settle(page, 600); await shot(page, "12-after-refresh");
 
-  // The order moving on: with "SerpApi first" switched off, Bright Data leads, runs out of its 12 free checks part way,
-  // and the run moves to the next tool. A row now read by another tool says "tool changed".
-  await page.evaluate(() => window.COMP.api("PATCH", "tools/settings", { ai_first: "0" }));
+  // The order moving on: with Semscraper's paid use switched on, it leads on Google. A row now read by another tool says
+  // "tool changed".
+  await page.evaluate(() => window.COMP.api("PUT", "tools/Semscraper/paid", { on: true }));
+  await page.goto(`${BASE}?p=1#keywords`); await page.waitForSelector("#kw-table", { timeout: 15000 }); await settle(page, 600); // the screen reads the tools again
   await page.click("#kwr-refresh"); await page.waitForSelector("#kwr-recent", { timeout: 8000 }); await page.check("#kwr-recent"); await page.waitForFunction(() => { const b = document.querySelector("#kwr-confirm"); return b && !b.disabled; }, null, { timeout: 8000 });
+  // Paid use is allowed twice: once for the tool in Settings (above), once for this Refresh, here.
+  if (!(await page.isChecked("#kwr-paid"))) { await page.check("#kwr-paid"); await settle(page, 600); }
+  await page.waitForFunction(() => { const b = document.querySelector("#kwr-confirm"); return b && !b.disabled; }, null, { timeout: 8000 });
+  check(/Semscraper/.test(await page.textContent("#dlg")) && /€/.test(await page.textContent("#kwr-confirm")), `the dialog names Semscraper, with its price in euros on the button, before anything is searched (${(await page.textContent("#kwr-confirm")).trim()})`);
+  await shot(page, "12a-dialog-semscraper");
   await page.click("#kwr-confirm"); await page.waitForSelector("#tray", { timeout: 8000 }); await settle(page, 700);
   await page.waitForFunction(async () => !(await (await fetch("api/refresh/runs")).json()).runs.length, null, { timeout: 90000, polling: 1000 }); // this run, not the last one's tray
   await page.waitForFunction(() => /saved|enregistr/.test(document.querySelector("#tray .top")?.textContent || ""), null, { timeout: 30000 });
   await settle(page, 800); await shot(page, "12b-after-order-moved");
   note("   tray:", (await page.textContent("#tray")).replace(/\s+/g, " "));
-  const spent = await page.evaluate(async () => (await (await fetch("api/tools")).json()).tools.find((t) => t.name === "Bright Data").left);
-  note("   Bright Data left:", after, "->", spent);
-  check(spent < after, `with SerpApi first switched off, the saved order leads with Bright Data (${after} -> ${spent})`);
+  const spent = await toolsNow();
+  note("   Semscraper free left:", after.sem, "->", spent.sem, " SerpApi left:", after.serp, "->", spent.serp);
+  check(spent.sem < after.sem && spent.serp === after.serp, `with its paid use on, Semscraper leads and SerpApi rests (Semscraper ${after.sem} -> ${spent.sem}, SerpApi ${after.serp} -> ${spent.serp})`);
   const changed = await page.$$eval("#kw-table .second", (els) => els.map((e) => e.textContent).filter((x) => x.includes("tool changed")).length);
   check(changed > 0, `a tool switch shows "tool changed" (${changed} rows)`);
-  await page.evaluate(() => window.COMP.api("PATCH", "tools/settings", { ai_first: "1" }));
+  await page.evaluate(() => window.COMP.api("PUT", "tools/Semscraper/paid", { on: false }));
+  await page.goto(`${BASE}?p=2#keywords`); await page.waitForSelector("#kw-table", { timeout: 15000 }); await settle(page, 600);
 
   // Recheck with another tool from the panel
   await page.click("[data-kwr-open]"); await page.waitForSelector("#tool-table [data-kwr-check]", { timeout: 8000 }); await settle(page, 300);
@@ -111,7 +125,10 @@ const settle = (page, ms = 500) => page.waitForTimeout(ms);
   check(/AE|Emirats|Emirates/.test(await page.textContent("#panel")), "the browser's result stays on its own line, by location");
   const browserRow = await page.$$eval("#tool-table tr", (rows) => rows.map((r) => r.textContent).find((x) => x.includes("Browser")));
   check(/Another location/.test(browserRow) && !/never/.test(browserRow), "the tool row doesn't say never for a tool that just checked from elsewhere");
-  check(await page.$eval('#tool-table [data-kwr-check="Bright Data"]', (b) => b.disabled), "a tool with no free checks left can't be pressed");
+  // Semscraper, its paid use off again: its button says why nothing was searched, and spends nothing.
+  const semBefore = (await toolsNow()).sem;
+  await page.click('#tool-table [data-kwr-check="Semscraper"]'); await settle(page, 700);
+  check(/costs money on every search/.test(await page.textContent("#toasts")) && (await toolsNow()).sem === semBefore, "Semscraper with its paid use off says why it didn't search, and spends nothing");
   await page.keyboard.press("Escape"); await settle(page, 300);
   check(await page.$("#kw-table tr.open") === null || (await page.$$eval("#kw-table tr.open", (r) => r.length)) === 0, "no row stays highlighted once the panel closes");
   await page.goto(`${BASE}?z=1#keywords`); await page.waitForSelector("#kw-table", { timeout: 15000 }); await settle(page, 400);
@@ -137,7 +154,7 @@ const settle = (page, ms = 500) => page.waitForTimeout(ms);
   const list = await page.$$eval("[data-tool-move]", (b) => [...new Set(b.map((x) => x.dataset.tool))]);
   note("   order for Bing:", list.join(", "));
   check(orderBefore.join() !== list.join(), "each engine has its own order");
-  await page.click('[data-conn="brightdata"]'); await settle(page, 300); await shot(page, "18-conn-panel");
+  await page.click("#conn-semscraper-serp [data-conn]"); await settle(page, 300); await shot(page, "18-conn-panel");
   check(!/Not built yet/.test(await page.textContent("#panel")), "a tool's panel doesn't say Not built");
   await page.click("#conn-save"); await settle(page, 500);
   check(/Nothing changed/.test(await page.textContent("#toasts")), "Save with nothing typed doesn't claim it saved");
@@ -147,15 +164,15 @@ const settle = (page, ms = 500) => page.waitForTimeout(ms);
   check(!/Allow paid use/.test(await page.textContent("#panel")), "SerpApi has no pay-as-you-go switch");
   await page.keyboard.press("Escape"); await settle(page, 300);
 
-  // French, dark, narrow
+  // French, narrow
   await page.goto(`${BASE}?y=1#keywords`); await page.waitForSelector("#kw-table", { timeout: 15000 });
-  await page.evaluate(() => { window.UI.state.lang = "fr"; window.UI.state.theme = "dark"; window.UI.render(); }); await settle(page, 500);
-  await shot(page, "19-fr-dark");
-  await page.click("#kwr-refresh"); await page.waitForSelector("#kwr-summary p", { timeout: 8000 }); await settle(page, 400); await shot(page, "20-fr-dark-dialog");
+  await page.evaluate(() => { window.UI.state.lang = "fr"; window.UI.render(); }); await settle(page, 500);
+  await shot(page, "19-fr");
+  await page.click("#kwr-refresh"); await page.waitForSelector("#kwr-summary p", { timeout: 8000 }); await settle(page, 400); await shot(page, "20-fr-dialog");
   await page.keyboard.press("Escape"); await settle(page, 200);
-  await page.click("[data-kwr-open]"); await page.waitForSelector("#tool-table", { timeout: 8000 }); await settle(page, 400); await shot(page, "21-fr-dark-panel");
+  await page.click("[data-kwr-open]"); await page.waitForSelector("#tool-table", { timeout: 8000 }); await settle(page, 400); await shot(page, "21-fr-panel");
   await page.keyboard.press("Escape"); await settle(page, 300);
-  await page.evaluate(() => { window.UI.state.lang = "en"; window.UI.state.theme = "light"; window.UI.render(); });
+  await page.evaluate(() => { window.UI.state.lang = "en"; window.UI.render(); });
   await page.setViewportSize({ width: 390, height: 800 }); await settle(page, 500); await shot(page, "22-narrow");
   check(await page.locator("#kwr-add-phone").evaluate((b) => b.offsetParent !== null), "Add keywords can be reached at phone width");
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

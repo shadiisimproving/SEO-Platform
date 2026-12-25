@@ -5,7 +5,7 @@
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
-const { open } = require("./pw.cjs");
+const { open, nav } = require("./pw.cjs");
 
 const ROOT = process.env.SCREENS_URL || "http://127.0.0.1:8218/";
 const SHOTS = process.argv[2];
@@ -25,7 +25,7 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
 
 (async () => {
-  const { browser, page, problems } = await open({ height: 1000 });
+  const { browser, page, problems } = await open({ height: 1000, full: true }) // Clarity's days show on the fuller Content screen;
   const bad = [];
   page.on("response", (r) => { if (r.status() >= 500) bad.push(`${r.status()} ${r.url()}`); });
 
@@ -33,10 +33,10 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
   await page.fill("#email", "admin@example.com");
   await page.fill("#password", "demo-password-1");
   await page.click("#go");
-  await page.waitForSelector("[data-go]");
+  await page.waitForSelector("#sidebar .nav-item[data-area]");
 
   // Only one of the three old sites is in the app so far.
-  await page.locator('[data-go="today"]').first().click();
+  await nav(page, "today");
   // The welcome step's button says "Add" and is named "Add a site" for screen readers (UI critique fixes, 2026-11-12).
   await page.locator("#main [data-add-site]").first().click();
   await page.locator('input[placeholder="https://"]').first().fill("https://www.shop-one.test/");
@@ -90,7 +90,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
   check("Clarity still says not connected", (await page.locator('#conn-clarity [data-conn="clarity"]').innerText()).trim() === "Connect"); // its button, since 2026-11-11 there is no "Not connected" word
 
   // The days show on Content for a period that holds them, with no Google data beside them.
-  await page.locator('[data-go="content"]').first().click();
+  await nav(page, "content");
   await page.waitForTimeout(800);
   const pickPeriod = async (from, to) => {
     await page.locator("#period").click(); // the app's one period button (Last 28 days by default since 2026-11-10)
@@ -110,7 +110,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: pa
 
   await page.goto("about:blank");
   await page.goto(`${ROOT}#content`);
-  await page.waitForSelector("[data-go]");
+  await page.waitForSelector("#sidebar .nav-item[data-area]");
   await pickPeriod("2026-08-09", "2026-08-09");
   screen = (await page.locator("main").first().innerText()).replace(/\s+/g, " ");
   await shot(page, "6-content-aug9");

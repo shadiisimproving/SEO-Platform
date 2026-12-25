@@ -1,11 +1,11 @@
 // Signing in the way a hurried person does (2026-11-10, agent C): a link opened while signed out lands where it pointed after
 // sign-in; a session that ends mid-task keeps the half-typed task and signs in again in place; a Member sees admin controls
-// greyed with the reason instead of failing on Save; the sign-in page follows dark mode and French.
+// greyed with the reason instead of failing on Save; the sign-in page is light even on a dark computer, and follows French.
 // Needs the app with sign-in on (admin@example.com / demo-password-1), made-up data only:
 //   DB_NAME_TEST=test_fixc_test .venv/bin/python tests/ui/app_server.py --port 8283 --keep --login
 // Run: node tests/ui/flow_sign_in_return.cjs reports/sign-in http://127.0.0.1:8283/
 const fs = require("fs");
-const { open } = require("./pw.cjs");
+const { open, nav } = require("./pw.cjs");
 const out = process.argv[2] || "reports/sign-in";
 const BASE = process.argv[3] || "http://127.0.0.1:8283/";
 fs.mkdirSync(out, { recursive: true });
@@ -32,7 +32,7 @@ const signIn = async (page, email = "admin@example.com", password = "demo-passwo
   });
 
   await step("the session ends in the middle of a task", async () => {
-    await page.click('[data-go="tasks"]'); await page.waitForTimeout(1500);
+    await nav(page, "tasks"); await page.waitForTimeout(1500);
     await page.locator("#tk-new, [data-task-new], button:has-text('New task')").first().click(); await page.waitForTimeout(700);
     const title = page.locator("#panel input[name], #panel input").first();
     await title.fill("Rewrite the made-up pricing page");
@@ -79,15 +79,15 @@ const signIn = async (page, email = "admin@example.com", password = "demo-passwo
     await m.browser.close();
   });
 
-  await step("the sign-in page in dark mode and French", async () => {
+  await step("the sign-in page on a dark computer, and French", async () => {
     const d = await open({ width: 390, height: 800 });
     await d.context.clearCookies();
     await d.page.emulateMedia({ colorScheme: "dark" });
     await d.page.goto(`${BASE}login`); await d.page.waitForTimeout(600);
-    check((await d.page.evaluate(() => document.documentElement.dataset.theme)) === "dark", "a dark computer gets a dark sign-in page");
+    check((await d.page.evaluate(() => document.documentElement.dataset.theme)) === "light", "the sign-in page stays light on a dark computer (dark mode was removed, 2026-12-24)");
     await d.page.evaluate(() => localStorage.setItem("seocc2-lang", "fr")); await d.page.reload(); await d.page.waitForTimeout(500);
     check((await d.page.textContent("#go")).includes("Connexion"), "French when the app was used in French");
-    await d.page.screenshot({ path: `${out}/03-dark-fr-phone.png` });
+    await d.page.screenshot({ path: `${out}/03-fr-phone.png` });
     await d.browser.close();
   });
 

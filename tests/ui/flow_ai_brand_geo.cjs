@@ -21,17 +21,22 @@ const text = (page, sel) => page.locator(sel).first().innerText().catch(() => ""
 const one = (s) => String(s || "").replace(/\s+/g, " ").trim();
 const sideways = (page) => page.evaluate(() => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, (document.querySelector("#main")?.scrollWidth || 0) - (document.querySelector("#main")?.clientWidth || 0)));
 
+// What AI says is AI search's first tab, in the area's tab row under the head (the menu of 2026-12-24); the screen has no tab row of its own.
+const BRAND_TAB = '.area-tabs [data-nm-route="ai"][data-nm-comp="brand"]';
+async function brandTab(page) {
+  if (await page.locator(BRAND_TAB).count() && (await page.getAttribute(BRAND_TAB, "aria-current")) === null) await page.click(BRAND_TAB);
+}
 async function start({ width = 1600, height = 1200, lang = "en" } = {}) {
   const run = await open({ width: Math.max(width, 1200), height });
   const { page } = run;
   run.bad = [];
   page.on("response", (r) => { if (r.status() >= 400 && !r.url().includes("/api/auth/me") && !/favicon|\/logos\//.test(r.url())) run.bad.push(`${r.status()} ${r.url()}`); });
-  await page.goto(`${ROOT}?simple=1#ai`); await settle(page, 1800);
+  await page.goto(`${ROOT}#ai`); await settle(page, 1800);
   if (lang === "fr") { await menu(page, "lang"); await settle(page, 300); await page.keyboard.press("Escape"); }
   await page.click("#site-switch"); await settle(page, 300);
   await page.locator("[data-pick-site]", { hasText: "site-one.example" }).first().click(); await settle(page, 1500);
   if (width < 1200) { await page.setViewportSize({ width, height }); await settle(page, 600); }
-  await page.click('[data-ai-tab="brand"]'); await settle(page, 1800);
+  await brandTab(page); await settle(page, 1800);
   return run;
 }
 const shot = async (page, name, sel = null) => {

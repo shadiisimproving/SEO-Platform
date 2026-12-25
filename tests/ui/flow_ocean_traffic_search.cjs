@@ -31,7 +31,7 @@ const wait = (page) => page.waitForFunction(() => document.querySelector(".conte
   check("Channels: the new layout", chOk || (await has(".content .empty")), chOk ? "" : await text(".content .empty h3"));
   if (chOk) {
     check("Channels: the soft-area chart, this period and the period before dashed", await has(".cbx-channels .cbc path.cbc-now") && await has(".cbx-channels .cbc path.cbc-area") && !(await has(".cbx rect.cb-now")));
-    check("Channels: where visits came from, as a split bar and rows", await has(".cbx-channels .cb-stack") && await has(".cbx-channels .cbx-rows li"));
+    // "Where visits came from" left the page with the Traffic and leads merge: the Every channel table already says it.
     check("Channels: every channel, the line chart and referring sites stay", await has(".cbx-channels [data-lv-rules]") && await has('.cbx-channels [data-lv-chart="channels"]') && await has(".cbx-channels .cbx-pair"));
     const before = await text('[data-cbx-left="channels"] h2');
     if (await has('[data-cbx-metric="channels:leads"]')) {
@@ -40,7 +40,7 @@ const wait = (page) => page.waitForFunction(() => document.querySelector(".conte
     }
     await page.click('[data-cbx-left="channels"] [data-cbx-table]');
     check("Channels: Show table opens the days", await page.evaluate(() => !document.querySelector('[data-cbx-left="channels"] .cbx-table').hidden));
-    await page.click('.cbx-channels .cbx-rows li[data-rp-open]');
+    await page.click('.cbx-channels tr[data-rp-open]');
     await page.waitForTimeout(800);
     check("Channels: a channel row opens its panel", await has("#panel"));
     await page.keyboard.press("Escape");
@@ -80,17 +80,9 @@ const wait = (page) => page.waitForFunction(() => document.querySelector(".conte
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // ---- the old design: unchanged ----
-  const OLD = "new=0&brand=0&simple=1";
-  await go(OLD, "channels");
-  check("old design: no new look", await page.evaluate(() => document.documentElement.dataset.brand !== "ocean"));
-  check("old Channels: no new layout, the old pair is there", !(await has(".cbx")) && ((await has(".lv-pair")) || (await has(".content .empty"))));
-  await go(OLD, "conversions");
-  check("old Leads: the funnel card as before", !(await has(".cbx")) && ((await has(".lv-funnel-lines")) || (await has(".content .empty"))));
-  await go(OLD, "overview");
-  check("old Overview: its own lines, no soft area", !(await has(".cbx")) && !(await has(".ov-strip .cbx-area")) && (await has(".ov-strip path.lv-line")));
-  await go(OLD, "insights");
-  check("old Insights: no new top", !(await has(".cbx")));
+  // ---- the old design is gone (2026-12-24): its address keeps the new look ----
+  await go("new=0&brand=0&simple=1", "channels");
+  check("the old design's address keeps the new look", await page.evaluate(() => document.documentElement.dataset.brand === "ocean"));
 
   check("no page errors", !problems.some((p) => p.startsWith("pageerror")), problems.filter((p) => p.startsWith("pageerror")).join(" | "));
   await browser.close();

@@ -19,7 +19,7 @@ async function run(width, lang) {
   const r = await open({ width, height: width < 500 ? 844 : 900 });
   const { page } = r;
   await r.context.addInitScript(() => { try { localStorage.setItem("seocc2-kwb-source", "checks"); } catch { /* no storage */ } }); // Up / Down from our checks
-  await page.goto(`${BASE}?flow=${Date.now()}&simple=1#keywords?site=site-one.example`);
+  await page.goto(`${BASE}?flow=${Date.now()}#keywords?site=site-one.example`);
   await page.waitForSelector("#kw-table tbody tr", { timeout: 20000 });
   if (lang === "fr") { await page.evaluate(() => { window.UI.state.lang = "fr"; window.UI.render(); }); await settle(page); }
   await settle(page, 1200);
@@ -38,7 +38,7 @@ async function run(width, lang) {
   const grains = await page.locator("#kw-table tbody tr", { hasText: "café en grains" }).first().locator(".kw-spell").count();
   await page.evaluate(() => { window.UI.state.cols.vol = false; window.UI.render(); }); await settle(page);
   check(grains === 1, `${tag}: café en grains (tracked once) marks its impressions as including other spellings`);
-  const tile = await page.locator('[data-card="kw-top10"]').innerText();
+  const tile = await page.locator("#kw-top10").innerText();
   console.log("   top10 tile:", tile.replace(/\s+/g, " "));
   await page.screenshot({ path: `${out}/${tag}-google.png`, fullPage: true });
   // Down chip counts the drop out

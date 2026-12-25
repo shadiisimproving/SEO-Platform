@@ -9,7 +9,7 @@
 //   DB_NAME_TEST=test_ec1_test DB_POOL_SIZE=2 .venv/bin/python tests/ui/app_server.py --port 8901
 //   node tests/ui/flow_competitor_rail_open_and_tabs.cjs http://127.0.0.1:8901/ [folder for screenshots]
 // Made-up sites only (the demo world).
-const { open, menu } = require("./pw.cjs");
+const { open, menu, nav } = require("./pw.cjs");
 const { openProfileTab } = require("./profile_tabs.cjs");
 const fs = require("fs");
 const path = require("path");
@@ -142,15 +142,15 @@ const SCREEN = `${BASE}?simple=1#competitors/summary?site=site-one.example`;
     check("pairs: Back returns to the pairs", !(await page.$("#cp-back")) && Boolean(await page.$("[id^='cp-open-']")));
   } else check("pairs: has a pair to open", false);
 
-  // The collective Link gaps tab is whole again after the profile.
+  // The collective Link gaps screen (Links → Link gaps) is whole again after the profile.
   asked.length = 0;
   await page.goto("about:blank");
   await page.goto(SCREEN);
   await page.waitForSelector(".cs-cards", { timeout: 20000 });
-  await page.click('[data-comp-tab="gaps"]');
+  await nav(page, "competitors", "gaps"); // Link gaps is a tab of Links in the real app
   await settle(2500);
   const collective = asked.filter((u) => u.includes("link-gaps")).pop() || "";
-  check("the Competitors Link gaps tab asks for every competitor", collective !== "" && !collective.includes("competitor_id"), collective);
+  check("the Link gaps screen asks for every competitor", collective !== "" && !collective.includes("competitor_id"), collective);
 
   // ---- 1600 px: cards open, no rail Open; folding them brings it -------------------------------------------------
   await run(() => { try { localStorage.removeItem("seocc-cs-slim"); } catch { /* no storage */ } });

@@ -17,15 +17,15 @@ const digits = (s) => Number(String(s || "").replace(/[^\d]/g, "")) || null;
   const call = (p) => page.evaluate((u) => fetch(u).then((r) => r.json()), BASE + "api/" + p);
   const range = (preset) => page.evaluate((p) => window.UI.range.set({ preset: p }), preset);
   await page.goto(BASE + "#today?site=site-one.example");
-  await page.waitForSelector(".today-num", { timeout: 15000 });
+  await page.waitForSelector(".cb-kpi", { timeout: 15000 });
   await page.waitForTimeout(800);
   await page.screenshot({ path: OUT + "1-today.png", fullPage: true });
 
   // ---- one number, two screens ----
-  const todayClicks = digits(await page.textContent(".today-num:nth-child(3) .fig"));
-  const caption = await page.textContent(".today-caption");
-  check("the caption names the range and its dates", /Last 28 days/.test(caption) && /–/.test(caption), caption.trim());
-  await page.click(".today-num:nth-child(3) .today-num-link");
+  const todayClicks = digits(await page.textContent('.cb-kpi[href^="#overview"] .cb-v b'));
+  const caption = await page.evaluate(() => `${document.querySelector(".head-period [data-preset][aria-pressed=\"true\"], .head-period [data-preset].active")?.textContent || ""} · ${document.querySelector(".head-dates")?.textContent || ""}`);
+  check("the head names the range and its dates", /28 days/.test(caption) && /–/.test(caption), caption.trim());
+  await page.click('.cb-kpi[href^="#overview"]');
   await page.waitForTimeout(2500);
   const ovText = await page.textContent("#main");
   check("Google clicks on Today is the number Overview opens with", Boolean(todayClicks) && ovText.replace(/[\s  ,.]/g, "").includes(String(todayClicks)), todayClicks);
@@ -35,10 +35,10 @@ const digits = (s) => Number(String(s || "").replace(/[^\d]/g, "")) || null;
   await range("7d");
   await page.waitForTimeout(800);
   const ov7 = await call("search/overview?site_id=1&range=7d&compare=prev");
-  await page.goto(BASE + "#today?site=site-one.example"); await page.waitForSelector(".today-num"); await page.waitForTimeout(1500);
-  const today7 = digits(await page.textContent(".today-num:nth-child(3) .fig"));
+  await page.goto(BASE + "#today?site=site-one.example"); await page.waitForSelector(".cb-kpi"); await page.waitForTimeout(1500);
+  const today7 = digits(await page.textContent('.cb-kpi[href^="#overview"] .cb-v b'));
   check("Today follows the app's range: 7 days, the same total as Overview's", today7 === ov7.totals.clicks, `${today7} / ${ov7.totals.clicks}`);
-  check("and says so", /Last 7 days/.test(await page.textContent(".today-caption")));
+  check("and says so", /^7 days/.test((await page.evaluate(() => document.querySelector(".head-period [data-preset][aria-pressed=\"true\"], .head-period [data-preset].active")?.textContent || "")).trim()));
   await range("28d");
   await page.waitForTimeout(800);
 
@@ -53,7 +53,7 @@ const digits = (s) => Number(String(s || "").replace(/[^\d]/g, "")) || null;
     await page.screenshot({ path: OUT + "3-see-page.png" });
     await range("28d");
   }
-  await page.goto(BASE + "#today?site=site-one.example"); await page.waitForSelector(".today-num"); await page.waitForTimeout(1200);
+  await page.goto(BASE + "#today?site=site-one.example"); await page.waitForSelector(".cb-kpi"); await page.waitForTimeout(1200);
   const kw = await page.$("[data-today-keyword]");
   if (kw) {
     const q = await kw.getAttribute("data-today-keyword"), id = await kw.getAttribute("data-today-keyword-id");
@@ -62,16 +62,16 @@ const digits = (s) => Number(String(s || "").replace(/[^\d]/g, "")) || null;
     check("a keyword in Going up/down opens that keyword", id ? where.route === "keywords" : where.route === "overview" && where.q === q, JSON.stringify({ q, id, ...where }));
     await page.screenshot({ path: OUT + "3b-keyword.png" });
     await range("28d");
-  } else check("a keyword in Going up/down is a link to it", true, "no keyword move in this world");
+  } else check("a keyword link on Today opens that keyword", true, "the new Today has no keyword links");
 
   // ---- French ----
-  await page.goto(BASE + "#today?site=site-one.example"); await page.waitForSelector(".today-num"); await page.waitForTimeout(800);
+  await page.goto(BASE + "#today?site=site-one.example"); await page.waitForSelector(".cb-kpi"); await page.waitForTimeout(800);
   await menu(page, "lang"); await page.waitForTimeout(1200);
-  const rows = await page.$$eval("[data-row] .t", (els) => els.map((x) => x.textContent.trim()));
-  const buttons = await page.$$eval("[data-row] .acts .btn", (els) => els.map((x) => x.textContent.trim()));
+  const rows = await page.$$eval("#cb-todo [data-row] .cb-t", (els) => els.map((x) => x.textContent.trim()));
+  const buttons = await page.$$eval("#cb-todo [data-row] .cb-acts .btn", (els) => els.map((x) => x.textContent.trim()));
   const english = rows.filter((r) => /\b(lost|clicks|stake|no longer|now shows|cites you|health fell)\b/i.test(r));
   check("the to-do rows are in French", english.length === 0, english.join(" | "));
-  check("and their buttons", !buttons.some((b) => /^(See why|See page|See it|Open)$/.test(b)), buttons.join(", "));
+  check("and their buttons", !buttons.some((b) => /^(See why|See page|See it|Open|Task|Mark seen)$/.test(b)), buttons.join(", "));
   await page.screenshot({ path: OUT + "4-today-fr.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(600);
   check("390 px phone: no sideways scroll", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
@@ -96,8 +96,8 @@ const digits = (s) => Number(String(s || "").replace(/[^\d]/g, "")) || null;
   check("and offers Try again", Boolean(await page.$("[data-today-retry]")));
   await page.screenshot({ path: OUT + "6-today-failed.png" });
   await page.unroute(/\/api\/today/);
-  await page.click("[data-today-retry]"); await page.waitForSelector(".today-num", { timeout: 15000 });
-  check("Try again brings Today back", Boolean(await page.$(".today-num")));
+  await page.click("[data-today-retry]"); await page.waitForSelector(".cb-kpi", { timeout: 15000 });
+  check("Try again brings Today back", Boolean(await page.$(".cb-kpi")));
 
   // ---- Insights: first run, then a finding's What to do ----
   await page.goto(BASE + "#insights?site=site-one.example"); await page.waitForTimeout(2000);
@@ -109,6 +109,8 @@ const digits = (s) => Number(String(s || "").replace(/[^\d]/g, "")) || null;
   await page.evaluate((u) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ site_id: 1 }) }), BASE + "api/insights/run");
   await page.goto("about:blank"); await page.goto(BASE + "#insights?site=site-one.example"); await page.waitForTimeout(2500);
   await page.screenshot({ path: OUT + "8-insights.png", fullPage: true });
+  // Insights opens on Falling; this world's findings are under Can win.
+  if (!(await page.$("tr[data-in-open]")) && (await page.$('[data-in-tab="win"]'))) { await page.click('[data-in-tab="win"]'); await page.waitForTimeout(1200); }
   const open1 = await page.$("tr[data-in-open]");
   if (open1) {
     await open1.click(); await page.waitForTimeout(1500);

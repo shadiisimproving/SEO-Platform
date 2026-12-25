@@ -54,8 +54,10 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   check("the table has no Competitor column", !first.heads.includes("Competitor") && first.heads.includes("Their page"), first.heads.join(" | "));
   check("a page row shows its title as the link, with the site and path under it", Boolean(first.link) && /\.example/.test(first.owner || "") && /\//.test(first.owner || ""), `${first.link} / ${first.owner}`);
   check("the number cards and the old Competitors table are gone", !first.tiles && !first.table);
-  const headTop = await page.evaluate(() => document.querySelector("#cs-moves .cs-mv-head")?.getBoundingClientRect().top ?? 9999);
-  check("the changes start at the top of the screen, not under other cards", headTop < 300, headTop);
+  // The new design (2026-11-26) puts its four number cards and two charts above the bench (#cbm-top, ocean-market.js), so
+  // Changes starts under them: what must hold is that nothing else sits between them and the bench.
+  const order = await page.evaluate(() => { const top = document.querySelector("#cbm-top"), bench = document.querySelector(".cs-bench"), head = document.querySelector("#cs-moves .cs-mv-head"); return { top: Boolean(top), next: top?.nextElementSibling === bench, gap: top && head ? Math.round(head.getBoundingClientRect().top - top.getBoundingClientRect().bottom) : null }; });
+  check("the changes start right under the number cards and charts, not under other cards", order.top && order.next && order.gap !== null && order.gap < 160, JSON.stringify(order));
 
   // ---- a card is the filter ------------------------------------------------------------------------------------------
   const allRows = first.rows;

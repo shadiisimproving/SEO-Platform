@@ -1,5 +1,8 @@
 // Walks every screen and tab and lists each table with what it offers: tick boxes, sortable headings, the Filter button.
-// A table missing one of them is printed as GAP, and the run fails. Made-up data only. Needs the demo app:
+// A table missing one of them is printed as GAP, and the run fails. Made-up data only. Runs on the fuller screens (?simple=0),
+// as it always has: on the simpler default screens 36 tables have no Filter or sortable headings by design (2026-12-25).
+// It walks the app as it opens today:
+// the screens come from the new menu's own list (its areas and their tabs), not the old side menu. Needs the demo app:
 //   DB_NAME_TEST=test_tabletools_test .venv/bin/python tests/ui/app_server.py --port 8291
 // Run: node tests/ui/flow_table_tools_inventory.cjs [http://127.0.0.1:8291/]
 const { open } = require("./pw.cjs");
@@ -25,7 +28,7 @@ const inventory = () => [...document.querySelectorAll("table.data, table.lc-tabl
 });
 
 (async () => {
-  const { browser, page, problems } = await open({ width: 1440, height: 950 });
+  const { browser, page, problems } = await open({ width: 1440, height: 950, full: true });
   for (let i = 0; i < 90; i += 1) { try { await page.goto(BASE); break; } catch { await new Promise((r) => setTimeout(r, 2000)); } }
   const settle = (ms = 1200) => page.waitForTimeout(ms);
   await settle(2500);
@@ -33,8 +36,10 @@ const inventory = () => [...document.querySelectorAll("table.data, table.lc-tabl
   const note = async (where) => { for (const row of await page.evaluate(inventory)) { const id = `${where} › ${row.name}`; if (!seen.has(id)) seen.set(id, row); } };
   const tabsOn = () => page.evaluate(() => [...document.querySelectorAll("#page .tabs .tab, #main .tabs .tab, #page .seg button, #main .seg button")].filter((b) => b.offsetParent !== null).map((b, i) => ({ i, name: b.textContent.trim().slice(0, 24) })));
 
-  const routes = await page.evaluate(() => [...document.querySelectorAll("[data-go]")].map((b) => b.dataset.go).filter((v, i, a) => a.indexOf(v) === i));
+  // Every screen of the new menu: each area's tabs and the screens kept inside an area (new-menu.js), then Settings.
+  const routes = await page.evaluate(() => window.NEWMENU.AREAS.flatMap((a) => [...(a.tabs || []), ...(a.inside || [])].map(([, route, part]) => (part ? `${route}/${part}` : route))));
   routes.push("settings");
+  console.log("screens:", [...new Set(routes)].join(", "));
   const siteIds = await page.evaluate(() => window.SITES.map((s) => s.id));
   for (const site of ["all", siteIds[0]]) {
     await page.evaluate((id) => { window.UI.state.site = id; window.UI.render(); }, site);
@@ -63,8 +68,8 @@ const inventory = () => [...document.querySelectorAll("table.data, table.lc-tabl
   const compTabs = await page.evaluate(() => window.COMP.tabs.filter((x) => !x.hidden).map((x) => x.id));
   console.log("competitor tabs:", compTabs.join(", "));
   for (const tab of compTabs) { await page.evaluate(([x, s]) => window.COMP.open(x, {}, s), [tab, compSite]); await settle(2500); await note(`comp:${tab}`); }
-  await page.goto("about:blank"); await page.goto(BASE + "#competitors/summary"); await page.waitForSelector("#cs-rivals-table tbody tr", { timeout: 20000 }); await settle(2500);
-  await page.locator("#cs-rivals-table tbody tr[data-cs-row] td:nth-child(3)").first().click(); await page.waitForSelector("[data-pt-tab]", { timeout: 20000 }); await settle(2500);
+  await page.goto("about:blank"); await page.goto(BASE + "#competitors/summary"); await page.waitForSelector("[data-cs-open]", { timeout: 20000 }); await settle(2500);
+  await page.locator("[data-cs-open]").first().click(); await page.waitForSelector("[data-pt-tab]", { timeout: 20000 }); await settle(2500); // the simpler summary draws competitors as cards, each a button
   for (const tab of ["keywords", "pages", "activity", "site"]) { await openProfileTab(page, tab).catch(() => {}); await settle(2000); await note(`profile:${tab}`); }
 
   let gaps = 0;

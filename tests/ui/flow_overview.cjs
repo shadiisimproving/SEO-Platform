@@ -133,18 +133,17 @@ const step = async (name, fn) => { try { await fn(); } catch (e) { check(false, 
     await page.click("#compare"); await page.waitForTimeout(200); await page.click('[data-compare="prev"]'); await page.waitForTimeout(1500);
   });
 
-  await step("French, dark, phone", async () => {
-    await menu(page, "lang"); await page.waitForTimeout(800);
-    await menu(page, "theme"); await page.waitForTimeout(1500);
+  await step("French, phone", async () => {
+    await menu(page, "lang"); await page.waitForTimeout(1500);
     await page.evaluate(() => document.querySelector(".content")?.scrollTo(0, 0));
     const said = await text(".ov-answer");
     check(!said || /clics/i.test(said), "the line on top is in French");
-    await shot("07-french-dark");
+    await shot("07-french");
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(1200);
     check(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), "no sideways scroll on a phone");
     await shot("08-phone");
     await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(600);
-    await menu(page, "lang"); await page.waitForTimeout(300); await menu(page, "theme");
+    await menu(page, "lang"); await page.waitForTimeout(300);
   });
 
   // The empty note is refused on purpose (400), and /api/auth/me is 404 when login is off. Anything else is a bug.

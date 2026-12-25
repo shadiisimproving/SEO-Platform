@@ -33,7 +33,7 @@ async function run(width, lang) {
   await pickSite(page, "site-one.example");
   const card = page.locator(".ht-sitemap");
   const answer = (await card.locator(".ht-answer").textContent()).trim();
-  check(`${tag}: answer first: how big it is`, answer === (fr ? "38 pages listées · 3 fichiers" : "38 pages listed · 3 files"), answer);
+  check(`${tag}: answer first: how big it is`, answer === (fr ? "38 pages dans votre sitemap · 3 fichiers" : "38 pages in your sitemap · 3 files"), answer);
   const rows = await card.locator(".ht-sm-check summary .ht-check-what").allTextContents();
   check(`${tag}: errors first, then warnings, then info`, rows.length === 8 && /error|erreur/i.test(rows[0]) && /date/i.test(rows[rows.length - 1]), rows);
   const pill = (await card.locator(".card-head .end").textContent()).trim();

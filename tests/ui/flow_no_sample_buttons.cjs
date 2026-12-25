@@ -10,7 +10,7 @@ const ROOT = process.env.SCREENS_URL || "http://127.0.0.1:8220/";
   let missing = 0; // the harness has no login, so /api/auth/me answers 404 there and the browser logs that once
   page.on("response", (r) => { if (r.status() === 404 && r.url().includes("/api/auth/me")) missing++; });
   await page.goto(`${ROOT}#backlinks`);
-  await page.waitForSelector("[data-go]");
+  await page.waitForSelector("#sidebar .nav-item[data-area]");
   await page.waitForTimeout(800);
   await page.getByRole("tab", { name: /In consideration/ }).first().click();
   await page.waitForTimeout(500);

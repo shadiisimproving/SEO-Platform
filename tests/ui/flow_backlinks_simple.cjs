@@ -2,6 +2,8 @@
 // tier, one Filter, at most five columns with the rest under More columns (empty ones hide by themselves), and the imports
 // behind the Add backlink arrow. The default screen: one Lost chip among the other filters, the Lost number in the ordinary
 // colour, and on a phone the tabs wrap instead of hiding one off the edge. Made-up sites only (the demo world).
+// Runs on the app as it opens today (new menu, ocean look). The "default screen" half asks for the fuller screen in its own
+// address (?simple=0), because that is the only way to reach it now.
 //   DB_NAME_TEST=<your>_test DB_POOL_SIZE=2 DB_MAX_OVERFLOW=6 .venv/bin/python tests/ui/app_server.py --port 8270
 //   node tests/ui/flow_backlinks_simple.cjs http://127.0.0.1:8270/ [folder for screenshots]
 const { open, menu } = require("./pw.cjs");
@@ -114,7 +116,12 @@ const focusedId = (page) => page.evaluate(() => document.activeElement?.id || ""
   // ---- the simpler screen on a phone ----
   ({ browser, page, one, all } = await start({ width: 390, height: 844 }));
   const firstRow = await one("#bl-table tbody tr[data-bl]", (tr) => tr.getBoundingClientRect().top);
-  check("phone, simple: a link row shows on the first screen", firstRow < 844 - 40, Math.round(firstRow));
+  // The ocean look puts the number cards, the answer and the pipeline card first, so on a phone the table starts on the
+  // second screen (it was on the first one before the pipeline card). What must hold: the cards and the answer open the
+  // screen, and the first link row is no further than one swipe down.
+  const firstCards = await one("#bl-tiles", (t) => t.getBoundingClientRect().bottom);
+  check("phone, simple: the number cards show on the first screen", firstCards < 844 - 40, Math.round(firstCards));
+  check("phone, simple: a link row shows within the second screen", firstRow < 2 * 844 - 40, Math.round(firstRow));
   check("phone, simple: at most three answer rows before Show more", (await all(".bl-need", (els) => els.filter((e) => getComputedStyle(e).display !== "none").length)) <= 3);
   check("phone, simple: no sideways scroll", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await page.screenshot({ path: OUT + "5-phone-simple.png" });

@@ -1,6 +1,8 @@
 // Backlinks: does it count for Google, the Search Console upload, Reclaim, spam and disavow, the budget, the same-website and
 // other-language warnings, and whether my target page is indexed (URL Inspection, on the fake Google).
 // On the real app with its worker: DB_NAME_TEST=<your>_test .venv/bin/python tests/ui/app_server.py --port 8291, then node tests/ui/flow_backlink_seo.cjs http://127.0.0.1:8291/
+// On the app's real default (2026-12-24): the simpler Backlinks screen keeps its lists (All links, Mediators, Links you didn't
+// add, Reclaim), the Useful / Not useful / Lost choices and By site behind one Filter button; pick() below opens it and chooses.
 // Made-up sites only. The upload files are written here, never read from Downloads.
 const { open, menu } = require("./pw.cjs");
 const path = require("path"), fs = require("fs");
@@ -21,16 +23,20 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   await page.goto(BASE + "#backlinks?site=site-one.example");
   const settle = (ms = 700) => page.waitForTimeout(ms);
   // The link panel shows one row per question; the proof sits folded under each row.
+  // The Filter menu (backlinks-seo.js filterPop): open it, then one of its choices; offered() says whether a choice is there.
+  const filterMenu = async () => { if (!(await page.$("#popover.bl-pop"))) { await page.click("#bl-filter-btn"); await page.waitForSelector("#popover.bl-pop"); } };
+  const pick = async (attr, value, ms) => { await filterMenu(); await page.click(`#popover.bl-pop [${attr}="${value}"]`); await settle(ms); };
+  const offered = async (attr, value) => { if (!(await page.$("#bl-filter-btn"))) return 0; await filterMenu(); const n = await page.locator(`#popover.bl-pop [${attr}="${value}"]`).count(); await page.keyboard.press("Escape"); await settle(200); return n; };
   const openRows = async () => { await page.evaluate(() => document.querySelectorAll("#panel details.vd-q").forEach((d) => { d.open = true; })); await settle(150); };
   await page.waitForSelector("#bl-tiles", { timeout: 30000 }); await settle(1200);
-  if (await page.$('[data-bl-section="done"][aria-selected="false"]')) { await page.click('[data-bl-section="done"]'); await settle(); }
+  if (await page.$('.tabs.sections [data-bl-section="done"][aria-selected="false"]')) { await page.click('.tabs.sections [data-bl-section="done"]'); await settle(); }
 
   // the verdict beside the status, and the Live card's line
   const barista = page.locator("#bl-table tbody tr", { hasText: "barista-mag.example" });
   check("a sponsored link shows Barely useful", (await barista.locator(".vd-weak", { hasText: /^Barely useful$/ }).count()) === 1);
   check("a plain link shows Useful", (await page.locator("#bl-table tbody tr", { hasText: "foodblog.example" }).locator(".vd-counts").count()) === 1);
-  check("no separate Nofollow tag once there's a verdict", (await barista.locator(".tag", { hasText: /^Nofollow$/ }).count()) === 0);
-  const liveTile = await page.locator("#bl-tiles .tile").nth(1).innerText();
+  check("no separate Nofollow tag beside the status once there's a verdict (Link type has its own column)", (await barista.locator('td[data-label="Status"] .tag', { hasText: /^Nofollow$/ }).count()) === 0);
+  const liveTile = await page.locator("#bl-tiles .tile", { hasText: /^\s*Live/ }).first().innerText();
   check("Live card says how many are useful", /\d+ useful/.test(liveTile), liveTile.replace(/\s+/g, " "));
   await page.screenshot({ path: OUT + "1-done.png" });
 
@@ -52,9 +58,9 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   check("marked as spam shows in the row", (await page.locator("#bl-table tbody tr", { hasText: "barista-mag.example" }).locator(".tag", { hasText: "Spam" }).count()) === 1);
 
   // Search Console upload, from the Found tab
-  await page.click('[data-bl-tab="found"]'); await settle();
+  await pick("data-bl-tab", "found");
   check("Found has the disavow download for the picked site", (await page.locator('a[href*="disavow.txt?site_id="]').count()) === 1);
-  await page.click("#gsc-open"); await settle(300);
+  await page.click("#bl-add-more"); await page.click('#popover [data-bl-add="gsc-open"]'); await settle(300); // the split button beside Add backlink
   check("upload shows the three steps", (await page.locator(".gsc-steps li").count()) === 3);
   await page.screenshot({ path: OUT + "3-gsc-dialog.png" });
   await page.setInputFiles("#gsc-file", latest);
@@ -74,21 +80,21 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   let reclaimShown = false;
   for (let i = 0; i < 30 && !reclaimShown; i += 1) {
     await page.goto("about:blank"); await page.goto(BASE + "#backlinks?site=site-one.example"); await settle(1500);
-    reclaimShown = (await page.locator('[data-bl-tab="reclaim"]').count()) === 1;
+    reclaimShown = (await offered("data-bl-tab", "reclaim")) === 1;
   }
-  check("a Reclaim tab appears", reclaimShown);
+  check("Reclaim appears in the Filter menu", reclaimShown);
   if (reclaimShown) {
-    await page.click('[data-bl-tab="reclaim"]'); await settle();
+    await pick("data-bl-tab", "reclaim");
     const rows = await page.locator("#rc-table tbody").innerText();
     check("it lists the gone page with its links", rows.includes("/old-offer") && rows.includes("404") && rows.includes("37"), rows.replace(/\s+/g, " "));
     check("the live page isn't listed", !rows.includes("/subscription"));
     await page.screenshot({ path: OUT + "4-reclaim.png" });
   }
-  await page.click('[data-bl-tab="all"]'); await settle();
+  await pick("data-bl-tab", "all");
   check("Google sees it on the logged link", (await page.locator("#bl-table tbody tr", { hasText: "foodblog.example" }).locator(".vd-google").count()) === 1);
 
   // budget
-  await page.click('[data-bl-tab="mediators"]'); await settle(1200);
+  await pick("data-bl-tab", "mediators", 1200);
   await page.click("[data-vd-budget]"); await settle(300);
   await page.fill("#vd-amount", "400"); await page.selectOption("#vd-currency", "EUR");
   await page.click("#vd-budget-save"); await settle(1000);
@@ -105,7 +111,7 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
     }, siteId);
     check("Search Console connected on the fake Google", ok);
   }
-  await page.click('[data-bl-tab="all"]'); await settle();
+  await pick("data-bl-tab", "all");
   await page.locator("#bl-table tbody tr", { hasText: "barista-mag.example" }).locator("[data-open-bl]").dispatchEvent("click"); await settle(800);
   await openRows();
   await page.click("#link-check-now"); await settle(800);
@@ -145,25 +151,27 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   await page.keyboard.press("Escape"); await settle(400);
 
   // the four filters, anchor types, By website
-  check("a Useful chip", (await page.locator('[data-bl-filter="useful"]').count()) === 1);
-  check("a Not useful chip", (await page.locator('[data-bl-filter="useless"]').count()) === 1);
-  await page.click('[data-bl-filter="useful"]'); await settle();
+  check("a Useful choice", (await offered("data-bl-filter", "useful")) === 1);
+  check("a Not useful choice", (await offered("data-bl-filter", "useless")) === 1);
+  await pick("data-bl-filter", "useful");
+  check("the filter in use shows as a chip beside Filter", (await page.locator('.bl-on[data-bl-filter="all"]').count()) === 1);
   const usefulRows = await page.locator("#bl-table tbody tr").allInnerTexts();
   check("Useful lists only links that count", usefulRows.length >= 1 && usefulRows.every((r) => r.includes("Useful")), usefulRows.length);
-  await page.click('[data-bl-filter="useless"]'); await settle();
+  await pick("data-bl-filter", "useless");
   check("Not useful lists the sponsored link", (await page.locator("#bl-table tbody tr", { hasText: "barista-mag.example" }).count()) === 1);
-  await page.click('[data-bl-filter="all"]'); await settle();
+  await pick("data-bl-filter", "all");
   const anchorTags = await page.locator("#bl-table .vd-anchor").allInnerTexts();
   check("anchor types show under the anchors", anchorTags.length >= 1, anchorTags.join(", "));
   await page.screenshot({ path: OUT + "11-chips.png" });
-  await page.click('[data-vd-view="website"]'); await settle();
+  await pick("data-vd-view", "website");
   const sites = await page.locator("#bl-sites tbody tr").count();
   check("By website: one row per website", sites >= 3, sites);
   await page.screenshot({ path: OUT + "12-by-website.png" });
   await page.click('#bl-sites [data-vd-domain="barista-mag.example"]'); await settle();
   const onlyBarista = await page.locator("#bl-table tbody tr").allInnerTexts();
   check("a website opens its own links", onlyBarista.length >= 1 && onlyBarista.every((r) => r.includes("barista-mag.example")), onlyBarista.length);
-  await page.click('.chips [data-vd-domain=""]'); await settle();
+  await page.click('.bl-on[data-vd-domain=""]'); await settle(); // the chip's × puts the site filter back
+  if (await page.$('.bl-on[data-vd-view="page"]')) { await page.click('.bl-on[data-vd-view="page"]'); await settle(); }
 
   // Ahrefs: no Site traffic column until its key is connected
   const ahrefsOn = await page.evaluate(async (id) => (await (await fetch(`api/backlinks?site_id=${id}`)).json()).site.ahrefs, siteId);
@@ -182,7 +190,7 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   await page.screenshot({ path: OUT + "13-site-traffic.png" });
 
   // the same website twice
-  await page.click('[data-bl-tab="all"]'); await settle();
+  await pick("data-bl-tab", "all");
   await page.click("#add-backlink"); await settle(400);
   await page.fill("#bl-src", "https://foodblog.example/another-post");
   await settle(200);
@@ -201,13 +209,11 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   await page.screenshot({ path: OUT + "6-dup.png" });
   await page.click("[data-discard-panel]"); await settle(300);
 
-  // dark and French
-  await menu(page, "theme"); await settle(400);
-  await page.screenshot({ path: OUT + "7-dark.png" });
+  // French (dark mode was removed on 2026-12-24)
   await menu(page, "lang"); await settle(600);
   check("French words", (await page.locator("#bl-table").innerText()).includes("Peu utile"));
   await page.screenshot({ path: OUT + "8-fr.png" });
-  await menu(page, "lang"); await menu(page, "theme");
+  await menu(page, "lang");
 
   // phone width
   await page.setViewportSize({ width: 390, height: 844 }); await settle(600);

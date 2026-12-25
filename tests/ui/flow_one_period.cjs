@@ -77,7 +77,7 @@ async function visit(page, hash, range, lang) {
       await page.screenshot({ path: name("05-today"), fullPage: true });
 
       // AI search: weekly chart, every date under its point.
-      await visit(page, "#ai?site=site-one.example", { preset: "28d", compare: "prev" }, lang);
+      await visit(page, "#ai/visits?site=site-one.example", { preset: "28d", compare: "prev" }, lang); // AI search → AI visits: the weekly charts have their own tab
       // Each chart on its own: every date at its point's share of the width (index / (weeks − 1), half way for one week),
       // and the last week has its date.
       const aiCharts = await page.$$eval("[data-lv-chart^='ai-weeks']", (boxes) => boxes.map((b) => ({

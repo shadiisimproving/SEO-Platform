@@ -21,18 +21,23 @@ const settle = (page, ms = 1200) => page.waitForTimeout(ms);
 const text = (page, sel) => page.locator(sel).first().innerText().catch(() => "");
 const sideways = (page) => page.evaluate(() => Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, (document.querySelector("#main")?.scrollWidth || 0) - (document.querySelector("#main")?.clientWidth || 0)));
 
+// What AI says is AI search's first tab, in the area's tab row under the head (the menu of 2026-12-24); the screen has no tab row of its own.
+const BRAND_TAB = '.area-tabs [data-nm-route="ai"][data-nm-comp="brand"]';
+async function brandTab(page) {
+  if (await page.locator(BRAND_TAB).count() && (await page.getAttribute(BRAND_TAB, "aria-current")) === null) await page.click(BRAND_TAB);
+}
 async function start({ width = 1600, height = 1200, lang = "en" } = {}) {
   const run = await open({ width: Math.max(width, 1200), height });
   const { page } = run;
   // The harness has no login, so /api/auth/me answers 404 on every page: that one is expected. Any other failure counts.
   run.bad = [];
   page.on("response", (r) => { if (r.status() >= 400 && !r.url().includes("/api/auth/me") && !/favicon|\/logos\//.test(r.url())) run.bad.push(`${r.status()} ${r.url()}`); });
-  await page.goto(`${ROOT}?simple=1#ai`); await settle(page, 1800);
+  await page.goto(`${ROOT}#ai`); await settle(page, 1800);
   if (lang === "fr") { await menu(page, "lang"); await settle(page, 300); await page.keyboard.press("Escape"); }
   await page.click("#site-switch"); await settle(page, 300);
   await page.locator("[data-pick-site]", { hasText: "site-one.example" }).first().click(); await settle(page, 1500);
   if (width < 1200) { await page.setViewportSize({ width, height }); await settle(page, 600); }
-  await page.click('[data-ai-tab="brand"]'); await settle(page, 1800);
+  await brandTab(page); await settle(page, 1800);
   return run;
 }
 const shot = async (page, name, sel = null) => {
@@ -61,12 +66,12 @@ async function waitForAnswers(page, label) {
   for (const q of before.questions) await apiCall(page, "DELETE", `ai-brand/questions/${q.id}`);
   for (const k of ["brightdata_ai", "semscraper"]) await apiCall(page, "DELETE", `app-keys/${k}`).catch(() => {});
   await apiCall(page, "PUT", "insights/ai", { sites: [{ id: siteId, provider: "none" }] });
-  check(await page.locator('[data-ai-tab="brand"]').count() === 1, "a fifth tab: What AI says");
+  check(await page.locator(BRAND_TAB).count() === 1 && (await page.locator(".area-tabs .page-tab").first().innerText()).trim() === "What AI says" && !(await page.locator("[data-ai-tab]").count()), "What AI says is AI search's first tab, in the area's row");
   if (!before.last) {
     await page.reload(); await settle(page, 1500);
     await page.click("#site-switch"); await settle(page, 300);
     await page.locator("[data-pick-site]", { hasText: "site-one.example" }).first().click(); await settle(page, 1500);
-    await page.click('[data-ai-tab="brand"]'); await settle(page, 1800);
+    await brandTab(page); await settle(page, 1800);
     const empty = await text(page, ".ab-empty");
     check(empty.includes("Bright Data AI scrapers") && empty.includes("Semscraper"), `no key: says which key to paste: ${empty.replace(/\s+/g, " ").slice(0, 120)}`);
     check(await page.locator('.ab-empty [data-lv-connect="brightdata_ai"]').count() === 1 && await page.locator('.ab-empty [data-lv-connect="semscraper"]').count() === 1, "and links Settings for each");
@@ -76,7 +81,7 @@ async function waitForAnswers(page, label) {
     await shot(page, "brand-semscraper-settings.png", "#panel");
     await page.keyboard.press("Escape"); await settle(page, 600);
     if (await page.evaluate(() => window.UI.state.route) !== "ai") { await page.goBack(); await settle(page, 1500); }
-    if (!(await page.locator('[data-ai-tab="brand"][aria-selected="true"]').count())) { await page.click('[data-ai-tab="brand"]'); await settle(page, 1000); }
+    await brandTab(page); await settle(page, 1000);
   }
 
   // ---- keys pasted (the fake accepts any), no questions ----

@@ -52,7 +52,8 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
 
   // An older competitor of the demo, with pages read: the Their site tables fill in.
   const rows = (await call("GET", `competitors?site_id=${site.id}`)).competitors.filter((c) => c.id !== added.id && c.crawl?.status !== "blocked");
-  await page.click('[data-comp-tab="summary"]').catch(() => {}); await settle();
+  // Competitors has no tab row of its own (2026-12-24): back to the list by its address.
+  await page.goto("about:blank"); await page.goto(BASE + "#competitors/list"); await settle();
   await page.click(`[data-cs-open="${rows[0].id}"]`); await settle();
   await tab("site");
   await page.screenshot({ path: OUT + "4-their-site-read.png", fullPage: true });

@@ -1,7 +1,8 @@
-// Track B (2026-12-04): the Keywords and Pages Dashboard tabs, the way a person uses them.
+// Track B (2026-12-04): the Pages Dashboard tab, and Positions where the Keywords Dashboard's address lands since the
+// menu of 2026-12-24, the way a person uses them.
 // Needs the real app on the fake internet, on a database of your own:
 //   DB_NAME_TEST=test_dash_b_ui_test .venv/bin/python tests/ui/app_server.py --port 8376 --slow 0
-// Run: SEOCC_REAL_DEFAULT=1 node tests/ui/flow_dash_b.cjs <screenshots folder> http://127.0.0.1:8376/
+// Run: node tests/ui/flow_dash_b.cjs <screenshots folder> http://127.0.0.1:8376/
 const { open, menu } = require("./pw.cjs");
 const out = process.argv[2] || "reports/dash-b-2026-12-04";
 const BASE = process.argv[3] || "http://127.0.0.1:8376/";
@@ -48,33 +49,32 @@ async function seeAll(page, route) {
   const { browser, page, problems } = await open({ url: `${BASE}#keywords-dash` });
 
   // ---- Keywords ----------------------------------------------------------------------------------
-  await settle(page);
+  // The Keywords Dashboard went with the menu of 2026-12-24: its address opens Positions, which holds its cards.
+  await page.waitForSelector("#kw-table", { timeout: 20000 }); await page.waitForTimeout(800);
+  let w = await where(page);
+  check(w.route === "keywords" && /^#keywords(\?|$)/.test(w.hash), `Keywords: the old Dashboard address opens Positions (${w.hash})`);
   let f = await facts(page);
-  check(f.tabs.join("|") === "Dashboard|Positions|Check any keyword|AI Overview watch" && f.current === "Dashboard", `Keywords: opens on Dashboard, then its three tabs (${f.tabs.join(", ")})`);
-  check(["Positions", "Check any keyword", "AI Overview watch"].every((s) => f.sections.includes(s)), `Keywords: the three sections (${f.sections.join(", ")})`);
-  check(f.kpis >= 4, `Keywords: the number cards are there (${f.kpis})`);
-  check(f.cards.includes("Keyword positions") && f.cards.includes("Biggest moves") && f.cards.includes("Keywords by ranking"), `Keywords: the ladder, Biggest moves and Keywords by ranking (${f.cards.join(", ")})`);
-  check(!f.fails, "Keywords: no block failed to load");
-  await page.screenshot({ path: `${out}/keywords-dash.png`, fullPage: true });
-  const kwMore = await seeAll(page, "keywords-dash");
-  check(kwMore >= 3, `Keywords: a "See all" per section (${kwMore})`);
+  check(f.tabs.length === 0 && !(await page.$(".dash-page")), `Keywords: one screen, so no tab row (${f.tabs.join(", ")})`);
+  check(Boolean(await page.$("#okp-ladder")) && Boolean(await page.$("[data-rank-trends]")), "Keywords: Positions has the ladder and Keywords by ranking");
+  check(Boolean(await page.$("#kw-check-any")), "Keywords: Check any keyword opens from its button");
+  await page.screenshot({ path: `${out}/keywords.png`, fullPage: true });
 
-  // A keyword of Biggest moves opens its panel on Positions.
-  await page.goto(`${BASE}#keywords-dash`); await settle(page);
-  const kw = page.locator(".dash-page [data-kwr-open]").first();
+  // A keyword opens its panel on Positions.
+  const kw = page.locator("#kw-table tbody [data-kwr-open]").first();
   if (await kw.count()) {
-    await kw.click(); await page.waitForTimeout(1500);
-    const w = await where(page);
-    check(w.route === "keywords", `a keyword of Biggest moves opens Positions (${w.hash})`);
+    await kw.click(); await page.waitForSelector("#panel", { timeout: 8000 }).catch(() => {});
+    w = await where(page);
+    check(w.route === "keywords" && Boolean(await page.$("#panel")), `a keyword opens its panel on Positions (${w.hash})`);
+    await page.keyboard.press("Escape"); await page.waitForTimeout(300);
   }
 
   // ---- Pages -------------------------------------------------------------------------------------
   await page.goto(`${BASE}#pages-dash`); await settle(page);
   f = await facts(page);
-  check(f.tabs.join("|") === "Dashboard|Pages|Content|Site map|Site health" && f.current === "Dashboard", `Pages: opens on Dashboard, then its four tabs (${f.tabs.join(", ")})`);
+  check(f.tabs.join("|") === "Dashboard|Pages|Content tracker|Site map|Site health" && f.current === "Dashboard", `Pages: opens on Dashboard, then its four tabs (${f.tabs.join(", ")})`);
   check(["Pages", "Content", "Site health", "Site map"].every((s) => f.sections.includes(s)), `Pages: the four sections (${f.sections.join(", ")})`);
   check(f.cards.includes("Problems by type") && f.cards.includes("Not on Google") && f.cards.includes("Link checker"), `Pages: Site health's blocks (${f.cards.join(", ")})`);
-  check(/Health score/.test(f.text) && /Pages read/.test(f.text), "Pages: the health score cards");
+  check(/Health score/.test(f.text) && /Pages tested/.test(f.text), "Pages: the health score cards");
   check(!f.fails, "Pages: no block failed to load");
   await page.screenshot({ path: `${out}/pages-dash.png`, fullPage: true });
   const pgMore = await seeAll(page, "pages-dash");
@@ -85,7 +85,7 @@ async function seeAll(page, route) {
   const filter = page.locator('.dash-page [data-pg-filter="noindex"]').first();
   if (await filter.count()) {
     await filter.click(); await page.waitForTimeout(1500);
-    const w = await where(page);
+    w = await where(page);
     const pressed = await page.getAttribute('[data-pg-filter="noindex"][aria-pressed="true"]', "data-pg-filter").catch(() => null);
     check(w.route === "pages" && /show=noindex/.test(w.hash) && pressed === "noindex", `Not indexed opens Pages filtered (${w.hash})`);
   }
@@ -102,8 +102,9 @@ async function seeAll(page, route) {
   check(f.sections.includes("Santé du site") && f.sections.includes("Plan du site"), `French: the section titles (${f.sections.join(", ")})`);
   await menu(page, "lang"); await page.waitForTimeout(500);
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const route of ["keywords-dash", "pages-dash"]) {
-    await page.goto(`${BASE}#${route}`); await settle(page);
+  for (const route of ["keywords", "pages-dash"]) {
+    await page.goto(`${BASE}#${route}`);
+    if (route === "keywords") { await page.waitForSelector("#kw-table", { timeout: 20000 }); await page.waitForTimeout(600); } else await settle(page);
     f = await facts(page);
     check(!f.wide, `phone, ${route}: nothing wider than the screen`);
     await page.screenshot({ path: `${out}/${route}-phone.png`, fullPage: true });

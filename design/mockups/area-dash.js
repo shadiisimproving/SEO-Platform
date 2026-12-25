@@ -41,8 +41,22 @@
     redrawQueued = true;
     setTimeout(() => {
       redrawQueued = false;
-      if (areaOfRoute(UI?.state?.route) && !UI.$?.("#panel")) UI.render();
+      if (!areaOfRoute(UI?.state?.route)) return;
+      if (UI.$?.("#panel")) afterPanel(); else UI.render();
     }, 30);
+  }
+  /* An answer that landed under an open panel is drawn when the panel has closed, never dropped: after a channel rule was
+     added on Traffic and leads, the Leads card stayed on its grey boxes until another screen was opened (2026-12-24). */
+  let panelWatch = null;
+  function afterPanel() {
+    const root = document.getElementById("panel-root");
+    if (panelWatch || !root || typeof MutationObserver !== "function") return;
+    panelWatch = new MutationObserver(() => {
+      if (UI.$?.("#panel")) return;
+      panelWatch.disconnect(); panelWatch = null;
+      if (areaOfRoute(UI?.state?.route)) UI.render();
+    });
+    panelWatch.observe(root, { childList: true });
   }
   function get(path, { route } = {}) {
     const here = UI.state.route;

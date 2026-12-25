@@ -1,8 +1,8 @@
 // The simpler screens' number card (UI.card) and (i) (UI.info), driven by hand like a normal user (track B, 2026-11-11).
 // Every variant on one test page inside the app, with the switch on: plain cards, link cards (Today), switch cards (Overview),
 // button cards (Competitors), an unknown number, a card without a graph, the period before dashed, a day read by pointer, keys
-// and tap, the (i) by hover, keyboard and tap, the page tabs; then 1440 and 390 px, light and dark, English and French. With
-// the switch off the same markup gets none of the new look. Made-up numbers only.
+// and tap, the (i) by hover, keyboard and tap, the page tabs; then 1440 and 390 px, English and French. With
+// the switch off (?simple=0) the same markup gets none of the card's layout. Made-up numbers only.
 // Needs: DB_NAME_TEST=test_x_test .venv/bin/python tests/ui/app_server.py --port 8281 --slow 0
 // Usage: node tests/ui/flow_number_card.cjs http://127.0.0.1:8281/ [folder for screenshots]
 const fs = require("fs");
@@ -179,9 +179,9 @@ async function whole(page, path) {
   const ends = await on(page, '#demo-today [data-card="visits"] .ncard-days', (d) => [...d.children].map((x) => x.textContent).join(" | "));
   check(ends === "14 Oct | 10 Nov", "a tall card names its first and last day", ends);
   const colours = await onAll(page, "#demo-report .ncard", (c) => c.map((x) => getComputedStyle(x).getPropertyValue("--c").trim()));
-  // Purple only ever means a competitor (UI critique, 2026-11-12): the rotation is blue, teal, indigo, grey.
-  const tokens = await page.evaluate(() => ["--c-blue", "--c-teal", "--c-indigo", "--c-grey"].map((k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim()));
-  check(colours.join() === tokens.join(), "one colour per card, from look-clear's rule: blue, teal, indigo, grey", colours.join());
+  // The ocean look (look-ocean.css) gives every card its one blue; look-clear's rotation of four colours is gone.
+  const blue = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--cb-blue").trim());
+  check(colours.length === 4 && colours.every((c) => c === blue), "every card takes the ocean look's one blue", colours.join());
   const lineColour = await page.evaluate(() => {
     const card = document.querySelector('#demo-report [data-card="leads"]'), probe = document.createElement("span");
     probe.style.color = getComputedStyle(card).getPropertyValue("--c"); document.body.append(probe);
@@ -226,13 +226,14 @@ async function whole(page, path) {
   const lift = topRest - (await box(page, '#demo-today [data-card="visits"]')).y;
   check(shadowRest !== shadowHover && Math.abs(lift) < 0.5, "a link card answers the pointer with its shadow, without lifting", `${shadowRest} → ${shadowHover} · lift ${lift}`);
   await page.mouse.move(5, 5);
-  check(/inset/.test(await css(page, '#demo-report [data-card="visits"]', "box-shadow")), "a plain card has the Clear shadow and line");
-  check(/inset/.test(await css(page, '#demo-overview [data-card="clicks"]', "box-shadow")) && /3px/.test(await css(page, '#demo-overview [data-card="clicks"]', "box-shadow")), "a pressed switch shows its 3 px top line");
+  // Ocean: a card is flat white with 18 px corners, no shadow or line; a pressed switch is told by its filled dot alone.
+  const plain = await on(page, '#demo-report [data-card="visits"]', (c) => { const st = getComputedStyle(c); return [st.backgroundColor, st.borderRadius, st.boxShadow].join(" · "); });
+  check(plain === "rgb(255, 255, 255) · 18px · none", "a plain card is the ocean card: white, 18 px corners, no shadow", plain);
   check((await onAll(page, "#demo-overview .ncard-key", (k) => k.map((x) => getComputedStyle(x).backgroundColor !== "rgba(0, 0, 0, 0)").join())) === "true,true,false,false", "pressed switches have a filled dot, the others a hollow one");
   await page.focus('#demo-today [data-card="leads"]');
   check(await page.evaluate(() => document.activeElement?.dataset.card === "leads"), "a link card takes keyboard focus as one control");
   await page.click('#demo-today [data-card="visits"]'); await settle(page, 1200);
-  check(await page.evaluate(() => location.hash.startsWith("#channels")), "clicking a link card opens its screen");
+  check(await page.evaluate(() => location.hash.startsWith("#traffic-dash")), "clicking a link card opens its screen (Channels is Traffic's dashboard since the menu of 2026-12-24)", await page.evaluate(() => location.hash));
   await page.goto(`${BASE}?flow=${Date.now()}&simple=1#tasks`); await page.waitForSelector(".nav-item"); await settle(page, 1200); await inject(page);
 
   // The (i) of a date line: hover, keyboard, Escape
@@ -256,17 +257,6 @@ async function whole(page, path) {
   check((await css(page, '.page-tab[aria-selected="false"]', "color")) !== (await css(page, '.page-tab[aria-selected="true"]', "color")), "the chosen tab is in the accent colour");
   check(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || document.getElementById("main").scrollWidth > document.getElementById("main").clientWidth)), "no sideways scroll at 1440");
 
-  // ---- dark ----
-  await menu(page, "theme"); await settle(page, 300); await page.keyboard.press("Escape"); await settle(page, 400);
-  check(await page.evaluate(() => document.documentElement.dataset.theme === "dark"), "dark mode on");
-  check((await css(page, '#demo-report [data-card="visits"]', "background-color")) === "rgb(30, 36, 43)", "dark: the card is the charcoal glass", await css(page, '#demo-report [data-card="visits"]', "background-color"));
-  await page.screenshot({ path: `${SHOTS}/card-1440-dark-en.png` });
-  await whole(page, `${SHOTS}/card-1440-dark-en-all.png`);
-  await page.hover(".demo-line .info-i"); await settle(page, 600);
-  await page.screenshot({ path: `${SHOTS}/info-1440-dark-en.png`, clip: { x: 248, y: 0, width: 900, height: 220 } });
-  await page.mouse.move(5, 5);
-  await menu(page, "theme"); await settle(page, 300); await page.keyboard.press("Escape");
-
   // ---- French ----
   await menu(page, "lang"); await settle(page, 300); await page.keyboard.press("Escape"); await settle(page, 300);
   await inject(page);
@@ -287,25 +277,19 @@ async function whole(page, path) {
   await page.hover(".demo-line .info-i"); await settle(page, 600);
   await page.screenshot({ path: `${SHOTS}/info-1440-light-fr.png`, clip: { x: 248, y: 0, width: 900, height: 220 } });
   await page.mouse.move(5, 5);
-  await menu(page, "theme"); await settle(page, 300); await page.keyboard.press("Escape"); await settle(page, 300);
-  await page.screenshot({ path: `${SHOTS}/card-1440-dark-fr.png` });
-  await page.hover(".demo-line .info-i"); await settle(page, 600);
-  await page.screenshot({ path: `${SHOTS}/info-1440-dark-fr.png`, clip: { x: 248, y: 0, width: 900, height: 220 } });
-  await page.mouse.move(5, 5);
-  await menu(page, "theme"); await settle(page, 300); await page.keyboard.press("Escape");
   await menu(page, "lang"); await settle(page, 300); await page.keyboard.press("Escape");
   const errors1440 = [...problems.filter((p) => !/Failed to load resource/.test(p)), ...failed];
   check(errors1440.length === 0, "no page errors or failed requests at 1440", errors1440.join(" | "));
   await browser.close();
 
   // ---- 390, a phone with touch: two a row, smaller figure and graph, a tap reads a day and opens the (i) ----
-  for (const [theme, lang] of [["light", "en"], ["dark", "en"], ["light", "fr"], ["dark", "fr"]]) {
+  for (const [theme, lang] of [["light", "en"], ["light", "fr"]]) {
     const run = await open({ width: 1440, height: 900 });
     const ctx = await run.browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
     const phone = await ctx.newPage();
     const errors = [];
     phone.on("pageerror", (e) => errors.push(e.message));
-    await phone.goto(`${BASE}?flow=${Date.now()}&simple=1&theme=${theme}&lang=${lang}#tasks`); await phone.waitForSelector(".nav-item", { state: "attached" }); await settle(phone, 1500);
+    await phone.goto(`${BASE}?flow=${Date.now()}&simple=1&lang=${lang}#tasks`); await phone.waitForSelector(".nav-item", { state: "attached" }); await settle(phone, 1500);
     await inject(phone);
     const tag = `390-${theme}-${lang}`;
     await phone.screenshot({ path: `${SHOTS}/card-${tag}.png` });
@@ -343,8 +327,7 @@ async function whole(page, path) {
   const off = await start({ simple: "0" });
   await inject(off.page);
   check(await off.page.evaluate(() => document.documentElement.dataset.simple === "0" && window.UI.simple() === false), "the switch is off (?simple=0)");
-  check((await css(off.page, '#demo-report [data-card="visits"]', "display")) === "block" && (await css(off.page, '#demo-report [data-card="visits"]', "border-radius")) === "0px", "switch off: .ncard has no look of its own");
-  check((await css(off.page, '#demo-report [data-card="visits"]', "--c")) === "", "switch off: look-clear gives .ncard no colour");
+  check((await css(off.page, '#demo-report [data-card="visits"]', "display")) === "block", "switch off: .ncard has no layout of its own");
   check((await css(off.page, ".page-tab", "min-height")) !== "40px", "switch off: page tabs have no look of their own");
   await off.browser.close();
 

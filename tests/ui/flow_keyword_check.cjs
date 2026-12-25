@@ -21,11 +21,11 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
 
   await page.goto(BASE + "#today");
   const site = (await call("GET", "links/sites")).sites.find((s) => s.kind === "own" || s.kind === undefined) || {};
-  await page.goto("about:blank"); await page.goto(BASE + "#competitors/list"); await settle();
+  // The check has its own address since the new menu (Keywords → Positions → "Check any keyword" leads to it); no tab to press.
+  await page.goto("about:blank"); await page.goto(BASE + "#competitors/check"); await settle();
   if (await page.$("#comp-site")) { await page.selectOption("#comp-site", String(site.id)); await settle(); }
-  await page.click('[data-comp-tab="check"]'); await settle();
   await page.waitForSelector(".kc-add", { timeout: 15000 }).catch(() => {}); // a busy Mac can take longer than the settle to load the tab
-  check("the tab is there and starts empty", /No keywords yet/.test(await page.textContent("#comp-body, body")));
+  check("the screen is there and starts empty", /No keywords yet/.test(await page.textContent("#comp-body, body")));
   await page.screenshot({ path: OUT + "1-empty.png", fullPage: true });
 
   const used0 = await searches();
@@ -84,12 +84,11 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
 
   // Remove, French, narrow.
   await page.goto("about:blank"); await page.goto(BASE + "#competitors/check"); await settle();
-  if ((await page.locator(".kc-table").count()) === 0) { await page.click('[data-comp-tab="check"]'); await settle(); }
   await page.locator("[data-kc-remove]").first().click(); await settle();
   check("remove takes a keyword out", (await page.locator(".kc-table tbody tr").count()) === 3);
   check("and says so, with Undo", /” removed\./.test(await page.textContent("#toasts")) && (await page.locator("#toasts [data-undo]").count()) === 1);
   await page.evaluate(() => { window.UI.state.lang = "fr"; window.UI.render?.(); }); await settle();
-  check("French words", /Vérifier des mots-clés/.test(await page.textContent("body")) && /Concurrents classés/.test(await page.textContent("body")));
+  check("French words", /Vérifier un mot-clé/.test(await page.textContent("body")) && /Concurrents classés/.test(await page.textContent("body")));
   await page.setViewportSize({ width: 390, height: 844 }); await settle();
   await page.screenshot({ path: OUT + "4-narrow-fr.png", fullPage: true });
   check("no sideways scroll at phone width", !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));

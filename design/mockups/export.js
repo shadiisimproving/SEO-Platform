@@ -107,6 +107,9 @@
     const tab = U.state.blTab;
     if (tab !== "all") return { view: "backlinks", params, table: { mediators: "mediators", found: "found", reclaim: "reclaim" }[tab] || "done" };
     const words = [...chipWords("[data-bl-filter]", "blFilter")];
+    // The simpler screen keeps its filters behind Filter and shows the picked one as a chip with an ×, not a pressed button.
+    const on = document.querySelector("#page .bl-on[data-bl-filter] span");
+    if (!words.length && on) words.push(["Filter", on.textContent.trim()]);
     const linking = document.querySelector('#page [data-vd-domain][aria-pressed="true"] .mono'); // "Website: x", picked from the by-website view
     if (linking) words.push(["Linking websites", linking.textContent.trim()]);
     if (U.state.blMediator) words.push(["Mediator", U.state.blMediator]);

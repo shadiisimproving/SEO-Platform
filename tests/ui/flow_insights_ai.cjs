@@ -63,12 +63,12 @@ const step = async (name, fn) => { try { await fn(); } catch (e) { check(false, 
     await page.waitForTimeout(2000);
     await pickShop();
     await page.waitForTimeout(1500);
-    await page.click('[data-in-tab="changed"]');
+    await page.click('[data-in-tab="falling"]');
     await page.waitForTimeout(900);
-    // Since 2026-11-17 a search whose page is listed sits inside that page in What changed: opened through the screen's own opener.
+    // Since 2026-11-17 a search whose page is listed sits inside that page in Falling: opened through the screen's own opener.
     // Since 2026-11-17 a drop (query_down, page_down…) has "Explain with AI" (why_dropped) instead: the short Explain is on the rest.
     const qid = await page.evaluate(async () => {
-      for (const group of ["changed", "wins", "decline", "technical"]) {
+      for (const group of ["falling", "win"]) {
         const row = (await window.COMP.api("GET", `insights?group=${group}&status=open&site_id=${window.UI.siteIdPicked()}`)).rows.find((r) => !["change", "page_down", "query_down", "rank_drop", "rival_passed", "ctr_drop"].includes(r.kind));
         if (row) return row.id;
       }
@@ -97,7 +97,7 @@ const step = async (name, fn) => { try { await fn(); } catch (e) { check(false, 
   });
 
   await step("a content brief", async () => {
-    await page.click('[data-in-tab="wins"]');
+    await page.click('[data-in-tab="win"]');
     await page.waitForTimeout(900);
     await page.locator(".in-table tbody tr", { hasText: "No page of its own" }).first().click();
     await page.waitForSelector('#panel [data-in-ai="brief"]', { timeout: 5000 });
@@ -136,7 +136,7 @@ const step = async (name, fn) => { try { await fn(); } catch (e) { check(false, 
     await page.waitForTimeout(2000);
     await pickShop();
     await page.waitForTimeout(1500);
-    await page.click('[data-in-tab="wins"]');
+    await page.click('[data-in-tab="win"]');
     await page.waitForTimeout(900);
     await page.locator(".in-table tbody tr", { hasText: "Topic without a strong page" }).first().click();
     await page.waitForSelector('#panel [data-in-ai="explain"]', { timeout: 5000 });
@@ -152,7 +152,7 @@ const step = async (name, fn) => { try { await fn(); } catch (e) { check(false, 
   await step("French", async () => {
     await menu(page, "lang");
     await page.waitForTimeout(800);
-    await page.click('[data-in-tab="changed"]');
+    await page.click('[data-in-tab="falling"]');
     await page.waitForTimeout(900);
     await page.locator(".in-table tbody tr").first().click();
     await page.waitForSelector("#panel [data-in-ai-wrap]", { timeout: 5000 });

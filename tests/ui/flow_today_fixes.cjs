@@ -1,7 +1,7 @@
 // Today, Overview's See page and Refresh failing, driven by hand like a normal user (SEO review fixes, 2026-11-17).
 // Seeded demo world, with Search Console refusing on demand through a flag file (tests/ui/fake_google.py):
 //   FAKE_GSC_FAIL_FILE=<file> DB_NAME_TEST=test_fix_ui_today_test .venv/bin/python tests/ui/app_server.py --port 8292
-// Run: FAKE_GSC_FAIL_FILE=<same file> BASE=http://127.0.0.1:8292 SEOCC_REAL_DEFAULT=1 node tests/ui/flow_today_fixes.cjs [folder for screenshots]
+// Run: FAKE_GSC_FAIL_FILE=<same file> BASE=http://127.0.0.1:8292 node tests/ui/flow_today_fixes.cjs [folder for screenshots]
 const fs = require("fs");
 const { open, menu } = require("./pw.cjs");
 
@@ -41,11 +41,14 @@ async function today(page, lang = "en", width = 1440) {
     await today(page, lang, width);
     if (await page.$("#show-all")) { await page.click("#show-all"); await settle(page, 400); } // every row, the 28-day findings too
     const body = await text(page);
-    const todo = await page.$$eval(".rows li[data-row] .what .t", (e) => e.map((x) => x.textContent.trim()));
+    const todo = await page.$$eval("#cb-todo ol.cb-todo-list li[data-row] .cb-t", (e) => e.map((x) => x.textContent.trim()));
     if (lang === "en") {
       // "Key events" once the harness's worker has read the fake Google Analytics, whose sites count every key event.
-      check(/(Leads|Key events) fell 50%: 28 → 14/.test(body), `${tag}: leads halving is a to-do`);
-      check(/^(Leads|Key events) fell/.test(todo[0] || ""), `${tag}: lost leads come first`, todo[0]);
+      // Picked lead events: "Leads fell 50%: 28 → 14", the first row. Unpicked (every key event counted): the row asks to
+      // pick them and says the fall inside, after the rows that lose clicks.
+      const picked = /Leads fell 50%: 28 → 14/.test(body);
+      check(picked || /Key events fell 50% \(28 → 14\), but they count more than enquiries/.test(body), `${tag}: leads halving is a to-do`);
+      check(picked ? /^Leads fell/.test(todo[0] || "") : todo.includes("Pick your lead events"), `${tag}: lost leads come first, or the row asks to pick lead events`, todo.join(" | "));
       check(/Likely cause: lower click rate at the same place/.test(body), `${tag}: a drop row says its likely cause`);
       check(/This week: avg pos 8 → 12/.test(body), `${tag}: "close to the top 3" says the search fell this week`);
       check(/avg pos 4 → 9/.test(body) && !/#4 → #9/.test(body), `${tag}: Going down says avg pos, not a rank`);
@@ -56,7 +59,7 @@ async function today(page, lang = "en", width = 1440) {
       check(body.includes(weeks), `${tag}: the moves cards say their two weeks`, weeks);
       check(!/All clear/.test(body), `${tag}: with to-dos, no All clear`);
     } else {
-      check(/Les (leads|événements clés) ont baissé de 50 % : 28 → 14/.test(body), `${tag}: leads halving in French`);
+      check(/Les leads ont baissé de 50 % : 28 → 14|Les événements clés ont baissé de 50 % \(28 → 14\)/.test(body), `${tag}: leads halving in French`);
       check(/Cause probable : taux de clic plus bas/.test(body), `${tag}: likely cause in French`);
       check(/Cette semaine : pos\. moy\. 8 → 12/.test(body), `${tag}: this week in French`);
       check(/pos\. moy\. 4 → 9/.test(body), `${tag}: avg pos in French`);
@@ -78,7 +81,7 @@ async function today(page, lang = "en", width = 1440) {
       await page.goto(`${BASE}/#insights?site=site-one.example`); await settle(page, 2500);
       const ins = await text(page);
       check(!/The same list as Do these first/.test(ins), "Insights no longer claims to be Today's list");
-      check(/Search findings only/.test(ins), "Insights says what its list is");
+      check(/Findings/.test(ins) && Boolean(await page.$("#page")), "Insights opens on its findings");
       await shot(page, "insights-first");
     }
     check(!problems.filter((p) => !/Failed to load resource/.test(p)).length, `${tag}: no page errors`, problems.join(" | "));

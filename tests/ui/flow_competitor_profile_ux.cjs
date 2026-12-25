@@ -1,4 +1,4 @@
-// The Competitors screens the owner found hard on 2026-11-09: open a competitor from Summary by its name or row,
+// The Competitors screens the owner found hard on 2026-11-09: open a competitor from its card (Open, or the rail's arrow when the cards are folded),
 // a chart that keeps its size, honest "You" values, questions with Show more and a Task, and links added from the profile.
 // Run against the demo world: DB_NAME_TEST=test_x_test .venv/bin/python tests/ui/app_server.py --port 8263
 const { open } = require("./pw.cjs");
@@ -20,23 +20,26 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   const onProfile = () => page.evaluate(() => Boolean(document.querySelector("[data-pt-tab]")));
   const count = (sel) => page.evaluate((s) => document.querySelectorAll(s).length, sel);
 
-  await page.goto(BASE + "#competitors/summary");
-  await page.waitForSelector("#cs-rivals-table tbody tr", { timeout: 15000 });
-  await settle();
-  await page.locator("#cs-rivals-table").screenshot({ path: OUT + "1-summary-rivals.png" });
-  const first = await page.evaluate(() => document.querySelector("#cs-rivals-table tbody tr .cs-rival-open")?.textContent.trim());
-  check("the competitor's name is a button", Boolean(first), first);
+  // The real default (2026-12-24): Competitors lists its competitors as cards, each with its own Open; folded to a rail of
+  // logos, each logo has a small arrow that opens it. (The table of the fuller screens, #cs-rivals-table, is not drawn.)
+  const toList = async () => { await page.goto("about:blank"); await page.goto(BASE + "#competitors/summary?site=site-one.example"); await page.waitForSelector("#cs-rivals-list .cs-card[data-cs-card]", { timeout: 15000 }); await settle(); };
+  const unfold = async () => { if (await page.$('[data-cs-slim][aria-pressed="true"]')) { await page.click("[data-cs-slim]"); await settle(300); } };
+  const openFirst = async () => { await toList(); await unfold(); await page.click("#cs-rivals-list .cs-card[data-cs-card] .cs-card-open"); await settle(1800); };
+  await toList(); await unfold();
+  await page.locator("#cs-rivals-list").screenshot({ path: OUT + "1-summary-rivals.png" });
+  const first = await page.evaluate(() => document.querySelector("#cs-rivals-list .cs-card[data-cs-card] .cs-card-name")?.textContent.trim());
+  check("the competitor's card carries its name and an Open button", Boolean(first) && (await count("#cs-rivals-list .cs-card[data-cs-card] .cs-card-open")) > 0, first);
 
-  await page.click("#cs-rivals-table tbody tr .cs-rival-open");
+  await page.click("#cs-rivals-list .cs-card[data-cs-card] .cs-card-open");
   await settle(1800);
-  check("clicking the name opens the competitor", await onProfile());
+  check("Open on the card opens the competitor", await onProfile());
 
-  await page.goto(BASE + "#competitors/summary");
-  await page.waitForSelector("#cs-rivals-table tbody tr", { timeout: 15000 });
-  await settle();
-  await page.click("#cs-rivals-table tbody tr[data-cs-row] td:nth-child(3)");
+  await toList();
+  if (!(await page.$('[data-cs-slim][aria-pressed="true"]'))) { await page.click("[data-cs-slim]"); await settle(300); }
+  await page.hover("#cs-rivals-list .cs-card[data-cs-card]");
+  await page.click("#cs-rivals-list .cs-card[data-cs-card] .cs-rail-open");
   await settle(1800);
-  check("clicking anywhere on the row opens it", await onProfile());
+  check("folded to logos, the arrow beside a logo opens it", await onProfile());
 
   // Activity: one key, a chart of fixed height, labels at their real size.
   await tab("activity");
@@ -53,11 +56,7 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
     // The chart's own rules still have to hold when it is drawn: made-up months on the real answer (the demo competitor has too few), then the same checks.
     const INSIGHTS = "**/api/competitors/*/insights**";
     await page.route(INSIGHTS, async (r) => { const a = await (await r.fetch()).json(); (a.rhythm?.months || []).forEach((m, i) => { m.theirs = (i % 4) + 1; }); await r.fulfill({ json: a }).catch(() => {}); });
-    await page.goto(BASE + "#competitors/summary");
-    await page.waitForSelector("#cs-rivals-table tbody tr", { timeout: 15000 });
-    await settle();
-    await page.click("#cs-rivals-table tbody tr .cs-rival-open");
-    await settle(1800);
+    await openFirst();
     await tab("activity");
     await page.mouse.move(2, 2);
     const made = await page.evaluate(() => {
@@ -135,10 +134,7 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
     body.questions = fakeQuestions("rival-one.example", "accounting in Dubai");
     await route.fulfill({ response: reply, json: body });
   });
-  await page.goto(BASE + "#competitors/summary");
-  await page.waitForSelector("#cs-rivals-table tbody tr .cs-rival-open", { timeout: 15000 });
-  await settle();
-  await page.click("#cs-rivals-table tbody tr .cs-rival-open");
+  await openFirst();
   await page.waitForSelector("[data-pt-tab]", { timeout: 15000 });
   await settle();
   await tab("activity");

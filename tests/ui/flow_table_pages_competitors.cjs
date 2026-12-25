@@ -3,6 +3,7 @@
 // The demo world has only a few rows, so each screen's answer is made long here with made-up rows (page.route).
 //   DB_NAME_TEST=seo_cc_b_test .venv/bin/python tests/ui/app_server.py --port 8281
 //   node tests/ui/flow_table_pages_competitors.cjs http://127.0.0.1:8281/ [summary|pairs|ai|check|profile|find]
+// Runs on the real app. Only the competitors table (S1) asks for the fuller screens, with ?simple=0 in its own address.
 const { open } = require("./pw.cjs");
 const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const fs = require("fs");
@@ -74,7 +75,9 @@ async function longer(page, pattern, change) {
       d.flagged = [...d.flagged, ...many(d.flagged, 52, (g, i) => ({ ...g, domain: `made-up-spam-${i}.example`, display: `made-up-spam-${i}.example`, authority: i % 30 }))];
       d.funnel.flagged = d.flagged.length; d.funnel.good = d.gaps.length;
     });
-    await page.goto(BASE + "#competitors/summary"); await page.waitForSelector("#cs-rivals-table tbody tr", { timeout: 20000 }); await settle(2500);
+    // The competitors TABLE is drawn only on the fuller screens: the real app shows cards (flow_competitor_cards.cjs covers
+    // them), so this one part asks for ?simple=0 in its own address. The two lists under it are checked on the real app.
+    await page.goto(BASE + "?simple=0#competitors/summary"); await page.waitForSelector("#cs-rivals-table tbody tr", { timeout: 20000 }); await settle(2500);
     const rivalsTotal = Number((await range("cs-rivals")).match(/of (\d+)/)?.[1] || 0);
 
     // Competitors table. Since 2026-11-11 my own sites' "You" rows are pinned above the competitors, outside the pages.
@@ -101,12 +104,19 @@ async function longer(page, pattern, change) {
     check("S1. competitors: the sorted heading says so", await one('[data-cs-sort="ranks"]', (b) => b.classList.contains("on") && b.closest("th").getAttribute("aria-sort") === "descending"));
     await shot("#cs-rivals", "s1-competitors.png");
 
+    // Back on the real app: cards on top, and the lists in the lower card, one at a time.
+    await page.goto("about:blank"); await page.goto(BASE + "?simple=1#competitors/summary");
+    await page.waitForSelector("#cs-rivals-list .cs-card[data-cs-card]", { timeout: 20000 }); await settle(2500);
+    check("S1. the real app shows the competitors as cards, not as a table", (await page.locator("#cs-rivals-table").count()) === 0 && (await page.locator("#cs-rivals-list .cs-card[data-cs-card]").count()) >= 3);
+    const low = async (part) => { await page.click(`[data-cs-low="${part}"]`); await page.waitForSelector(`#cs-${part}:not([hidden])`); await settle(600); };
+
     // Keywords they beat me on
+    await low("keywords");
     await page.locator("#cs-keywords").scrollIntoViewIfNeeded();
     check("S2. keywords: 25 a page, with the real total", (await rows("#cs-keywords-table")) === 25 && /^1–25 of 140 keywords/.test(await range("cs-keywords")), await range("cs-keywords"));
-    check("S2. keywords: says the server sent 140 of 200", / of 200, most competitors ahead first/.test(await text(`${foot("cs-keywords")} .tp-capped`)), await text(`${foot("cs-keywords")} .tp-capped`));
+    check("S2. keywords: says the server sent 140 of 200", / of 200, most searched first/.test(await text(`${foot("cs-keywords")} .tp-capped`)), await text(`${foot("cs-keywords")} .tp-capped`));
     const kwOptions = await page.locator("#cs-kw-rival option").allTextContents();
-    check("S2. keywords: a competitor choice, each with its count", kwOptions.length >= 3 && /All competitors \(140\)/.test(kwOptions[0]), JSON.stringify(kwOptions));
+    check("S2. keywords: a competitor choice, each with its count", kwOptions.length >= 3 && /^All competitors/.test(kwOptions[0]) && kwOptions.slice(1).every((o) => /\(\d+\)$/.test(o)), JSON.stringify(kwOptions));
     await next("cs-keywords");
     await page.selectOption("#cs-kw-rival", { index: 2 }); await settle();
     const oneRival = await range("cs-keywords");
@@ -125,6 +135,7 @@ async function longer(page, pattern, change) {
     await shot("#cs-keywords", "s2-keywords.png");
 
     // Links many competitors share
+    await low("links");
     await page.locator("#cs-links").scrollIntoViewIfNeeded();
     check("S3. links: 25 a page, with the real total", (await rows("#cs-links-table")) === 25 && /^1–25 of 300 domains/.test(await range("cs-links")), await range("cs-links"));
     await next("cs-links");

@@ -1,6 +1,7 @@
-/* The market screens in the new design (Cobalt, html[data-brand="ocean"]): Competitors (summary cards, you vs them, who moved,
-   the competitor page), Page vs page, Check any keyword, AI Overview watch, Link gaps and Backlinks each draw their new
-   layout with ?new=1&brand=ocean&simple=1, with no page errors; with ?new=0&brand=0 none of it is drawn (the old design).
+/* The market screens in the app's one design (html[data-brand="ocean"]): Competitors (summary cards, you vs them, who moved,
+   the competitor page), Page vs page, Check any keyword, AI Overview watch, Link gaps and Backlinks each draw their
+   layout on the plain address, with no page errors. The old design can no longer be switched on (2026-12-24): an address
+   that asks for it (?new=0&brand=0) draws the same screens.
    Run against tests/ui/app_server.py: BASE=http://127.0.0.1:8343 node tests/ui/flow_ocean_market.cjs */
 const { open } = require("./pw.cjs");
 const BASE = (process.env.BASE || "http://127.0.0.1:8343").replace(/\/$/, "");
@@ -14,12 +15,13 @@ async function waitFor(page, test, ms = 15000) {
   return false;
 }
 async function go(page, query, route) {
-  await page.goto(`${BASE}/?${query}#${route}${route.includes("?") ? "" : `?site=${SITE}`}`);
+  await page.goto("about:blank");
+  await page.goto(`${BASE}/${query ? `?${query}` : ""}#${route}${route.includes("?") ? "" : `?site=${SITE}`}`);
   await page.waitForTimeout(800);
 }
 (async () => {
   const { browser, page, problems } = await open({ width: 1440, height: 900 });
-  const NEW = "new=1&brand=ocean&simple=1", OLD = "new=0&brand=0&simple=1";
+  const NEW = "", OLD = "new=0&brand=0"; // NEW: the plain address, the app as people get it
 
   // ---- Competitors: the summary tab ----
   await go(page, NEW, "competitors");
@@ -96,13 +98,13 @@ async function go(page, query, route) {
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // ---- The old design draws none of it ----
+  // ---- The old design is gone: asking for it in the address changes nothing ----
   for (const route of ["competitors", "competitors/pairs", "competitors/check", "competitors/ai", "competitors/gaps", "backlinks"]) {
     await go(page, OLD, route);
-    await page.waitForTimeout(3500);
-    const brand = await page.evaluate(() => document.documentElement.dataset.brand || "");
+    await waitFor(page, () => document.querySelector('[class*="cbm-"], [id^="cbm-"]'), 8000);
+    const look = await page.evaluate(() => ({ brand: document.documentElement.dataset.brand || "", menu: document.documentElement.dataset.newmenu || "", simple: document.documentElement.dataset.simple || "" }));
     const parts = await count(page, '[class*="cbm-"], [id^="cbm-"]');
-    check(`Old design: ${route} unchanged`, brand !== "ocean" && parts === 0, `brand ${brand || "none"}, new parts ${parts}`);
+    check(`Asking for the old design: ${route} is still the new one`, look.brand === "ocean" && look.menu === "1" && parts > 0, `brand ${look.brand || "none"}, new menu ${look.menu || "off"}, new parts ${parts}`);
   }
 
   const errors = problems.filter((p) => p.startsWith("pageerror"));

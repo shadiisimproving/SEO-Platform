@@ -13,6 +13,8 @@ fs.mkdirSync(out, { recursive: true });
 const fails = [];
 const check = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) fails.push(what); };
 const wait = (page, ms) => page.waitForTimeout(ms);
+// A search spelled without its accents ("moulin a cafe") opens the tracked keyword it belongs to ("moulin à café").
+const plain = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
 const SCREENS = ["today", "overview", "insights", "content", "ai", "keywords", "backlinks", "competitors", "competitors/list", "competitors/pairs", "competitors/ai", "tasks", "notes"];
 
@@ -80,20 +82,21 @@ const SCREENS = ["today", "overview", "insights", "content", "ai", "keywords", "
   // 2. Every screen: count the links, and click the first one.
   for (const screen of SCREENS) {
     await go(screen);
-    const n = await page.evaluate(() => document.querySelectorAll("#main a.kw-link").length);
+    // Links a person can see: Keywords keeps its charts (with their own links) folded behind "Charts and moves".
+    const n = await page.locator("#main a.kw-link:visible").count();
     console.log(`     #${screen}: ${n} keyword links`);
     await page.screenshot({ path: `${out}/screen-${screen.replace("/", "-")}.png` });
     if (!n) continue;
-    const link = page.locator("#main a.kw-link").first();
+    const link = page.locator("#main a.kw-link:visible").first();
     const word = (await link.getAttribute("data-kw-link")) || "";
     // A screen may still be redrawing (the simpler screens warm up their data): wait, then try once more.
     await wait(page, 1000);
-    await link.click({ timeout: 10000 }).catch(async () => { await wait(page, 2000); await page.locator("#main a.kw-link").first().click({ timeout: 10000 }); });
+    await link.click({ timeout: 10000 }).catch(async () => { await wait(page, 2000); await page.locator("#main a.kw-link:visible").first().click({ timeout: 10000 }); });
     await wait(page, 2500);
     const r = await route();
     const panel = await page.evaluate(() => document.querySelector("#panel h2, #panel .panel-head")?.textContent || "");
     const box = await page.evaluate(() => [...document.querySelectorAll("#main input")].map((i) => i.value).join("|"));
-    const ok = (r.startsWith("#keywords") && panel.toLowerCase().includes(word.toLowerCase())) || (r.startsWith("#overview") && box.toLowerCase().includes(word.toLowerCase()));
+    const ok = (r.startsWith("#keywords") && plain(panel).includes(plain(word))) || (r.startsWith("#overview") && plain(box).includes(plain(word)));
     check(ok, `#${screen}: "${word}" opens its details (${r})`);
     if (!ok) await page.screenshot({ path: `${out}/FAIL-${screen.replace("/", "-")}.png` });
     await page.keyboard.press("Escape");

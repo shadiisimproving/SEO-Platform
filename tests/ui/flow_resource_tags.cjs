@@ -15,7 +15,11 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   const texts = async (sel) => (await page.locator(sel).allTextContents()).map((s) => s.trim());
   await page.goto(BASE + "#today");
   await call("POST", "resources", { title: `Old report ${RUN}`, tags: ["Report"] });
-  await page.goto("about:blank"); await page.goto(BASE + "#resources"); await page.waitForTimeout(1500);
+  await page.goto("about:blank"); await page.goto(BASE + "#resources");
+  // The list first: a form opened before it lands offers the starter tags only (Brief first), which read as a wrong order
+  // on a slow server.
+  await page.locator("table [data-lv-resource]", { hasText: `Old report ${RUN}` }).first().waitFor({ timeout: 20000 });
+  await page.waitForTimeout(300);
 
   await page.click("[data-lv-resource=new]");
   await page.waitForSelector("#lv-resource-form [data-rs-tag-input]");

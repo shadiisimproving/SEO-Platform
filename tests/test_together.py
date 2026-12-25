@@ -40,7 +40,7 @@ def test_many_keywords_go_in_few_calls_and_all_come_back(only):
     run = refresh.run_dict(only.engine, run_id)
     assert [len(p) for p in only.api.posts] == [100, 100, 30] and only.api.posts[0][0]["depth"] == 3
     assert (run["status"], run["done"], run["failed"]) == ("done", 230, 0)
-    assert only.bright.calls == [] and only.serpapi.calls == []
+    assert only.plain.calls == [] and only.serpapi.calls == []
 
 
 def test_a_slow_search_doesnt_hold_the_others_and_is_never_paid_twice(only):
@@ -92,7 +92,7 @@ def test_a_failed_search_goes_to_the_next_tool_only_when_tools_are_automatic(onl
     only.api.broken = {"x"}
     picked = start(only, track(only, "x"))
     only.drain()
-    assert statuses(only, picked) == {"x": "failed"} and only.serpapi.calls == [] and only.bright.calls == []
+    assert statuses(only, picked) == {"x": "failed"} and only.serpapi.calls == [] and only.plain.calls == []
     auto = start(only, track(only, "x"), mode="auto", picked=[])
     only.drain()
     assert statuses(only, auto) == {"x": "ok"} and used_tools(only, auto) != ["Semscraper"]

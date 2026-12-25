@@ -6,9 +6,8 @@
 // and a new meta description: one row, beside my /abonnement (154 clicks). rival-one is cited by AI on two keywords (one
 // row) and has a new title, both beside my /guide/brew; rival-two is cited beside my /subscription. That is 4 rows under
 // 3 pages of mine. A new page and a removed page have no page of mine beside them: 2 rows, folded.
-process.env.SEOCC_REAL_DEFAULT = "1";
 const { open, menu } = require("./pw.cjs");
-const BASE = process.argv[2] || "http://localhost:8452";
+const BASE = (process.argv[2] || "http://localhost:8452").replace(/\/+$/, ""); // an address ending in / would make //?simple=1, where Esc no longer closes a panel
 const OUT = (process.argv[3] || ".") + "/reading-competitors-";
 let bad = 0;
 const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${extra !== "" ? `  [${extra}]` : ""}`); };
@@ -27,7 +26,7 @@ const read = (page) => page.evaluate(() => {
 
 (async () => {
   const { browser, page, problems } = await open({ width: 1440, height: 1000 });
-  await page.goto(`${BASE}/?simple=1#competitors`);
+  await page.goto(`${BASE}/#competitors`);
   await page.waitForSelector("#cs-moves-list tbody tr");
   await page.waitForTimeout(500);
   let v = await read(page);

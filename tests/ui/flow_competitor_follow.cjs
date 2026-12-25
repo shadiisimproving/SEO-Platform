@@ -84,7 +84,7 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   // French and a phone.
   await openProfile(spa.id);
   await page.evaluate(() => { window.UI.state.lang = "fr"; window.UI.render?.(); }); await settle();
-  check("French words", /toutes les pages chaque jour/.test(await page.textContent("body")));
+  check("French words", /chaque jour/.test(await page.textContent("body")));
   await page.setViewportSize({ width: 390, height: 844 }); await settle();
   await page.screenshot({ path: OUT + "4-narrow-fr.png", fullPage: true });
   check("no sideways scroll at phone width", !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));

@@ -1,4 +1,5 @@
 // By hand: type a tool's score into "Links many competitors share", make the mistakes a hurried person makes, go back.
+// Runs on the app as it opens today: on the simpler Competitors screen the table is under the Shared links tab.
 // Usage: node tests/ui/flow_link_edits.cjs [base url] [folder for screenshots]
 const { open, menu } = require("./pw.cjs");
 const base = process.argv[2] || "http://127.0.0.1:8201/index.html";
@@ -24,6 +25,9 @@ const check = (name, ok, extra = "") => { results.push(Boolean(ok)); console.log
     await settle(1500);
   }
   await page.goto(`${base}#competitors`);
+  // The simpler Competitors screen keeps this table under its Shared links tab.
+  await page.waitForSelector('#cs-links-table, [data-cs-low="links"]', { timeout: 15000 });
+  if (!(await page.$("#cs-links-table"))) await page.click('[data-cs-low="links"]');
   await page.waitForSelector("#cs-links-table", { timeout: 15000 });
   await settle();
   await row().scrollIntoViewIfNeeded();

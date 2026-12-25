@@ -118,7 +118,7 @@ const settle = (page, ms = 700) => page.waitForTimeout(ms);
   await page.fill("#email", "admin@example.com");
   await page.fill("#password", "demo-password-1");
   await page.click("#go");
-  await page.waitForSelector("[data-go]");
+  await page.waitForSelector("#sidebar .nav-item[data-area]");
   for (const host of HOSTS) await page.evaluate((h) => window.COMP.api("POST", "sites", { address: `https://${h}/`, kind: "own" }).catch(() => {}), host);
 
   // Before any upload, Content points to where the files go.

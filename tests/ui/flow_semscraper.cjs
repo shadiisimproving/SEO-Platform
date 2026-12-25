@@ -4,7 +4,7 @@
 //   DB_NAME_TEST=test_mzsemui_test .venv/bin/python tests/ui/seed_keywords_track_c.py
 //   DB_NAME_TEST=test_mzsemui_test .venv/bin/python tests/ui/seed_semscraper.py 156
 //   node tests/ui/flow_semscraper.cjs var/shots-semscraper http://127.0.0.1:8330/
-// Checks: Settings shows Semscraper among the Refresh tools with no key field of its own and one paid switch; Check AI
+// Checks: Settings shows Semscraper among the Refresh tools with the app's one key and one paid switch; Check AI
 // Overviews says SerpApi while Semscraper's paid use is off and offers the one click; then Semscraper with its € price for
 // 156 keywords; Confirm fills the AI column; main tool = Semscraper makes a Refresh use it with its € price; when the fake
 // Semscraper fails, SerpApi takes over; French words.
@@ -26,7 +26,7 @@ async function start({ width = 1440, height = 900, lang = "", hash = "keywords?s
   const run = await open({ width, height });
   run.failed = [];
   run.page.on("response", (r) => { if (r.status() >= 400 && !r.url().endsWith("/api/auth/me")) run.failed.push(`${r.status()} ${r.url()}`); });
-  await run.page.goto(`${BASE}?flow=${Date.now()}&simple=1${lang ? `&lang=${lang}` : ""}#${hash}`);
+  await run.page.goto(`${BASE}?flow=${Date.now()}${lang ? `&lang=${lang}` : ""}#${hash}`);
   await run.page.waitForSelector(hash.startsWith("keywords") ? "#kw-table" : ".content", { timeout: 20000 }); await settle(run.page, 1500);
   return run;
 }
@@ -40,13 +40,14 @@ const errorsOf = (run) => [...run.problems.filter((p) => !/Failed to load resour
   await api(page, "PUT", "tools/Semscraper/paid", { on: false });
   await api(page, "PATCH", "tools/settings", { main_tool: "" });
 
-  // ---- 1. Settings: Semscraper is a Refresh tool, shares the Extras key, one paid switch ----------------------------------
-  await page.goto(`${BASE}?flow=${Date.now()}&simple=1#settings`); await page.waitForSelector("#conn-semscraper-serp", { timeout: 15000 }); await settle(page, 800);
+  // ---- 1. Settings: Semscraper is a Refresh tool, with the one app key, one paid switch ----------------------------------
+  await page.goto(`${BASE}?flow=${Date.now()}#settings`); await page.waitForSelector("#conn-semscraper-serp", { timeout: 15000 }); await settle(page, 800);
   const row = page.locator("#conn-semscraper-serp");
   check(/Semscraper/.test(await row.innerText()) && /Paid/.test(await row.innerText()), `Semscraper is listed under Refresh tools, marked paid (${(await row.innerText()).replace(/\s+/g, " ")})`);
   await row.locator("[data-conn]").click(); await page.waitForSelector("#panel #kwr-paid-on", { timeout: 8000 }); await settle(page, 400);
   const panel = await words(page.locator("#panel"));
-  check(!(await page.locator("#panel #conn-key").count()) && /Extras → Semscraper/.test(panel), "no key field of its own: it points to the Extras key");
+  // The key is typed in this panel now: one key for the whole app, which What AI says uses too.
+  check((await page.locator("#panel #conn-key").count()) === 1 && /One key for the whole app/.test(panel), "its key field is here, and says the one key serves the whole app");
   check(/€0\.30 per 1,000/.test(panel) && !(await page.locator("#panel #kwr-paid-on").isChecked()), "its price shows and paid use starts off");
   await page.screenshot({ path: `${out}/s01-settings-semscraper-panel.png` });
   await page.click("#panel #conn-test"); await settle(page, 1200);
@@ -54,7 +55,7 @@ const errorsOf = (run) => [...run.problems.filter((p) => !/Failed to load resour
   await page.keyboard.press("Escape"); await settle(page, 600);
 
   // ---- 2. Check AI Overviews with paid use off: SerpApi, and the one click --------------------------------------------------
-  await page.goto(`${BASE}?flow=${Date.now()}&simple=1#keywords?site=site-one.example`); await page.waitForSelector("#kw-table", { timeout: 20000 }); await settle(page, 1500);
+  await page.goto(`${BASE}?flow=${Date.now()}#keywords?site=site-one.example`); await page.waitForSelector("#kw-table", { timeout: 20000 }); await settle(page, 1500);
   const aio = page.locator("#kw-aio-all");
   const unchecked = Number((await aio.locator(".tt-count").innerText()).replace(/\D/g, ""));
   check(unchecked === 156, `156 keywords have no AI Overview check (${unchecked})`);
@@ -93,11 +94,11 @@ const errorsOf = (run) => [...run.problems.filter((p) => !/Failed to load resour
   await page.screenshot({ path: `${out}/s04-after-semscraper-aio.png` });
 
   // ---- 3. Main tool = Semscraper, then a Refresh uses it, with its € price ----------------------------------------------------
-  await page.goto(`${BASE}?flow=${Date.now()}&simple=1#settings`); await page.waitForSelector("#kwr-main-tool", { timeout: 15000 }); await settle(page, 800);
+  await page.goto(`${BASE}?flow=${Date.now()}#settings`); await page.waitForSelector("#kwr-main-tool", { timeout: 15000 }); await settle(page, 800);
   await page.selectOption("#kwr-main-tool", "Semscraper"); await settle(page, 1500);
   check(await page.locator("#kwr-main-tool").inputValue() === "Semscraper" && (await page.locator("#conn-semscraper-serp").evaluate((li) => [...li.parentElement.children].indexOf(li))) === 0, "Semscraper is the main tool and first in Google's order");
   await page.screenshot({ path: `${out}/s05-settings-main-tool.png` });
-  await page.goto(`${BASE}?flow=${Date.now()}&simple=1#keywords?site=site-one.example`); await page.waitForSelector("#kw-table", { timeout: 20000 }); await settle(page, 1500);
+  await page.goto(`${BASE}?flow=${Date.now()}#keywords?site=site-one.example`); await page.waitForSelector("#kw-table", { timeout: 20000 }); await settle(page, 1500);
   await page.fill('[data-tp-search][data-tp-key="kw"]', "espresso tip 77"); await settle(page, 800); // one never checked, so nothing is left out as recent
   const firstBox = page.locator("#kw-table tbody [data-kwr-select]").first();
   await firstBox.check(); await settle(page, 300);
@@ -136,9 +137,9 @@ const errorsOf = (run) => [...run.problems.filter((p) => !/Failed to load resour
   check(/Semscraper vérifie/.test(frDlg) && /environ/.test(frDlg) && /SerpApi prend le relais/.test(frDlg), `the dialog in French (${frDlg.replace(/\s+/g, " ").slice(0, 200)})`);
   await fr.page.screenshot({ path: `${out}/s09-aio-french.png` });
   await fr.page.locator("#dlg [data-close-dlg]").first().click();
-  await fr.page.goto(`${BASE}?flow=${Date.now()}&simple=1&lang=fr#settings`); await fr.page.waitForSelector("#conn-semscraper-serp", { timeout: 15000 }); await settle(fr.page, 800);
+  await fr.page.goto(`${BASE}?flow=${Date.now()}&lang=fr#settings`); await fr.page.waitForSelector("#conn-semscraper-serp", { timeout: 15000 }); await settle(fr.page, 800);
   await fr.page.locator("#conn-semscraper-serp [data-conn]").click(); await fr.page.waitForSelector("#panel #kwr-paid-on", { timeout: 8000 }); await settle(fr.page, 400);
-  check(/Utilise la clé enregistrée dans Extras/.test(await fr.page.locator("#panel").innerText()), "the Settings panel in French");
+  check(/Une seule clé pour toute l'application/.test(await fr.page.locator("#panel").innerText()), "the Settings panel in French");
   await fr.page.screenshot({ path: `${out}/s10-settings-french.png` });
   check(errorsOf(fr).length === 0, `no errors in French (${errorsOf(fr).join(" | ")})`);
   await fr.browser.close();

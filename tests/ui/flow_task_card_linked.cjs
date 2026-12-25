@@ -94,13 +94,8 @@ const stamp = Date.now().toString(36);
   await page.screenshot({ path: `${shots}/table.png` });
   await page.locator('[data-task-view="board"], .tk-views button:has-text("Board")').first().click(); await settle(600);
 
-  // Dark mode, then French.
-  await page.goto(`${base}?a=1&theme=dark#tasks?site=site-one.example&view=kanban`); await page.reload(); await page.waitForSelector(`[data-task-card="${made.one}"]`); await settle(800);
-  const dark = await worstContrast();
-  check("Dark: pill words pass AA", dark >= 4.5, `worst ${dark}:1`);
-  await page.screenshot({ path: `${shots}/board-dark.png` });
-  await card(made.one).screenshot({ path: `${shots}/card-dark.png` });
-  await page.goto(`${base}?a=1&theme=light&lang=fr#tasks?site=site-one.example&view=kanban`); await page.reload(); await page.waitForSelector(`[data-task-card="${made.one}"]`); await settle(800);
+  // French (dark mode is gone).
+  await page.goto(`${base}?a=1&lang=fr#tasks?site=site-one.example&view=kanban`); await page.reload(); await page.waitForSelector(`[data-task-card="${made.one}"]`); await settle(800);
   const frRows = [...(await rows(made.many)), ...(await rows(made.kinds))];
   check("French words", frRows[0] === "Mot-clé: one" && /^(Concurrent|Lien à obtenir):/.test(frRows[3]), frRows.join(" | "));
   await page.screenshot({ path: `${shots}/board-fr.png` });
@@ -119,16 +114,12 @@ const stamp = Date.now().toString(36);
   check("The task panel's own chips keep their look", await page.locator("[data-ta-chips] .tk-chip").first().evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius) < 20 && !el.classList.contains("ta-pill")));
   await page.keyboard.press("Escape"); await settle(400);
 
-  // Phone, light and dark.
+  // Phone.
   await page.setViewportSize({ width: 390, height: 844 }); await settle(600);
   check("Phone: no sideways scroll, long names still cut", (await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)) && (await fits(made.long)));
   await card(made.long).scrollIntoViewIfNeeded().catch(() => {});
   check("Phone: +N stays beside the last pill", await moreBeside());
   await page.screenshot({ path: `${shots}/phone.png` });
-  await page.goto(`${base}?a=1&theme=dark#tasks?site=site-one.example&view=kanban`); await page.reload(); await page.waitForSelector(`[data-task-card="${made.one}"]`); await settle(800);
-  await card(made.kinds).scrollIntoViewIfNeeded().catch(() => {});
-  await page.screenshot({ path: `${shots}/phone-dark.png` });
-  await page.goto(`${base}?a=1&theme=light#tasks?site=site-one.example&view=kanban`); await settle(500);
   await page.evaluate(async (ids) => { for (const id of ids) await COMP.api("DELETE", `tasks/${id}`); }, [made.one, made.many, made.none, made.kinds, made.long]);
   check("No page errors", !problems.length, problems.join(" / "));
   await browser.close();

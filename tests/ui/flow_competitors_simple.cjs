@@ -74,9 +74,10 @@ const inPage = (page, fn, arg) => page.evaluate(fn, arg);
   if (MODE === "1") {
     // ---- the head, page tabs, the card's ⋯ --------------------------------------------------------------------------------
     check("the head has Add a competitor as its one main action", Boolean(await page.$("#topbar #cl-add-open")));
-    // 2026-11-16, the owner: "remove the More section, make the tabs normally": every tab in the row, no More.
-    const tabNames = (await page.locator(".comp-tabs.page-tabs [data-comp-tab]").allTextContents()).map((x) => x.trim());
-    check("page tabs in the underline look, every one in the row and no More", ["Competitors", "Find competitors", "Keyword check", "Notes"].every((x) => tabNames.includes(x)) && (await page.locator(".comp-tabs.page-tabs #comp-tabs-more").count()) === 0, tabNames.join());
+    // The new menu (2026-12-24) took the tab row away: Keyword check is opened from Keywords, Link gaps from Links, AI
+    // Overviews from AI search, and Page vs page and the notes are two buttons at the end of the lower card's line.
+    const acts = (await page.locator(".cs-low-acts [data-comp-tab]").allTextContents()).map((x) => x.trim());
+    check("no tab row and no More: Page vs page and Competitor notes are two buttons", (await page.locator(".comp-tabs [data-comp-tab], #comp-tabs-more").count()) === 0 && acts.join() === "Page vs page,Competitor notes", acts.join());
     check("no Tracking switch or Remove button sits on the cards", (await page.locator(".cs-card [data-ct-set], .cs-card [data-cl-remove]").count()) === 0);
     const firstId = await page.evaluate(() => document.querySelector(".cs-cards .cs-card[data-cs-card]").dataset.csCard);
     await page.click(`.cs-card[data-cs-card="${firstId}"] [data-cs-menu]`); await settle(400);

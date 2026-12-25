@@ -155,7 +155,7 @@ function longInsights(d, host) {
     d.total_pages = d.pages.length;
     await route.fulfill({ response: res, json: d });
   });
-  await page.goto("about:blank"); await page.goto(BASE + "#content"); await settle(2500);
+  await page.goto("about:blank"); await page.goto(BASE + "#content?tab=pages"); await settle(2500); // Content opens on the Content tracker since the menu of 2026-12-24: All pages is its second tab
   const cFoot = '[data-tp-foot="lv-content"]', cRows = `section:has(${cFoot}) tbody tr`;
   check("Content: All pages opens on 25 rows with the total", (await page.locator(cRows).count()) === 25 && /^1–25 of \d{3}$/.test(await range(cFoot)), await range(cFoot));
   check("Content: no Show more is left", (await page.locator("[data-lv-more]").count()) === 0);

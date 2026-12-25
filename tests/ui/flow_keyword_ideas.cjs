@@ -1,5 +1,7 @@
 // Keyword ideas on Keywords: country and language, Add and Add all, ideas already tracked, French, phone, a site with no keywords.
 // Google's suggestions are answered by the browser here, so nothing leaves the Mac.
+// This is the Keyword ideas card of the fuller screens, so every address here asks for ?simple=0. On the app's own default
+// the ideas sit inside the Add keywords panel, which flow_keywords_simple.cjs drives.
 // Needs: DB_NAME_TEST=seo_cc_b_test .venv/bin/python tests/ui/app_server.py --port 8210
 const { open, menu } = require("./pw.cjs");
 const out = process.argv[2] || "/tmp";
@@ -25,7 +27,7 @@ const CARD = "section.card:has([data-lv-ideas])";
   };
   const rowText = (word) => page.locator(`${CARD} .rows li`, { has: page.locator(".t", { hasText: new RegExp(`^${word}$`) }) }).first().innerText();
 
-  await page.goto(`${BASE}#keywords?site=site-one.example`);
+  await page.goto(`${BASE}?simple=0#keywords?site=site-one.example`);
   await page.waitForSelector("[data-lv-ideas]", { timeout: 15000 }); await settle(page);
   check(await page.inputValue("[data-lv-ideas] [name=f_country]") === "FR", "country starts on the one the site's keywords use most");
   check(/use most/.test(await page.innerText(CARD)), "the card says where that country comes from");
@@ -59,7 +61,7 @@ const CARD = "section.card:has([data-lv-ideas])";
   // Each site keeps its own choice
   await page.selectOption("[data-lv-ideas] [name=f_country]", "ES");
   await search("abonnement");
-  await page.goto(`${BASE}#keywords?site=site-three.example`); await page.reload();
+  await page.goto(`${BASE}?simple=0#keywords?site=site-three.example`); await page.reload();
   await page.waitForSelector("[data-lv-ideas]", { timeout: 15000 }); await settle(page);
   check(/No keywords yet/.test(await page.innerText("#page")) && await page.locator("[data-lv-ideas]").count() === 1, "a site with no keywords yet still shows Keyword ideas");
   check(await page.inputValue("[data-lv-ideas] [name=f_country]") === "", "and doesn't take another site's country");
@@ -73,7 +75,7 @@ const CARD = "section.card:has([data-lv-ideas])";
 
   // French and phone width
   await page.route("**/api/keyword-ideas*", (route) => route.fulfill({ json: { ideas: ["abonnement", "abonnement free"] } }));
-  await page.goto(`${BASE}#keywords?site=site-one.example`); await page.reload();
+  await page.goto(`${BASE}?simple=0#keywords?site=site-one.example`); await page.reload();
   await page.waitForSelector("[data-lv-ideas]", { timeout: 15000 }); await settle(page);
   await menu(page, "lang"); await settle(page);
   await page.setViewportSize({ width: 390, height: 844 }); await settle(page, 400);

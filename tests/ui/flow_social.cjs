@@ -1,11 +1,11 @@
 // Social, driven by hand like a normal user: today's drafts, editing an Arabic post, Post on X (the prefilled X page),
 // a comment opened then replied to, Skip with a reason, Rewrite with my angle, Mark posted, the Writing guide (teach a
-// rule, a suggestion), 390 px and dark mode. Made-up sites only.
+// rule, a suggestion) and 390 px. Made-up sites only.
 // Needs: DB_NAME_TEST=test_social_test .venv/bin/python tests/ui/app_server.py --port 8231 --slow 0, then
 //        DB_NAME_TEST=test_social_test .venv/bin/python tests/ui/seed_social.py
 // Usage: SCREENS_URL=http://127.0.0.1:8231/ node tests/ui/flow_social.cjs [folder for screenshots]
 const path = require("path");
-const { open, menu } = require("./pw.cjs");
+const { open } = require("./pw.cjs");
 
 const ROOT = process.env.SCREENS_URL || "http://127.0.0.1:8231/";
 const SHOTS = process.argv[2];
@@ -109,17 +109,13 @@ async function start(width = 1440, height = 1000) {
   check(!real(run.problems).length, `no errors in the page ${real(run.problems).join(" | ")}`);
   await run.browser.close();
 
-  // Phone and dark mode.
+  // Phone.
   const phone = await start(1300, 900);
   await phone.page.setViewportSize({ width: 390, height: 860 });
   await settle(phone.page);
   await shot(phone.page, "4-phone");
   check(!(await phone.page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), "no sideways scroll at 390 px");
-  await phone.page.setViewportSize({ width: 1300, height: 900 });
-  await menu(phone.page, "theme");
-  await settle(phone.page);
-  await shot(phone.page, "5-dark");
-  check(!real(phone.problems).length, `no errors on phone or dark ${real(phone.problems).join(" | ")}`);
+  check(!real(phone.problems).length, `no errors on phone ${real(phone.problems).join(" | ")}`);
   await phone.browser.close();
 
   console.log(fails.length ? `\n${fails.length} failed` : "\nall passed");

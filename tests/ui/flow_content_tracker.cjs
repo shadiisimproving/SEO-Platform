@@ -76,13 +76,11 @@ const RUN = Date.now().toString(36);
   check("another site's page is refused in words", /isn't on this site|pas sur ce site/.test(await page.locator("#ct-add-error").innerText()));
   await page.keyboard.press("Escape"); await settle();
 
-  // French, dark, phone.
+  // French, phone.
   await menu(page, "lang"); await settle(900);
   await page.screenshot({ path: `${shots}/05-tracker-fr.png` });
   check("French heading words", /Requête visée|Position Google/.test(await page.locator(".ct-card").innerText()));
-  await menu(page, "theme"); await settle(900);
-  await page.screenshot({ path: `${shots}/06-tracker-fr-dark.png` });
-  await menu(page, "theme"); await menu(page, "lang"); await settle(600);
+  await menu(page, "lang"); await settle(600);
 
   // ---- Tasks by month --------------------------------------------------------------------------------
   await page.goto(`${BASE}?flow=${RUN}t&simple=1#tasks`);

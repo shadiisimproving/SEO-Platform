@@ -2,6 +2,7 @@
 // Search → Insights, Google's AI report on AI search, and Settings → Important domains. Each is fed a long made-up list
 // through page.route on its own API call, then driven by hand: Next, a page number, 100 a page, the search (the box keeps
 // its focus), each filter, a sorted heading, French, and a 390px phone (no sideways scroll, Notes never over the pages).
+// Runs on the app as it opens today (new menu, simpler screens; Insights' tabs are Falling, Can win, Did it work).
 // Made-up sites and rows only. Needs the demo app:
 //   DB_NAME_TEST=seo_cc_g_test .venv/bin/python tests/ui/app_server.py --port 8283
 // Run: node tests/ui/flow_table_pages_work.cjs [http://127.0.0.1:8283/]   Screenshots: var/ui-table-pages-work/
@@ -223,14 +224,14 @@ const madeUpTasks = () => Array.from({ length: 300 }, (_, i) => ({
     const url = new URL(route.request().url());
     if (url.pathname !== "/api/insights") return route.continue();
     const group = url.searchParams.get("group");
-    const rows = group === "wins" ? Array.from({ length: 140 }, (_, i) => ({
+    const rows = group === "win" ? Array.from({ length: 140 }, (_, i) => ({
       id: 7000 + i, kind: "almost", group: "wins", query: `made-up search ${i}${i % 7 === 0 ? " plum" : ""}`, host: "site-one.example", page: `https://site-one.example/p-${i}/`,
       at_stake: 400 - i * 2.5, severity: "normal", status: "open", key: `k${i}`, evidence: { position: 11 + (i % 9), impressions: 900 - i, clicks: i % 30 },
     })) : [];
-    await route.fulfill({ json: { counts: { wins: { open: 140 } }, group, rows, status: url.searchParams.get("status"), summary: { at_stake: 9000, changes: [], fixed: 0, needs: {}, open: 140, ran_at: new Date().toISOString(), sites: 3 } } });
+    await route.fulfill({ json: { counts: { win: { open: 140 } }, group, rows, status: url.searchParams.get("status"), summary: { at_stake: 9000, changes: [], fixed: 0, needs: {}, open: 140, ran_at: new Date().toISOString(), sites: 3 } } });
   });
   await page.goto("about:blank"); await page.goto(BASE + "#insights"); await settle(2500);
-  await page.click('[data-in-tab="wins"]'); await settle(1500);
+  await page.click('[data-in-tab="win"]'); await settle(1500); // the three tabs are Falling, Can win, Did it work
   const inRows = () => page.locator(".in-table tbody tr").count();
   check("Insights: one page of 25", (await inRows()) === 25, await inRows());
   check("Insights: the foot says 1–25 of 140 findings", (await range("in")) === "1–25 of 140 findings", await range("in"));
@@ -276,6 +277,7 @@ const madeUpTasks = () => Array.from({ length: 300 }, (_, i) => ({
   }] } })));
   await page.goto("about:blank"); await page.goto(BASE + "#ai"); await settle(2000);
   await page.evaluate(() => { window.UI.pickSite("site-one.example"); window.UI.render(); }); await settle(2000);
+  await page.getByRole("tab", { name: "Google AI report" }).or(page.locator('.page-tab:has-text("Google AI report")')).first().click(); await settle(2000); // its own tab of AI search, there once a report is in
   check("AI report: one page of 25 pages", (await range("gai")) === "1–25 of 180 pages", await range("gai"));
   await page.locator('[data-tp-foot="gai"]').scrollIntoViewIfNeeded();
   await page.click('[data-tp-foot="gai"] [data-tp-step="next"]'); await settle();

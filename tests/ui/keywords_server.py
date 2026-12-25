@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT))
 from seo.accounts.service import create_user  # noqa: E402
 from seo.core.db import make_engine  # noqa: E402
 from seo.serp import connections, refresh  # noqa: E402, F401
-from seo.serp.tools import NOT_CAPTURED, Answer, Found, ToolStopped  # noqa: E402
+from seo.serp.tools import NOT_CAPTURED, Answer, Found, ToolStopped, semscraper_price  # noqa: E402
 from seo.web import create_app  # noqa: E402
 from seo.worker.runner import tick  # noqa: E402
 from tests.ui import app_server, demo_world  # noqa: E402
@@ -43,47 +43,35 @@ class Slow(demo_world.DemoTool):
         return Answer(self.name, self.location or country, depth, rows, answer.ai_state if self.sees_ai else NOT_CAPTURED, answer.ai_citations if self.sees_ai else [], self.cost * ((depth + 9) // 10))
 
 
+# The rank tools the app still has (seo/serp/connections.py TOOLS, since 2026-12-24): SerpApi, Semscraper and the browser on
+# this Mac, on Google and Bing. Each fake keeps its real tool's rules, so the screens say what they say on the real app.
 class Serp(Slow):
     name = "SerpApi"
-    engines = ("google", "duckduckgo", "bing", "yandex")
+    engines = ("google", "bing")
     free_monthly = 250
     gives_ai = True
     most_per_search = 2
 
 
-class Bright(Slow):
-    name = "Bright Data"
-    engines = ("google", "duckduckgo", "bing", "yandex")
-    free_monthly = 12  # a little left, so running out can be seen
-    paid_per = 0.0015
-    shift = 1
-    sees_ai = False
-    gives_ai = False
+class Sem(Slow):
+    """Semscraper's rules: no free allowance the app counts, so it searches only once its paid use is switched on."""
 
-
-class Sear(Slow):
-    name = "Searlo"
+    name = "Semscraper"
     engines = ("google",)
     free_monthly = None
-    free_once = 3000
-    paid_per = 0.0008
-    shift = 2
-    sees_ai = False
-    gives_ai = False
-
-
-class Duck(Slow):
-    name = "DuckDuckGo direct"
-    engines = ("duckduckgo",)
-    free_monthly = None
-    cost = 0
-    sees_ai = False
-    gives_ai = False
+    always_paid = True
+    paid_per = 0.0003
+    currency = "EUR"
+    free_serps = 1000
+    max_pages = 3
+    gives_ai = True
+    shift = 1  # it sees the first two results the other way round, so a row it reads says "tool changed"
+    price_of = staticmethod(semscraper_price)
 
 
 class Mac(Slow):
     name = "Browser on this Mac"
-    engines = ("google", "bing", "yandex")
+    engines = ("google", "bing")
     free_monthly = None
     manual_only = True
     location = "AE"
@@ -111,7 +99,7 @@ def main() -> None:
     else:
         world = demo_world.build(engine, lock_dir)
         demo_world.install(world["websites"], world["tool"], delay=0)
-    table = {"google": [Bright(), Serp(), Sear(), Mac()], "duckduckgo": [Duck(), Serp()], "bing": [Serp(), Mac()], "yandex": [Mac()]}
+    table = {"google": [Sem(), Serp(), Mac()], "bing": [Serp(), Mac()]}
     connections.tool_factory = lambda eng, name: list(table.get(name, []))
     connections.save_setting(engine, "mac_country", "AE")
 

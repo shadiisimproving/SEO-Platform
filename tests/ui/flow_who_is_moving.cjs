@@ -10,10 +10,10 @@ const check = (ok, word) => { console.log(`${ok ? "ok  " : "FAIL"} ${word}`); if
 const all = (page, sel, fn) => page.$$eval(sel, fn);
 const one = (page, sel, fn) => page.$eval(sel, fn);
 (async () => {
-  const { browser, page, problems } = await open({ url: `${BASE}/` });
+  const { browser, page, problems } = await open({ url: `${BASE}/`, full: true }) // this flow checks the fuller list;
   await page.fill("#email", "admin@example.com"); await page.fill("#password", "demo-password-1"); await page.click("#go");
   await page.waitForSelector(".nav-item"); await page.waitForTimeout(600);
-  await page.click('button[data-go="competitors"]');
+  await page.click('button[data-area="competitors"]');
   await page.waitForSelector("#cs-moves-list", { timeout: 15000 }); await page.waitForTimeout(600);
   await one(page, "#cs-moves", (el) => el.scrollIntoView());
   await page.screenshot({ path: `${OUT}/w1-collective.png` });

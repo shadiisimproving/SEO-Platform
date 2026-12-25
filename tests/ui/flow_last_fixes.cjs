@@ -1,8 +1,8 @@
 // The last fixes before the deploy (2026-11-18): the AI Overview watch says Check them (not Connect SerpApi) when SerpApi is
-// connected, a Today drop names the rival change behind it, Overview's page-only view stays in the address, and Today's
+// connected, Today names the rival change behind a drop (in Competitors moved), Overview's page-only view stays in the address, and Today's
 // lead card label fits a phone. EN/FR, 1440 and 390. Made-up sites only.
 //   DB_NAME_TEST=test_fix_ui_last_test .venv/bin/python tests/ui/app_server.py --port 8307 --slow 0   (then tests/ui/seed_ga4.py)
-//   OUT=<folder> BASE=http://127.0.0.1:8307 SEOCC_REAL_DEFAULT=1 node tests/ui/flow_last_fixes.cjs
+//   OUT=<folder> BASE=http://127.0.0.1:8307 node tests/ui/flow_last_fixes.cjs
 const fs = require("fs");
 const { open } = require("./pw.cjs");
 const OUT = process.env.OUT || "var/ui-last-fixes", BASE = (process.env.BASE || "http://127.0.0.1:8307").replace(/\/$/, "");
@@ -79,22 +79,24 @@ const all = (page, sel, fn) => page.locator(sel).evaluateAll(fn);
       check(Boolean(await page.$("[data-ca-connect]")) && !(await page.$("[data-ca-check]")), `${name}: with no such tool, Connect SerpApi`);
       await page.unroute(/\/api\/ai-watch/);
 
-      // ---- 2: a Today drop names the rival change behind it ----
+      // ---- 2: Today names the rival change behind a drop ----
+      // The new Today says it once, in the Competitors moved card (rival, what changed, your page), not under the drop row.
       await visit(page, "#today?site=site-one.example", lang);
-      await page.waitForSelector(".today-num", { timeout: 30000 }).catch(() => {});
-      const lines = await all(page, ".today-rival", (els) => els.map((el) => el.textContent.replace(/\s+/g, " ").trim()));
-      const want = fr ? /^Un concurrent a changé \/subscription(,? vu)? (pendant la baisse|\d+ jours? avant)$/ : /^Rival changed \/subscription(, seen)? (during the drop|\d+ days? before)$/;  // "seen" when the page gives no modified date (N8)
-      check(lines.length >= 1 && lines.every((l) => want.test(l)), `${name}: drop rows say which rival page changed`, lines.join(" | "));
-      const perRow = await all(page, ".rows > li", (els) => els.map((li) => li.querySelectorAll(".today-rival").length));
-      check(perRow.every((n) => n <= 1), `${name}: at most one rival line per row`);
-      check(lines.length > 0 && (await all(page, ".today-rival", (els) => els.every((el) => el.querySelector("img, svg, .site-logo, .logo-text")))), `${name}: each says it with the rival's logo`);
-      check(await all(page, ".today-rival", (els) => els.every((el) => el.scrollWidth <= el.clientWidth + 1)), `${name}: the line fits its row`);
-      const firstDrop = page.locator("li:has(.today-rival)").first();
+      await page.waitForSelector(".cb-kpi", { timeout: 30000 }).catch(() => {});
+      const lines = await all(page, ".cb-rivals .cb-feed li .cb-x", (els) => els.map((el) => el.textContent.replace(/\s+/g, " ").trim()));
+      const want = fr ? /^rival-one\.example a modifié .+ \/subscription · votre page \/abonnement/ : /^rival-one\.example changed .+ \/subscription · your page \/abonnement/;
+      check(lines.some((l) => want.test(l)), `${name}: Competitors moved says which rival page changed, beside the page that dropped`, lines.join(" | "));
+      const drop = await all(page, "#cb-todo li[data-row]", (els) => els.filter((li) => /\/abonnement/.test(li.querySelector(".cb-t")?.textContent || "")).length);
+      check(drop === 1, `${name}: the page's drop is one row of Do these first`, drop);
+      check(lines.length > 0 && (await all(page, ".cb-rivals .cb-feed li", (els) => els.every((el) => el.querySelector("img, svg, .site-logo, .logo-text")))), `${name}: each says it with the rival's logo`);
+      check(await all(page, ".cb-rivals .cb-feed li", (els) => els.every((el) => el.scrollWidth <= el.clientWidth + 1)), `${name}: the line fits its row`);
+      const firstDrop = page.locator(".cb-rivals").first();
       if (await firstDrop.count()) await firstDrop.screenshot({ path: `${OUT}/today-rival-row-${tag}-${lang}.png` });
       await page.screenshot({ path: `${OUT}/today-${tag}-${lang}.png`, fullPage: true });
 
       // ---- 4: the number cards' labels fit, the lead one too ----
-      const labels = await all(page, ".today-num .lab, .today-num .card-label, .today-num .num-card-label", (els) => els.map((el) => ({ text: el.textContent.trim(), cut: el.scrollWidth > el.clientWidth + 1 })));
+      const labelsOf = () => all(page, ".cb-kpi .cb-l", (els) => els.map((el) => ({ text: el.textContent.trim(), cut: el.scrollWidth > el.clientWidth + 1 })));
+      const labels = await labelsOf();
       check(labels.length >= 3 && labels.every((l) => !l.cut), `${name}: no number card label is cut`, labels.map((l) => `${l.text}${l.cut ? " (cut)" : ""}`).join(" | "));
       // Sites that picked their lead events beside sites that didn't: the first card is the mixed total, with the long name.
       // The harness's sites are all one kind, so the answer is changed here to say "mixed".
@@ -104,20 +106,20 @@ const all = (page, sel, fn) => page.locator(sel).evaluateAll(fn);
         await route.fulfill({ response: res, json: body });
       });
       await visit(page, "#today?site=site-one.example", lang);
-      await page.waitForSelector(".today-num", { timeout: 30000 }).catch(() => {});
-      const mixed = await all(page, ".today-num .ncard-name", (els) => els.map((el) => ({ text: el.textContent.trim(), cut: el.scrollWidth > el.clientWidth + 1, tip: el.closest(".ncard")?.dataset.tip || "" })));
-      check(mixed[0] && (fr ? mixed[0].text === "Leads + évts clés" && /Leads et événements clés\./.test(mixed[0].tip) : mixed[0].text === "Leads + key events" && /Leads and key events\./.test(mixed[0].tip)), `${name}: the mixed lead card has a short name, the full one in its tip`, mixed[0] ? `${mixed[0].text} / ${mixed[0].tip.split("\n")[0]}` : "none");
+      await page.waitForSelector(".cb-kpi", { timeout: 30000 }).catch(() => {});
+      const mixed = await labelsOf();
+      check(mixed[0] && mixed[0].text === (fr ? "Leads et événements clés" : "Leads and key events"), `${name}: the mixed lead card says both, in full`, mixed[0] ? mixed[0].text : "none");
       check(mixed.length >= 3 && mixed.every((l) => !l.cut), `${name}: with the mixed total no card label is cut`, mixed.map((l) => `${l.text}${l.cut ? " (cut)" : ""}`).join(" | "));
-      const cards = page.locator(".today-nums").first();
+      const cards = page.locator(".cb-kpis").first();
       if (await cards.count()) await cards.screenshot({ path: `${OUT}/today-cards-${tag}-${lang}.png` });
       await page.unroute(/\/api\/today/);
       await visit(page, "#today?site=site-one.example", lang);
 
       if (lines.length && tag === "desk") {
-        await page.click(".today-rival-path");
+        await page.click(".cb-rivals [data-today-pair]");
         await page.waitForTimeout(3000);
-        const at = await page.evaluate(() => ({ route: window.UI.state.route, tab: window.COMP?.currentTab?.()?.id }));
-        check(at.route === "competitors" && at.tab === "pairs", `${name}: its path opens Page vs page`, JSON.stringify(at));
+        const at = await page.evaluate(() => ({ route: window.UI.state.route, back: Boolean(document.querySelector("#cp-back")) }));
+        check(at.route === "competitors" && at.back, `${name}: its Compare opens Page vs page`, JSON.stringify(at));
         await page.screenshot({ path: `${OUT}/today-rival-opens-pair-${tag}-${lang}.png` });
       }
 

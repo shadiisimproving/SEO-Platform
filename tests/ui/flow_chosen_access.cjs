@@ -1,8 +1,8 @@
 // Chosen access as the person sees it: only their sections and sites, View only screens, links into other sections, no console noise.
-// Needs a server with login, and a person with chosen access the admin made:
-//   DB_NAME_TEST=test_access_ui_test .venv/bin/python tests/ui/app_server.py --login --port 8237
-//   then, as admin, POST /api/team: helper@example.com, sites [1, 2], sections today:view, keywords:edit, backlinks:view,
-//   competitors:view, tasks:edit, no credits; then set its password to helper-password-1 (must_change_password = 0).
+// Needs a server with login, and a person with chosen access (helper@example.com / helper-password-1: sites 1 and 2, sections
+// today:view, keywords:edit, backlinks:view, competitors:view, tasks:edit, no credits), which tests/ui/seed_chosen_access.py makes:
+//   DB_NAME_TEST=test_access_ui_test .venv/bin/python tests/ui/app_server.py --login --port 8237, then
+//   DB_NAME_TEST=test_access_ui_test .venv/bin/python tests/ui/seed_chosen_access.py
 // Run: node tests/ui/flow_chosen_access.cjs <folder for screenshots> http://127.0.0.1:8237/
 const { open } = require("./pw.cjs");
 const out = process.argv[2] || "/tmp";
@@ -23,10 +23,17 @@ const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` });
   await page.waitForURL((u) => !u.pathname.endsWith("/login"), { timeout: 20000 });
   await page.waitForSelector("#sidebar .nav-item", { timeout: 15000 }); await settle(page, 1500);
 
-  const menu = await page.$$eval("#sidebar [data-go]", (els) => els.map((e) => e.dataset.go));
-  check(JSON.stringify(menu.filter((x) => x !== "settings")) === JSON.stringify(["today", "keywords", "competitors", "tasks", "backlinks"]), `menu shows only their sections: ${menu}`);
-  const groups = await page.$$eval("#sidebar .nav-group", (els) => els.map((e) => e.textContent.trim()));
-  check(!groups.includes("Traffic") && !groups.includes("Health") && !groups.includes("Ads"), `no empty group headings: ${groups}`);
+  // The menu of 2026-12-24 lists areas. An area shows when the person may open at least one of its screens: AI search is
+  // there for its AI Overviews tab, which is Competitors' screen; Traffic, Search results and Pages are not.
+  const menu = await page.$$eval("#sidebar .nav-item[data-area]", (els) => els.map((e) => e.dataset.area));
+  check(JSON.stringify(menu) === JSON.stringify(["today", "keywords", "competitors", "links", "ai", "work"]), `menu shows only the areas they can open: ${menu}`);
+  await page.click('#sidebar .nav-item[data-area="ai"]'); await settle(page, 1500);
+  const aiTabs = await page.$$eval('.area-tabs [data-nm-route]', (els) => els.map((e) => `${e.dataset.nmRoute}${e.dataset.nmComp ? `/${e.dataset.nmComp}` : ""}`));
+  check(aiTabs.every((x) => x.startsWith("competitors")) && !(await page.$(".no-access")), `AI search opens on the one screen they may read: ${aiTabs} (${await page.evaluate(() => location.hash)})`);
+  await page.click('#sidebar .nav-item[data-area="work"]'); await settle(page, 1500);
+  const work = await page.$$eval(".work-views [data-nm-route], .area-tabs [data-nm-route]", (els) => els.map((e) => e.dataset.nmRoute));
+  check(!work.includes("notes") && !work.includes("resources") && !work.includes("social"), `Work offers Tasks only: ${work}`);
+  await page.click('#sidebar .nav-item[data-area="today"]'); await settle(page, 1200);
   await shot(page, "access-today");
 
   await page.click("#site-switch"); await settle(page, 400);
@@ -49,7 +56,8 @@ const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` });
   check(Boolean(await page.$(".no-access")), "an old link to Site health shows the no-access card");
   await shot(page, "access-no-access");
   await page.goto(`${BASE}#notes`); await settle(page, 800);
-  check(Boolean(await page.$(".no-access")), "Notes too");
+  // Notes lives inside Tasks since the menu of 2026-12-24: without Notes, its old link opens Tasks and offers no Notes view.
+  check((await page.evaluate(() => location.hash)).startsWith("#tasks") && !(await page.$('[data-nm-route="notes"], #nb-list, .nb-page')), `an old link to Notes opens Tasks, with no Notes in it (${await page.evaluate(() => location.hash)})`);
   check(!(await page.$("#nb-fab")), "no Notes button anywhere without Notes");
 
   await page.goto(`${BASE}#settings`); await settle(page, 1500);

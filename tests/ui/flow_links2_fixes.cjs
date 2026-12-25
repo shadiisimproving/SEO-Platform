@@ -4,6 +4,8 @@
 // local-news.example flagged by the app as redirecting to link-shop.example, coffee-review.example as site down,
 // home-kitchen.example's links last seen in Feb 2025, and backlink 3 set to Brand by hand while the page reads another anchor.
 // Seed them with: DB_NAME_TEST=<same>_test .venv/bin/python tests/ui/seed_link_flags.py links2
+// Runs on the app as it opens today (new menu, ocean look: the counts are in the Domains found card). The fuller screen is
+// still asked for by its own address (?simple=0) in the first pass.
 // Checks: the app's flag stays on a good row; the App flagged chip narrows to them; an old link is left out until its chip;
 // "Followed links only" isn't ticked and says the file doesn't tell; the anchor type comes from the page.
 const { open, menu } = require("./pw.cjs");
@@ -34,7 +36,8 @@ async function run(lang, width, height, simple) {
   const down = await rowText("coffee-review.example");
   check(`${tag}: site down is shown with its day`, down && /11/.test(down) && (lang === "fr" ? /le 11/.test(down) : /on 11|Nov 11/.test(down)), down);
   check(`${tag}: the old link is left out by default`, (await rowText("home-kitchen.example")) === null);
-  const summary = await page.evaluate(() => document.querySelector(".cg-summary")?.textContent.replace(/\s+/g, " ").trim());
+  // The ocean look draws the counts as the Domains found card (a split bar and its legend); the buttons stay in .cg-summary.
+  const summary = await page.evaluate(() => [...document.querySelectorAll(".cbm-gap-top, .cg-summary")].map((el) => el.textContent.replace(/\s+/g, " ").trim()).join(" "));
   check(`${tag}: the header counts app-flagged and old links`, lang === "fr" ? /Signalés par l'appli/.test(summary) && /Anciens liens, écartés/.test(summary) : /App flagged/.test(summary) && /Old links, left out/.test(summary), summary);
   await page.screenshot({ path: `${OUT}${tag}-1-link-gaps.png`, fullPage: width < 800 });
 

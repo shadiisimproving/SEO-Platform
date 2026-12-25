@@ -55,12 +55,17 @@ const errorsOf = (run) => [...run.problems.filter((p) => !/Failed to load resour
   check(/through/.test(line) && /(Last check|Refreshed)/.test(line) && / with/.test(line), `the head says how fresh, in one line (${line})`);
   check(!(await has(page, "#period")) && await has(page, "#topbar .head-line .def-i"), "no period, and the screen's sentence is behind the (i)");
   check(await top(page, ".kw-tabs-row") < await top(page, "#kw-tiles"), "the engine tabs sit above the cards, since the cards follow the engine");
-  check(await page.locator("#kw-tiles .ncard").count() === 4, "four number cards");
+  // One line since 2026-12-24 (the table starts at the top): the count, the Top 10 change and the rule, with the charts folded.
+  const tops = await page.locator("#kw-ranked, #kw-top10, #kw-rule").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  check(await page.locator("#kw-tiles .ncard").count() === 0 && tops.length === 3 && Math.max(...tops) - Math.min(...tops) <= 6, `the summary is one line, not four cards (tops ${tops.join(", ")})`);
+  check(await has(page, "#okp-more-btn") && await page.getAttribute("#okp-more-btn", "aria-expanded") === "false", "the charts and moves wait behind their button");
   check(await page.locator(".kw-bar .kw-views [data-view]").count() === 3 && await page.locator(".kw-tabs-row [data-view]").count() === 0, "Positions, By bucket and Queries are a switch beside the search, not inside Filter (benchmark 2026-11-20)");
-  check(!(await has(page, "#kw-table button.kw")) && await page.locator("#kw-table [data-kwr-open]").count() >= 8, "the keyword is text, not a button, and still names its row");
+  check(!(await has(page, "#kw-table button.kw:not(.kw-plain)")) && await page.locator("#kw-table [data-kwr-open]").count() >= 8, "the keyword reads as plain text (a quiet button, for the keyboard) and still names its row");
   check(!(await has(page, "#kw-table [data-kwr-deeper]")), "no Check deeper in the rows (it's in the panel)");
   const heads = () => page.locator("#kw-table thead th").allInnerTexts().then((x) => x.join("|"));
-  check((await heads()).includes("Trend") && (await heads()).includes("Volume") && !(await heads()).includes("Impressions"), "Trend and Volume are default columns, Impressions is in Columns (Track C, 2026-11-20)");
+  // Trend and Volume are the default columns (Track C, 2026-11-20). This demo site has no volumes on file, so Search Console's
+  // impressions stand in the Volume column's place until there are some.
+  check((await heads()).includes("Trend") && (await heads()).includes("Impressions") && !(await heads()).includes("Volume"), "Trend is a default column, and with no volumes on file Impressions stands in for Volume");
   const src = await text(page, "#kw-src");
   check(/Checked by:/.test(src), `the tools and ages are said once under the table (${src.trim()})`);
   check(await has(page, ".kw-bar #kw-filter") && await page.locator(".kw-chips .chip").count() === 8 && !(await has(page, "#density")), "one search and one Filter, the chips always on show under them (Track C, 2026-11-20); Compact rows and Columns inside Filter");
@@ -72,9 +77,11 @@ const errorsOf = (run) => [...run.problems.filter((p) => !/Failed to load resour
   await page.click("#kw-filter"); await settle(page, 300);
   check(await page.getAttribute("#kw-filter", "aria-expanded") === "true" && !(await has(page, "#kw-filter-panel .chip")) && !(await has(page, "#kw-filter-panel [data-view]")), "Filter opens rows and columns; the chips and the view stay outside it");
   await page.screenshot({ path: `${out}/s02-more.png`, clip: { x: 260, y: 0, width: 1180, height: 560 } });
-  await page.check('#kw-filter-panel [data-col="vol"]'); await settle(page, 400);
-  check((await heads()).includes("Impressions"), "Columns turns Impressions on");
-  await page.uncheck('#kw-filter-panel [data-col="vol"]'); await settle(page, 300);
+  check(await page.isChecked('#kw-filter-panel [data-col="sv"]') && !(await page.isChecked('#kw-filter-panel [data-col="vol"]')), "Columns has Volume ticked and Impressions unticked to start with");
+  await page.uncheck('#kw-filter-panel [data-col="sv"]'); await settle(page, 400);
+  check(!(await heads()).includes("Impressions"), "Columns takes the column off");
+  await page.check('#kw-filter-panel [data-col="sv"]'); await settle(page, 300);
+  check((await heads()).includes("Impressions"), "and puts it back");
   await page.click("#density"); await settle(page, 300);
   check(await has(page, ".table-wrap.dense #kw-table"), "Compact rows still works from Filter");
   await page.click("#density"); await settle(page, 300);
@@ -94,9 +101,15 @@ const errorsOf = (run) => [...run.problems.filter((p) => !/Failed to load resour
   await page.keyboard.press("ArrowUp"); await settle(page, 300); await page.waitForSelector("#tool-table", { timeout: 10000 }); await settle(page, 500);
   check((await text(page, "#panel .panel-head h2")).trim() === firstName, "↑ goes back");
   await page.keyboard.press("Escape"); await settle(page, 500);
-  check(!(await has(page, "#panel")) && await page.evaluate(() => Boolean(document.activeElement?.matches?.("#kw-table tbody tr[data-kwr-row]"))), "Escape closes it, and the keyboard is back on the row");
+  check(!(await has(page, "#panel")), "Escape closes it");
+  // By keyboard: the keyword is the row's own control. Enter opens the panel, Escape puts the keyboard back on it.
+  await page.locator("#kw-table tbody tr:nth-child(1) [data-kwr-open]").focus();
   await page.keyboard.press("Enter"); await page.waitForSelector("#tool-table", { timeout: 10000 }).catch(() => {}); await settle(page, 400);
-  check(await has(page, "#panel"), "Enter on a focused row opens it");
+  check(await has(page, "#panel"), "Enter on a row's keyword opens it");
+  await page.keyboard.press("Escape"); await settle(page, 500);
+  check(!(await has(page, "#panel")) && await page.evaluate(() => Boolean(document.activeElement?.closest?.("#kw-table tbody tr[data-kwr-row]"))), "Escape closes it, and the keyboard is back on the row");
+  await page.keyboard.press("Enter"); await page.waitForSelector("#tool-table", { timeout: 10000 }).catch(() => {}); await settle(page, 400);
+  check(await has(page, "#panel"), "Enter opens it again from there");
   await page.keyboard.press("Escape"); await settle(page, 400);
   await page.locator("#kw-table tbody tr:nth-child(1) .chk-cell input").click(); await settle(page, 300);
   check(!(await has(page, "#panel")) && await has(page, "#kwr-selbar"), "the tick box picks the row, without opening it");
@@ -131,17 +144,17 @@ const errorsOf = (run) => [...run.problems.filter((p) => !/Failed to load resour
   check(!(await has(page, "#panel")), "Add keywords saves and closes");
   check(await page.evaluate(async () => (await (await fetch("api/rankings")).json()).rows.some((r) => r.keyword === "abonnement netflix")), "the ideas are now tracked");
 
-  // ---- French and dark ------------------------------------------------------------------------------------------------------
-  await page.evaluate(() => { window.UI.state.lang = "fr"; window.UI.state.theme = "dark"; window.UI.render(); }); await settle(page, 800);
+  // ---- French ------------------------------------------------------------------------------------------------------
+  await page.evaluate(() => { window.UI.state.lang = "fr"; window.UI.render(); }); await settle(page, 800);
   const lineFr = await text(page, "#topbar .head-line");
   check(/jusqu'au/.test(lineFr) && / avec/.test(lineFr), `the head's line reads in French (${lineFr.replace(/\s+/g, " ")})`);
   check(/Contrôlé par/.test(await text(page, "#kw-src")), "so does the line under the table");
-  await page.screenshot({ path: `${out}/s05-fr-dark.png` });
+  await page.screenshot({ path: `${out}/s05-fr.png` });
   await page.click("#kwr-add"); await page.waitForSelector("#kwr-ideas-slot [data-lv-ideas]"); await settle(page, 400);
   check(/Idées de mots-clés/.test(await text(page, "#kwr-ideas-slot")), "Keyword ideas reads in French in the panel");
-  await page.screenshot({ path: `${out}/s06-fr-dark-add.png` });
+  await page.screenshot({ path: `${out}/s06-fr-add.png` });
   await page.click("[data-discard-panel]"); await settle(page, 300);
-  await page.evaluate(() => { window.UI.state.lang = "en"; window.UI.state.theme = "light"; window.UI.render(); }); await settle(page, 300);
+  await page.evaluate(() => { window.UI.state.lang = "en"; window.UI.render(); }); await settle(page, 300);
 
   // ---- KW.recheck from another screen, before Keywords was ever opened -----------------------------------------------------
   for (const simple of ["1", "0"]) {
@@ -149,7 +162,7 @@ const errorsOf = (run) => [...run.problems.filter((p) => !/Failed to load resour
     const b = await start(simple, { hash: "competitors" });
     await b.page.waitForSelector(".nav-item"); await settle(b.page, 2500);
     const ids = await b.page.evaluate(async () => (await (await fetch("api/rankings")).json()).rows.slice(0, 2).map((r) => r.keyword_id));
-    const opened = await b.page.evaluate(async (list) => { const opener = document.querySelector('button[data-go="competitors"]'); opener.focus(); return window.KW.recheck(list, { engine: "google", opener }); }, ids);
+    const opened = await b.page.evaluate(async (list) => { const opener = document.querySelector('#sidebar .nav-item[data-area="competitors"]'); opener.focus(); return window.KW.recheck(list, { engine: "google", opener }); }, ids);
     await b.page.waitForSelector("#kwr-summary p", { timeout: 10000 }).catch(() => {}); await settle(b.page, 500);
     const dlg = await text(b.page, "#dlg");
     check(opened === true && await b.page.locator("#dlg").evaluate((d) => d.open) && /Refresh keywords/.test(dlg) && /\b2\b/.test(dlg), `${word} KW.recheck opens the Refresh dialog for 2 keywords from Competitors`);
@@ -157,7 +170,7 @@ const errorsOf = (run) => [...run.problems.filter((p) => !/Failed to load resour
     check((await text(b.page, "#kwr-summary")).trim().length > 0 && await has(b.page, "#kwr-confirm"), `${word} with its preview and Confirm (${(await text(b.page, "#kwr-summary")).replace(/\s+/g, " ").slice(0, 90)})`);
     if (simple === "1") await b.page.screenshot({ path: `${out}/s07-recheck-from-competitors.png` });
     await b.page.keyboard.press("Escape"); await settle(b.page, 300);
-    check(!(await b.page.locator("#dlg").evaluate((d) => d.open)) && await b.page.evaluate(() => document.activeElement?.dataset?.go === "competitors"), `${word} Escape closes it, focus back on the opener`);
+    check(!(await b.page.locator("#dlg").evaluate((d) => d.open)) && await b.page.evaluate(() => document.activeElement?.dataset?.area === "competitors"), `${word} Escape closes it, focus back on the opener`);
     check(await b.page.evaluate(() => window.KW.recheck([])) === false, `${word} nothing to check opens nothing`);
     const real = errorsOf(b);
     check(!real.length, `${word} no console errors on Competitors ${real.slice(0, 3).join(" | ")}`);

@@ -1,9 +1,10 @@
 // By hand: the Site map. A website's pages as a mind map, by folders and by links, with comments on a page and a folder,
-// for my site (side menu) and for a competitor (its profile's Site map tab). Made-up demo world only.
+// for my site (Pages in the side menu, then the Site map tab) and for a competitor (its profile's Site map tab). Made-up demo world only.
 //   DB_NAME_TEST=test_sitemapui_test .venv/bin/python tests/ui/app_server.py --port 8277 --login
+// Runs on the app as it opens today (new menu, no dark mode).
 // Usage: node tests/ui/flow_site_map.cjs [base url] [folder for screenshots]
 const fs = require("fs");
-const { open, menu } = require("./pw.cjs");
+const { open, menu, nav } = require("./pw.cjs");
 const { openProfileTab } = require("./profile_tabs.cjs"); // four profile tabs since 2026-12-24: old tab names open where they went
 const base = process.argv[2] || "http://127.0.0.1:8277/";
 const shots = process.argv[3] || "var/ui-site-map";
@@ -28,7 +29,7 @@ const check = (name, ok, extra = "") => { results.push(ok); console.log(`${ok ? 
   await settle(2500);
   await page.goto(`${base}?simple=1#today?site=site-one.example`);
   await settle(1500);
-  await page.locator('#sidebar [data-go="map"]').first().click();
+  await nav(page, "map"); // Pages in the side menu, then its Site map tab
   await page.waitForSelector(".sm-home");
   await settle(600);
   check("Site map is in the side menu and draws the home page", (await page.locator("h1").innerText()).includes("Site map"));
@@ -163,9 +164,6 @@ const check = (name, ok, extra = "") => { results.push(ok); console.log(`${ok ? 
   await settle(300);
 
   // Dark, French, phone.
-  await menu(page, "theme"); await settle(500);
-  await page.screenshot({ path: `${shots}/links-dark.png` });
-  await menu(page, "theme"); await settle(300);
   await menu(page, "lang"); await settle(700);
   check("French", (await page.locator("h1").innerText()).includes("Plan du site") && (await page.locator('[data-sm-view="links"]').innerText()).includes("Par liens"));
   await page.screenshot({ path: `${shots}/links-fr.png` });

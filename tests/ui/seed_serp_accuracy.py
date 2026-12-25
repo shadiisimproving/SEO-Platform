@@ -2,10 +2,11 @@
 tests/ui/app_server.py has built the demo world:
 
   DB_NAME_TEST=<same>_test .venv/bin/python tests/ui/seed_serp_accuracy.py
-  SEOCC_REAL_DEFAULT=1 node tests/ui/flow_serp_accuracy.cjs http://127.0.0.1:<port>/ site-one.example "moulin à café" <out dir>
+  node tests/ui/flow_serp_accuracy.cjs http://127.0.0.1:<port>/ site-one.example "moulin à café" <out dir>
 
-"moulin à café": Bright Data and Semscraper see the demo's sites; a SerpApi check of the same hour sees ten others, so the
-cross-tool rule marks it suspect. Test databases only, .example sites only.
+"moulin à café": Browser on this Mac and Semscraper see the demo's sites; a SerpApi check of the same hour sees ten others,
+on a page that says it showed results for "moulin à vent". A page for another query is what makes a check suspect (since
+2026-12-05 tools merely disagreeing never does). Test databases only, .example sites only.
 """
 from __future__ import annotations
 
@@ -34,9 +35,11 @@ def main() -> None:
     assert engine.url.database.endswith("_test"), "test databases only"
     with engine.connect() as conn:
         keyword_id = conn.execute(text("SELECT id FROM keywords WHERE keyword = :k"), {"k": WORD}).scalar_one()
-    store.save_check(engine, keyword_id, "google", answer("Bright Data", SITES))
+    store.save_check(engine, keyword_id, "google", answer("Browser on this Mac", SITES))
     store.save_check(engine, keyword_id, "google", answer("Semscraper", SITES))
-    odd = store.save_check(engine, keyword_id, "google", answer("SerpApi", [f"other{i}.example/moulin" for i in range(10)]))
+    wrong = answer("SerpApi", [f"other{i}.example/moulin" for i in range(10)])
+    wrong.query_shown = "moulin à vent"
+    odd = store.save_check(engine, keyword_id, "google", wrong)
     with engine.connect() as conn:
         status = conn.execute(text("SELECT status, error FROM serp_checks WHERE id = :i"), {"i": odd}).one()
     print("seeded", WORD, "SerpApi check:", tuple(status))

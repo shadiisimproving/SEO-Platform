@@ -1,9 +1,9 @@
 // Rank checks made true (2026-11-18): the keyword panel greys suspect checks with their reason, the AI Overview watch names
 // the tool that looked and says Not checked, Rank and clicks raises no alert from a disputed check. Desktop and phone, EN and FR.
 //   DB_NAME_TEST=<your>_test .venv/bin/python tests/ui/app_server.py --port 8312 --keep   (a copy of real data: keep the shots out of git)
-//   SEOCC_REAL_DEFAULT=1 node tests/ui/flow_serp_accuracy.cjs http://127.0.0.1:8312/ <host> <keyword> <out dir>
+//   node tests/ui/flow_serp_accuracy.cjs http://127.0.0.1:8312/ <host> <keyword> <out dir>
 // Or, with made-up data only: the demo world (app_server.py, no --keep) plus tests/ui/seed_serp_accuracy.py, then
-//   SEOCC_REAL_DEFAULT=1 node tests/ui/flow_serp_accuracy.cjs http://127.0.0.1:8312/ site-one.example "moulin à café" <out dir>
+//   node tests/ui/flow_serp_accuracy.cjs http://127.0.0.1:8312/ site-one.example "moulin à café" <out dir>
 const { open } = require("./pw.cjs");
 const fs = require("fs");
 const [BASE = "http://127.0.0.1:8312/", HOST = "site-one.example", WORD = "", OUT = "var/ui-serp"] = process.argv.slice(2);
@@ -25,7 +25,7 @@ async function run(width, lang) {
     await page.waitForSelector("#panel", { timeout: 15000 }); await settle(page, 1500);
     const panel = await page.locator("#panel").innerText();
     check((fr ? /Résultat (suspect|douteux)/.test(panel) : panel.includes("Suspect result")), `${tag}: the panel lists the suspect check`);
-    check(panel.includes(fr ? "Les autres outils ont vu d'autres sites" : "Other tools saw other sites"), `${tag}: and says why, in ${lang}`);
+    check(panel.includes(fr ? "Sa page montrait les résultats pour" : "Its page showed results for"), `${tag}: and says why, in ${lang}`);
     check(await page.locator("#panel .kw-row-suspect").count() > 0, `${tag}: its row is greyed`);
     check(!(await page.locator("#tool-table").innerText()).includes(fr ? "jamais" : "never") || !panel.includes("SerpApi"), `${tag}: a tool whose checks are all suspect never reads "never"`);
     await page.screenshot({ path: `${OUT}/${tag}-panel.png` });

@@ -62,17 +62,7 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   await page.evaluate(() => document.querySelector("#cp-table")?.scrollIntoView({ block: "start" })); await settle(300);
   await page.screenshot({ path: OUT + `${tag}390-light.png` });
 
-  // The account menu sits in the side menu, which a phone folds away: switch the theme at desktop width.
-  await page.setViewportSize({ width: 1440, height: 950 }); await settle(900);
-  await menu(page, "theme"); await settle(900);
-  await page.keyboard.press("Escape"); await settle(300);
-  await page.evaluate(() => window.scrollTo(0, 0)); await settle(300);
-  await page.screenshot({ path: OUT + `${tag}1440-dark.png` });
-  await page.setViewportSize({ width: 390, height: 844 }); await settle(1000);
-  await page.evaluate(() => document.querySelector("#cp-table")?.scrollIntoView({ block: "start" })); await settle(300);
-  await page.screenshot({ path: OUT + `${tag}390-dark.png` });
-  await page.setViewportSize({ width: 1440, height: 950 }); await settle(900);
-  await menu(page, "theme"); await settle(500); // back to light
+  await page.setViewportSize({ width: 1440, height: 950 }); await settle(900); // dark mode was removed (2026-12-24): no dark pictures
 
   await page.evaluate(() => { window.UI.state.lang = "fr"; window.UI.render(); }); await settle(1800);
   const fr = await page.$eval("#cp-table > tbody > tr:first-child td.cp-simple-pos .cp-src", (m) => m.dataset.tip).catch(() => "");

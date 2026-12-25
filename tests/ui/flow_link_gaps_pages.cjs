@@ -50,6 +50,7 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   const one = Number((await range()).match(/of (\d+)/)[1]);
   check("one competitor shows its own domains, as many as its option said", one < all && one === said, `${one} of ${all}, option said ${said}`);
   await page.click("#cg-filter"); await page.click('[data-cg-choose=""]'); await page.waitForTimeout(400);
+  await page.click("#cg-filters"); await page.waitForSelector("#cg-reach", { timeout: 8000 }); // "Links to" sits in the Filter box in the new design
   const reachOptions = (await page.locator("#cg-reach option").allTextContents()).map((o) => o.trim());
   check("Links to offers any, only 1, and each number up to the most reached, with counts", /^Any number \(\d+\)$/.test(reachOptions[0]) && /^Only 1 \(\d+\)$/.test(reachOptions[1]) && reachOptions.slice(2).every((o, i) => new RegExp(`^${i + 2} or more \\(\\d+\\)$`).test(o)) && reachOptions.length >= 3, reachOptions.join(" | "));
   const counted = async () => (await page.locator("#cg-table > tbody > tr > td:nth-child(3) b").allTextContents()).map(Number);

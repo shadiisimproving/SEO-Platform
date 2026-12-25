@@ -13,12 +13,14 @@ function findPlaywright() {
   throw new Error("Playwright isn't installed. Run: npx playwright install chrome, or set PLAYWRIGHT_MODULE.");
 }
 const { chromium } = findPlaywright();
-async function open({ width = 1440, height = 900, url } = {}) {
+async function open({ width = 1440, height = 900, url, full = false } = {}) {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   const context = await browser.newContext({ viewport: { width, height }, acceptDownloads: true });
   // Every flow gets the app's real default: the new menu, the ocean look and the simpler screens. The old design is gone
   // (2026-12-24), so nothing is set in the browser before the page loads. A flow that wants the fuller screens asks with
-  // ?simple=0 in its own address. SEOCC_REAL_DEFAULT=1 used to ask for this; it is still accepted and changes nothing.
+  // ?simple=0 in its own address, or with open({ full: true }), which sets it before the first page loads (a sign-in page
+  // does not read the address). SEOCC_REAL_DEFAULT=1 used to ask for this; it is still accepted and changes nothing.
+  if (full) await context.addInitScript(() => { try { if (localStorage.getItem("seocc2-simple") === null) localStorage.setItem("seocc2-simple", "0"); } catch { /* no storage on about:blank */ } });
   const page = await context.newPage();
   const problems = [];
   page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));

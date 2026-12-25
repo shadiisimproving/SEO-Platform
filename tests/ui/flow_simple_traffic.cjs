@@ -1,5 +1,6 @@
-// Channels, Conversions and Content on the simpler screens (?simple=1, track T2, 2026-11-12), driven the way a person uses
-// them, with screenshots to look at; and the Content fixes the owner asked for that also hold with the switch off.
+// Traffic and leads (Channels and Conversions became this one screen with the menu of 2026-12-24) and Content on the app's
+// simpler screens, driven the way a person uses them, with screenshots to look at; and the Content fixes the owner asked
+// for that also hold with the switch off (?simple=0 in the address, asked for by this flow only).
 // Made-up sites only. Needs the real app on the fake internet, Google connected for site-one.example, and these made-up
 // extras on site-one.example: GA4's (not set) page, social sources written many ways (m.facebook.com, meta, Linkedin…),
 // Clarity live days, and a Clarity dashboard download for 9 Aug – 6 Nov 2026 with a speed score of 73:
@@ -7,7 +8,7 @@
 //   DB_NAME_TEST=test_t2_p2_a_test .venv/bin/python tests/ui/seed_simple_traffic.py
 // Run: node tests/ui/flow_simple_traffic.cjs http://127.0.0.1:8411/ reports/simplify-p2/t2
 const fs = require("fs");
-const { open } = require("./pw.cjs");
+const { open, nav } = require("./pw.cjs");
 const BASE = (process.argv[2] || "http://127.0.0.1:8411/").replace(/\/?$/, "/");
 const OUT = process.argv[3] || "reports/simplify-p2/t2";
 fs.mkdirSync(OUT, { recursive: true });
@@ -16,14 +17,14 @@ const check = (ok, what, extra = "") => { console.log(`${ok ? "ok  " : "FAIL"} $
 const step = async (name, fn) => { try { await fn(); } catch (e) { check(false, `${name}: ${e.message.split("\n")[0]}`); } };
 
 async function start(simple, { width = 1440, height = 900 } = {}) {
-  const s = await open({ width, height, url: `${BASE}?simple=${simple}&flow=${Date.now()}#tasks` });
+  const s = await open({ width, height, url: `${BASE}?${simple ? "" : "simple=0&"}flow=${Date.now()}#tasks` });
   s.page.setDefaultTimeout(10000);
   await s.page.waitForSelector(".nav-item", { timeout: 15000 });
   await s.page.waitForTimeout(1200);
   await s.page.evaluate(() => { const x = window.SITES.find((v) => v.host === "site-one.example"); window.UI.state.site = x.id; window.UI.render(); });
   return s;
 }
-const go = async (page, route) => { if (await page.$("#panel")) { await page.keyboard.press("Escape"); await page.waitForTimeout(350); } await page.click(`#sidebar button[data-go="${route}"]`); await page.waitForTimeout(1800); await page.mouse.move(5, 5); };
+const go = async (page, route) => { if (await page.$("#panel")) { await page.keyboard.press("Escape"); await page.waitForTimeout(350); } await nav(page, route); await page.waitForTimeout(1800); await page.mouse.move(5, 5); };
 const text = (page, sel) => page.locator(sel).first().innerText({ timeout: 2000 }).then((s) => s.replace(/\s+/g, " ").trim()).catch(() => "");
 const count = (page, sel) => page.locator(sel).count();
 const tab = async (page, id) => { await page.click(`[data-lv-ptab="${id}"]`); await page.waitForTimeout(500); };
@@ -36,13 +37,14 @@ const metricAsks = (page, t0) => page.evaluate((since) => window.SCREEN_DATA.log
   page.on("response", (r) => { if (r.status() >= 400 && !r.url().includes("/api/auth/me")) failed.push(`${r.status()} ${r.url().replace(BASE, "/")}`); });
   const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png` });
   check(await page.evaluate(() => window.UI.simple() === true), "the simpler screens switch is on");
-  check(await page.evaluate(() => ["channels", "conversions", "content"].every((r) => window.SCREEN_DATA.screens().includes(r))), "Channels, Conversions and Content give SCREEN_DATA their first-view answers");
+  check(await page.evaluate(() => ["channels", "conversions", "content"].every((r) => window.SCREEN_DATA.screens().includes(r))), "Channels, Leads and Content give SCREEN_DATA their first-view answers");
 
   await step("Channels", async () => {
     const since = await page.evaluate(() => performance.now());
-    await go(page, "channels");
+    await go(page, "traffic-dash");
     const asked = await metricAsks(page, since);
-    check(asked.length <= 1 && asked.every((p) => p.includes("include=logos")), "Channels: one call at most, with the known logos folded in", asked.join(", "));
+    const chAsks = asked.filter((p) => p.startsWith("metrics/channels"));
+    check(asked.length <= 2 && chAsks.length <= 1 && chAsks.every((p) => p.includes("include=logos")), "Traffic and leads: one call at most for channels (the known logos folded in) and one for leads", asked.join(", "));
     check(await count(page, "#topbar.head .head-period [data-preset]") === 4, "Channels: the head has the four periods");
     check(/Visit and lead sources/.test(await page.getAttribute("#topbar .head-i-all", "data-tip") || ""), "Channels: the old subtitle sits behind the (i)");
     check(await count(page, "#page .ncard[data-card]") === 4, "Channels: four number cards", await count(page, "#page .ncard[data-card]"));
@@ -80,12 +82,11 @@ const metricAsks = (page, t0) => page.evaluate((since) => window.SCREEN_DATA.log
   });
 
   await step("Conversions", async () => {
-    await go(page, "conversions");
+    // The same screen: its lower half is what Conversions showed. It is drawn again after the rules panel closed.
+    await page.waitForSelector('[data-lv-ptab="conversions:pages"]', { timeout: 10000 });
     const tip = await page.getAttribute("#topbar .head-i-all", "data-tip") || "";
     check(/no personal data/.test(tip), "Conversions: \"counts only, no personal data\" sits behind the (i)");
-    check(await count(page, "#page .ncard[data-card]") === 3 && (await count(page, "#page .ncard .d-pill")) >= 2, "Conversions: three cards with their change");
-    const lines = await count(page, "#page .lv-fline");
-    check(lines >= 3 && /didn't become a lead|had no key event/.test(await page.getAttribute("#page .lv-fline .track", "data-tip") || ""), "Conversions: one line per channel, the lost visits on the bar's tip", lines);
+    check((await count(page, "#page .ncard .d-pill")) >= 2, "Conversions: the cards say their change");
     check(await page.getAttribute('[data-lv-ptab="conversions:pages"]', "aria-selected") === "true", "Conversions: Pages that bring leads is the first tab");
     check(await count(page, '#page tr[data-rp-open="page"]') >= 2, "Conversions: page rows open the page panel");
     check(await count(page, "#page .lv-tab-tools button") >= 1, "Conversions: Filter sits beside the tabs");
@@ -104,11 +105,13 @@ const metricAsks = (page, t0) => page.evaluate((since) => window.SCREEN_DATA.log
   await step("Content", async () => {
     const since = await page.evaluate(() => performance.now());
     await go(page, "content");
+    await page.waitForSelector('[data-lv-ptab="content:pages"]', { timeout: 15000 });
     const asked = await metricAsks(page, since);
     check(asked.length <= 1, "Content: one call at most for its first view (Clarity and speed folded in)", asked.join(", "));
-    const tabs = await page.$$eval("#page .lv-page > .page-tabs [role=tab]", (b) => b.map((x) => x.textContent.trim()));
-    // Content tracker joined the tabs on 2026-11-20 (the Mickaz features).
-    check(tabs.length === 5 && /All pages/.test(tabs[0]) && ["Content tracker", "Social networks", "Page speed", "Clarity"].every((x) => tabs.includes(x)), "Content: page tabs All pages, Content tracker, Social networks, Page speed and Clarity", tabs.join(" | "));
+    const tabs = await page.$$eval("#page [data-lv-ptab^='content:']", (b) => b.map((x) => x.textContent.trim()));
+    // Content tracker joined the tabs on 2026-11-20 (the Mickaz features) and is the first one since the menu of 2026-12-24.
+    check(tabs.length === 5 && /^Content tracker/.test(tabs[0]) && /All pages/.test(tabs[1]) && ["Social networks", "Page speed", "Clarity"].every((x) => tabs.includes(x)), "Content: page tabs Content tracker, All pages, Social networks, Page speed and Clarity", tabs.join(" | "));
+    await tab(page, "content:pages");
     const head = await text(page, "#page .card .card-head");
     check(/–/.test(head), "Content: All pages says its source and days in its head", head);
     const last = await page.evaluate(() => { const rows = [...document.querySelectorAll("#page tbody tr")]; const r = rows[rows.length - 1]; return { text: r?.innerText || "", link: Boolean(r?.querySelector("a")), opens: r?.dataset.rpOpen || "" }; });
@@ -139,22 +142,21 @@ const metricAsks = (page, t0) => page.evaluate((since) => window.SCREEN_DATA.log
     await tab(page, "content:pages");
   });
 
-  // ---- looks: 1440 and 390, light and dark, English and French ------------------------------------------------------
+  // ---- looks: 1440 and 390, English and French --------------------------------------------------------------------
   await step("looks", async () => {
-    for (const [lang, theme] of [["en", "dark"], ["fr", "light"], ["fr", "dark"]]) {
-      await page.evaluate(([l, th]) => { window.UI.state.lang = l; window.UI.state.theme = th; window.UI.render(); }, [lang, theme]);
-      for (const r of ["channels", "conversions", "content"]) { await go(page, r); await shot(`${r}-1440-${theme}-${lang}`); }
-    }
+    await page.evaluate(() => { window.UI.state.lang = "fr"; window.UI.render(); });
+    for (const r of ["traffic-dash", "content"]) { await go(page, r); await shot(`${r}-1440-fr`); }
+    check(/Trafic/.test(await text(page, "#topbar h1")) || /Suivi|Contenu/.test(await text(page, "#topbar h1")), "French: the screens' names are in French", await text(page, "#topbar h1"));
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const [lang, theme] of [["en", "light"], ["en", "dark"], ["fr", "light"], ["fr", "dark"]]) {
-      await page.evaluate(([l, th]) => { window.UI.state.lang = l; window.UI.state.theme = th; window.UI.render(); }, [lang, theme]);
-      for (const r of ["channels", "conversions", "content"]) {
-        await page.evaluate((x) => { location.hash = `#${x}`; }, r); await page.waitForTimeout(900);
-        check(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), `phone ${r} ${lang} ${theme}: no sideways scroll`);
-        await shot(`${r}-390-${theme}-${lang}`);
+    for (const lang of ["en", "fr"]) {
+      await page.evaluate((l) => { window.UI.state.lang = l; window.UI.render(); }, lang);
+      for (const r of ["traffic-dash", "content"]) {
+        await page.evaluate((x) => { location.hash = `#${x}`; }, r); await page.waitForTimeout(1200);
+        check(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), `phone ${r} ${lang}: no sideways scroll`);
+        await shot(`${r}-390-${lang}`);
       }
     }
-    await page.evaluate(() => { window.UI.state.lang = "en"; window.UI.state.theme = "light"; window.UI.render(); });
+    await page.evaluate(() => { window.UI.state.lang = "en"; window.UI.render(); });
   });
   check(!problems.some((p) => p.startsWith("pageerror")), "switch on: no script error", problems.filter((p) => p.startsWith("pageerror")).join(" | "));
   check(!failed.length, "switch on: no failed request", failed.slice(0, 4).join(", "));
@@ -164,10 +166,9 @@ const metricAsks = (page, t0) => page.evaluate((since) => window.SCREEN_DATA.log
   const off = await start(0);
   await step("switch off", async () => {
     const p = off.page;
-    await go(p, "channels");
-    check(!(await p.$("#topbar.head")) && (await count(p, "#page [data-lv-rule-form]")) === 1 && !(await p.$("#page [data-rp-open]")), "switch off: Channels as before (old head, rules on the page, rows open nothing)");
     await go(p, "content");
-    check(!(await p.$("#page .page-tabs")), "switch off: Content has no page tabs");
+    await p.waitForFunction(() => [...document.querySelectorAll("#page .card h2")].some((h) => /All pages/.test(h.textContent)), null, { timeout: 15000 });
+    check(await p.evaluate(() => window.UI.simple() === false) && !(await p.$("#page [data-lv-ptab]")), "switch off: Content has no page tabs");
     const head = await p.evaluate(() => [...document.querySelectorAll("#page .card")].find((c) => /All pages/.test(c.querySelector("h2")?.textContent || ""))?.querySelector(".card-head")?.innerText || "");
     check(/–/.test(head), "switch off: All pages says its source and days", head.replace(/\s+/g, " "));
     const last = await p.evaluate(() => { const card = [...document.querySelectorAll("#page .card")].find((c) => /All pages/.test(c.querySelector("h2")?.textContent || "")); const rows = card ? [...card.querySelectorAll("tbody tr")] : []; return rows[rows.length - 1]?.innerText || ""; });

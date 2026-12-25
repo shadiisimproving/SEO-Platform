@@ -34,7 +34,7 @@ async function visit(page, hash, range, lang) {
       const r28 = { preset: "28d", compare: "prev" };
 
       // Content: the page's own numbers, its jump links said under it.
-      await visit(page, "#content?site=site-one.example", r28, lang);
+      await visit(page, "#content?site=site-one.example&tab=pages", r28, lang) // Content opens on its tracker now;
       check(jumpRe.test(await textOf(page, ".content")), `${tag} ${lang}: Content says the jump links apart`);
       await page.screenshot({ path: name("01-content"), fullPage: false });
       // Its side panel: the page's own position, the jump links in the line under its name.

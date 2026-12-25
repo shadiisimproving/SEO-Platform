@@ -1,5 +1,6 @@
-// Search → Insights, the rest of the catalogue (built 2026-11-09): the Leads, Technical and Did it work tabs and the new
-// kinds' rows and panels, driven the way a person uses them, with screenshots to look at.
+// Search → Insights, the rest of the catalogue (built 2026-11-09; three tabs since the simpler screens): Falling, Can win
+// and Did it work, the Technical and Leads filters, the smaller findings, and each kind's rows and panels, driven the way
+// a person uses them, with screenshots to look at.
 // Needs the test app with made-up shop-one.test data that sets off every kind, worked out once, which this does:
 //   DB_NAME_TEST=test_x_test .venv/bin/python tests/ui/insights_server.py --port 8233 --catalogue   (tests/ui/seed_insights.py)
 // Run: node tests/ui/flow_insights_catalogue.cjs reports/insights-catalogue http://127.0.0.1:8233/
@@ -26,77 +27,86 @@ const step = async (name, fn) => { try { await fn(); } catch (e) { check(false, 
   const rowsText = async () => (await page.locator(".in-table tbody tr").allInnerTexts()).join("\n");
   const openRow = async (kindName) => {
     await page.locator(".in-table tbody tr", { hasText: kindName }).first().click();
-    await page.waitForSelector("#panel .panel-body .rows, #panel .panel-body .in-how, #panel .panel-body p", { timeout: 4000 });
+    await page.waitForSelector("#panel .rows, #panel .in-how, #panel .in-stake, #panel p", { timeout: 4000 });
     await page.waitForTimeout(500);
   };
   const closePanel = async () => { await page.keyboard.press("Escape"); await page.waitForTimeout(450); };
 
-  await step("all eight tabs", async () => {
-    const tabs = await page.locator("[data-in-tab]").allInnerTexts();
-    check(tabs.length === 8, `eight tabs (${tabs.map((x) => x.split(" ")[0]).join(", ")})`);
+  await step("three tabs", async () => {
+    const tabs = await page.locator("[data-in-tab]").evaluateAll((els) => els.map((x) => x.dataset.inTab));
+    check(tabs.join(",") === "falling,win,worked", `three tabs: Falling, Can win, Did it work (${tabs.join(", ")})`);
   });
 
-  await step("What changed", async () => {
-    await tab("changed");
-    await shot("01-changed", true);
+  await step("Falling", async () => {
+    await tab("falling");
+    await shot("01-falling", true);
     const body = await rowsText();
-    // Since 2026-11-17: Pages, then Searches; a search whose page is listed is inside that page's panel, not said twice.
+    // Pages, then Searches; a search whose page is listed is inside that page's panel, not said twice.
     check(body.includes("/blue/") && body.includes("Ranking"), "the page losing clicks, with its cause");
     check(/more searches? (is|are) inside/.test(await text(".in-wc")), "its searches are said to be inside the page");
     check(body.includes("Brand hides a loss"), "brand hiding a non-brand loss");
-    // Since 2026-11-17 a search whose page is listed sits inside that page in What changed: opened through the screen's own opener.
-    const qid = await page.evaluate(async () => (await window.COMP.api("GET", `insights?group=changed&status=open&site_id=${window.UI.siteIdPicked()}`)).rows.find((r) => r.kind === "query_down")?.id);
+    check(body.includes("sliding hats"), "the slow slide is listed with the rest (it had its own tab before)");
+    check(body.includes("Shown but broken"), "a broken page Google still shows is a loss too");
+    // A search whose page is listed sits inside that page: opened through the screen's own opener.
+    const qid = await page.evaluate(async () => (await window.COMP.api("GET", `insights?group=falling&status=open&site_id=${window.UI.siteIdPicked()}`)).rows.find((r) => r.kind === "query_down")?.id);
     await page.evaluate((id) => { const b = document.createElement("button"); b.dataset.inOpen = id; document.querySelector(".in-wc").append(b); b.click(); b.remove(); }, qid);
-    await page.waitForSelector("#panel .panel-body .rows", { timeout: 5000 });
+    await page.waitForSelector("#panel .in-stake", { timeout: 5000 });
     await page.waitForTimeout(500);
     await shot("02-query-down-panel");
-    // Since 11 November the formula sits behind the (i) beside the figure (stakeBlock); .in-how only holds the AI Overview line.
+    // The formula sits behind the (i) beside the figure (stakeBlock).
     const how = await page.locator("#panel .in-stake .def-i").first().getAttribute("data-tip", { timeout: 1500 }).catch(() => "");
     check((how || "").includes("old position"), "the panel says how its clicks at stake were worked out, behind the (i) beside the figure");
     check((await count("#panel [data-in-track]")) === 1, "it can be tracked as a keyword");
     await closePanel();
+    check((await count('[data-in-filter="technical"]')) === 1, "Technical is a filter of the tab, shown because it has a row");
+    await page.click('[data-in-filter="technical"]');
+    await page.waitForTimeout(900);
+    const tech = await rowsText();
+    check(tech.includes("Shown but broken") && !tech.includes("/blue/"), "the filter keeps the technical rows only");
   });
 
-  await step("Slow decline", async () => {
-    await tab("decline");
-    await shot("03-decline", true);
-    check((await rowsText()).includes("sliding hats"), "the slow slide is listed");
-  });
-
-  await step("Quick wins", async () => {
-    await tab("wins");
-    await shot("04-wins", true);
+  await step("Can win", async () => {
+    await tab("win");
+    await shot("04-win", true);
     const body = await rowsText();
     for (const name of ["No page of its own", "Near page 1 on many searches", "Topic without a strong page"]) check(body.includes(name), `${name} is listed`);
-    check(body.includes("Unstable ranking"), "an unstable ranking is a quick win (moved from What changed on 2026-11-17)");
+    check(body.includes("Unstable ranking"), "an unstable ranking is something to win");
     check(body.includes("Searches with “umbrella”"), "the topic is named by its word");
+    check(!body.includes("Worth tracking") && !body.includes("Question searches"), "information rows stay out of the main list");
+    const titles = await page.locator(".in-table:not(.in-small-table) tbody tr .t").allTextContents();
+    check(titles.length > 0 && new Set(titles).size === titles.length, `each subject once (${titles.length} rows)`);
     await openRow("Topic without a strong page");
     await shot("05-topic-panel");
     check((await text("#panel")).includes("Its biggest searches"), "the topic lists its biggest searches");
     await closePanel();
-    await page.selectOption('[data-tp-foot="in"] [data-tp-per]', "100").catch(() => {}); // pages since 2026-11-10 (table-pages.js), was Show more
+    await page.click("[data-in-small]");
+    await page.waitForTimeout(900);
+    await page.selectOption("#in-smaller [data-tp-per]", "100").catch(() => {});
     await page.waitForTimeout(500);
-    const all = await rowsText();
-    check(all.includes("Question searches") && !all.includes("Worth tracking"), "questions are there, and worth tracking moved to Rank and clicks");
+    await shot("05b-smaller", true);
+    const small = (await page.locator(".in-small-table tbody tr").allInnerTexts()).join("\n");
+    check(small.includes("Question searches") && small.includes("Worth tracking"), "questions and worth tracking wait under the smaller findings");
+    await page.click("[data-in-small]");
+    await page.waitForTimeout(600);
   });
 
   await step("Leads", async () => {
-    await tab("leads");
+    await tab("win");
+    await page.click('[data-in-filter="leads"]');
+    await page.waitForTimeout(900);
     await shot("06-leads", true);
-    const body = await rowsText();
-    check(body.includes("Page that brings leads") && body.includes("/blue/"), "the lead page losing clicks is first");
-    check(body.includes("Clicks but no leads"), "a page with clicks but no leads");
-    await openRow("Page that brings leads");
-    await shot("07-lead-panel");
-    check(/leads a month/.test(await text("#panel")), "the panel says the leads a month at stake");
-    await closePanel();
+    // Since 2026-12-05 lead findings wait until the lead events are picked (Settings → Sites); this seed picks none.
+    check((await text("main")).includes("Lead findings wait until you pick which key events are leads"), "Leads says what it waits for, with the way to Settings");
   });
 
   await step("Technical", async () => {
-    await tab("technical");
+    await tab("win");
+    await page.click('[data-in-filter="technical"]');
+    await page.waitForTimeout(900);
     await shot("08-technical", true);
     const body = await rowsText();
-    for (const name of ["One page, several addresses", "Shown but broken", "Data gaps"]) check(body.includes(name), `${name} is listed`);
+    for (const name of ["One page, several addresses", "Data gaps"]) check(body.includes(name), `${name} is listed`);
+    check(!body.includes("Close to the top 3"), "the filter keeps the technical rows only");
     await openRow("One page, several addresses");
     await shot("09-duplicate-panel");
     check((await count("#panel .rows li")) >= 2 && (await text("#panel")).includes("redirect or a canonical"), "the addresses are listed with the fix");
@@ -104,42 +114,36 @@ const step = async (name, fn) => { try { await fn(); } catch (e) { check(false, 
   });
 
   await step("Did it work", async () => {
-    await tab("impact");
-    await shot("10-impact", true);
+    await tab("worked");
+    await shot("10-worked", true);
     const body = await rowsText();
     check(body.includes("Rewrote the ski page title"), "the done task is listed by its title");
     check(/Result on /.test(body), "a recent task says when its result is ready");
     check(body.includes("Moved to a faster host"), "the dated note is listed");
+    check((await count("[data-in-filter]")) === 0, "no filters on Did it work");
     await openRow("Rewrote the ski page title");
     await shot("11-task-panel");
     check((await text("#panel")).includes("28 days before"), "the panel shows before and after");
     await closePanel();
   });
 
-  await step("To do first", async () => {
-    await tab("first");
-    await shot("12-first", true);
-    const titles = await page.locator(".in-table tbody tr .t").allTextContents();
-    check(titles.length > 0 && new Set(titles).size === titles.length, `each subject once (${titles.length} rows)`);
-    check(!(await rowsText()).includes("Worth tracking"), "information rows stay out of To do first");
-  });
-
   await step("French", async () => {
     await menu(page, "lang");
     await page.waitForTimeout(800);
-    await tab("wins");
-    await shot("13-fr-wins", true);
+    await tab("win");
+    await shot("13-fr-win", true);
     const body = await rowsText();
-    check(body.includes("Pas de page à elle") && body.includes("Recherches avec « umbrella »"), "the new rows are in French");
-    await tab("impact");
-    check((await page.locator("[data-in-tab=impact]").innerText()).includes("Ça a marché"), "the tab is in French");
+    check(body.includes("Pas de page à elle") && body.includes("Recherches avec « umbrella »"), "the rows are in French");
+    await tab("worked");
+    check((await page.locator("[data-in-tab=worked]").innerText()).includes("Ça a marché"), "the tab is in French");
     await menu(page, "lang");
     await page.waitForTimeout(500);
   });
 
   await step("phone width", async () => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await tab("technical");
+    await tab("win");
+    await page.click('[data-in-filter="technical"]');
     await page.waitForTimeout(600);
     await shot("14-phone", true);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);

@@ -1,6 +1,6 @@
 // The Notes screen in the side menu: every note of every website in one list, with a search and kind chips.
 // Run against the demo world: DB_NAME_TEST=test_x_test .venv/bin/python tests/ui/app_server.py --port 8251
-const { open, menu } = require("./pw.cjs");
+const { open, menu, nav } = require("./pw.cjs");
 const fs = require("fs");
 const path = require("path");
 const BASE = process.argv[2] || "http://127.0.0.1:8251/";
@@ -48,12 +48,12 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   await page.click("#panel [data-close-panel]");
   await settle(400);
 
-  // 2. Notes is in the side menu, under Work, and opens the list.
-  const item = page.locator('#sidebar [data-go="notes"]');
-  check("Notes is in the side menu", (await item.count()) === 1);
-  const order = await page.locator("#sidebar .nav > *").evaluateAll((els) => els.map((e) => e.dataset.go || e.textContent.trim()));
-  check("Notes sits under Work, after Tasks", order.indexOf("notes") === order.indexOf("tasks") + 1, order.join(","));
-  await item.click();
+  // 2. Notes is a view of Work (the menu of 2026-12-24): Work in the side menu, then the Tasks / Notes / Resources switch.
+  check("Notes has no side menu item of its own", (await page.locator('#sidebar .nav-item[data-nm-route="notes"], #sidebar [data-go="notes"]').count()) === 0);
+  await nav(page, "tasks"); await settle(800);
+  const order = await page.locator(".work-views [data-nm-route]").evaluateAll((els) => els.map((e) => e.dataset.nmRoute));
+  check("Notes sits in Work's switch, after Tasks", order.indexOf("notes") === order.indexOf("tasks") + 1 && order.indexOf("tasks") >= 0, order.join(","));
+  await nav(page, "notes");
   await settle(2000);
   check("the address is #notes", (await page.evaluate(() => location.hash)).startsWith("#notes"));
   check("the title is Notes", (await page.textContent("#topbar h1")).trim() === "Notes");
@@ -126,10 +126,6 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   await page.screenshot({ path: OUT + "3-french.png" });
   await menu(page, "lang");
   await settle(500);
-  await menu(page, "theme");
-  await settle(600);
-  await page.screenshot({ path: OUT + "4-dark.png" });
-  await menu(page, "theme");
   await page.setViewportSize({ width: 390, height: 844 });
   await settle(800);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);

@@ -12,9 +12,13 @@ const check = (ok, what) => { checks++; if (!ok) failures++; console.log(`${ok ?
 const MAGIC = { pdf: "%PDF", xlsx: "PK", zip: "PK" };
 
 async function exportAs(page, fmt, name) {
-  await page.click("#export-btn");
-  await page.waitForSelector("#export-menu");
-  const [download] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), page.click(`#export-menu [data-export-fmt="${fmt}"]`)]);
+  // A screen that redraws itself as its numbers arrive closes the menu under the pointer now and then: ask once more.
+  const ask = async () => {
+    if (!(await page.$("#export-menu"))) await page.click("#export-btn");
+    await page.waitForSelector("#export-menu");
+    return (await Promise.all([page.waitForEvent("download", { timeout: 20000 }), page.click(`#export-menu [data-export-fmt="${fmt}"]`)]))[0];
+  };
+  const download = await ask().catch(async () => { await page.keyboard.press("Escape"); await page.waitForTimeout(1500); return ask(); });
   const file = download.suggestedFilename();
   const saved = path.join(out, `${name}--${file}`);
   await download.saveAs(saved);
@@ -120,12 +124,12 @@ async function go(page, hash, wait = 1400) {
   await page.click('#page [data-filter="all"]');
 
   await go(page, "#backlinks/all?site=site-one.example");
-  await page.click('#page [data-bl-filter="lost"]'); await page.waitForTimeout(400);
+  await page.click("#bl-filter-btn"); await page.click('#popover [data-bl-filter="lost"]'); await page.waitForTimeout(400); // the filters sit behind Filter on the simpler screen
   const blOnScreen = await page.evaluate(() => document.querySelectorAll("#page tr[data-bl]").length);
   const blFile = await exportAs(page, "csv", "backlinks-lost");
   check(blOnScreen > 0 && csvRows(blFile).length === blOnScreen, `Backlinks: the CSV holds the ${blOnScreen} lost links on screen, not all of them (${csvRows(blFile).length})`);
   check(about(await exportAs(page, "xlsx", "backlinks-lost")).includes("Filter | "), "Backlinks: the header says the filter");
-  await page.click('#page [data-bl-filter="all"]');
+  await page.click("#bl-filter-btn"); await page.click('#popover [data-bl-filter="all"]');
   await go(page, "#backlinks/todo?site=site-one.example");
   check(csvRows(await exportAs(page, "csv", "backlinks-todo-seen")).length === (await page.evaluate(() => window.LinkTodo.seen().ids.length)), "Backlinks, To do: the CSV holds the rows on screen");
   await go(page, "#backlinks/mediators?site=site-one.example");
@@ -184,13 +188,13 @@ async function go(page, hash, wait = 1400) {
 
   // Insights: the tab and the status picked.
   await go(page, "#insights?site=site-one.example");
-  await page.evaluate(() => { window.INSIGHTS.tab = "technical"; window.INSIGHTS.status = "dismissed"; window.UI.render(); });
+  await page.evaluate(() => { window.INSIGHTS.tab = "win"; window.INSIGHTS.status = "dismissed"; window.UI.render(); });
   await page.waitForTimeout(1200);
   const inAbout = about(await exportAs(page, "xlsx", "insights-tab"));
-  check(inAbout.includes("Group | Technical") && inAbout.includes("Status | Dismissed"), `Insights: the tab and the status are in the header (${inAbout.slice(0, 120)})`);
-  await page.evaluate(() => { window.INSIGHTS.tab = "first"; window.INSIGHTS.status = "open"; window.UI.render(); });
+  check(inAbout.includes("Group | Can win") && inAbout.includes("Status | Dismissed"), `Insights: the tab and the status are in the header (${inAbout.slice(0, 120)})`);
+  await page.evaluate(() => { window.INSIGHTS.tab = "falling"; window.INSIGHTS.status = "open"; window.UI.render(); });
 
-  await go(page, "#content?site=site-one.example");
+  await go(page, "#content?site=site-one.example&tab=pages"); // Content opens on its tracker now: All pages is the tab beside it
   await page.click('#page [data-lv-sort="content"][data-key="clicks"]'); await page.waitForTimeout(300);
   await page.click('#page [data-lv-sort="content"][data-key="clicks"]'); await page.waitForTimeout(300);
   const contentOnScreen = await page.evaluate(() => [...document.querySelectorAll("#page tbody tr")].map((r) => r.querySelector(".lv-url")?.textContent.trim()).filter(Boolean));
@@ -249,7 +253,7 @@ async function go(page, hash, wait = 1400) {
   const named = path.basename(await exportAs(page, "pdf", "name")).split("--")[1];
   check(/^overview-site-one\.example-\d{4}-\d\d-\d\d-to-\d{4}-\d\d-\d\d\.pdf$/.test(named), `the file name has the site and the days (${named})`);
 
-  // French, and dark.
+  // French. (Dark mode was removed on 2026-12-24.)
   await menu(page, "lang"); await page.waitForTimeout(700);
   check((await page.locator("#export-btn").innerText()).trim() === "Exporter", "in French the button says Exporter");
   await page.click("#export-btn");
@@ -258,14 +262,7 @@ async function go(page, hash, wait = 1400) {
   const frPdf = await exportAs(page, "pdf", "overview-fr");
   check(fs.statSync(frPdf).size > 5000, "the French PDF downloads");
   await exportAs(page, "xlsx", "overview-fr");
-  await menu(page, "theme"); await page.waitForTimeout(500);
-  await page.click("#export-btn");
-  await page.waitForTimeout(450);
-  await page.screenshot({ path: `${out}/menu-dark-fr.png` });
-  const colours = await page.evaluate(() => { const m = getComputedStyle(document.getElementById("export-menu")), b = getComputedStyle(document.querySelector("#export-menu b")); return { bg: m.backgroundColor, text: b.color }; });
-  check(colours.bg !== "rgb(255, 255, 255)", `dark mode: the menu is dark (${colours.bg}, words ${colours.text})`);
-  await page.keyboard.press("Escape");
-  await menu(page, "theme"); await menu(page, "lang"); await page.waitForTimeout(400);
+  await menu(page, "lang"); await page.waitForTimeout(400);
 
   // A phone.
   await page.setViewportSize({ width: 390, height: 800 });

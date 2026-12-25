@@ -1,6 +1,8 @@
 // The Backlinks and Site health tables work like every long table (2026-11-10): pages of 25 / 50 / 100 with Previous, Next
 // and page numbers, the real total, a search that filters as you type, the table's own filters, and sorted headings.
 // The demo world has few rows, so long made-up lists are added to the screens' answers (made-up sites only).
+// Runs on the app as it opens today: on the simpler Backlinks screen the lists (By site, Mediators, Links you didn't add,
+// Reclaim) and the Lost filter are behind the Filter button, and the table has a Link type column before Authority.
 //   DB_NAME_TEST=seo_cc_f_test .venv/bin/python tests/ui/app_server.py --port 8282
 //   node tests/ui/flow_table_pages_links.cjs http://127.0.0.1:8282/
 const { open } = require("./pw.cjs");
@@ -112,11 +114,22 @@ const day = (n) => new Date(Date.UTC(2026, 10, 10) - n * 864e5).toISOString().re
   await drive("By page", "bl-links", "#bl-table tbody tr[data-bl]", 305, "links", "made-up-1", 111);
   await shot("1-by-page");
   await notesClear("bl-links");
-  await page.click('[data-bl-filter="lost"]'); await wait(400);
+  // The simpler screen keeps Lost / All behind the Filter button.
+  // The menu is drawn again when the screen is (a list loading late), so a pick that lost its button opens the menu once more.
+  const blPick = async (attr, v, ms = 400) => {
+    for (let n = 0; ; n++) {
+      if (!(await page.$("#popover.bl-pop"))) { await page.click("#bl-filter-btn"); await page.waitForSelector("#popover.bl-pop"); }
+      try { await page.click(`#popover.bl-pop [${attr}="${v}"]`, { timeout: 4000 }); break; } catch (e) { if (n >= 3) throw e; }
+    }
+    await wait(ms);
+    if (await page.$("#popover.bl-pop")) { await page.keyboard.press("Escape"); await wait(200); }
+  };
+  const blFilter = (v) => blPick("data-bl-filter", v);
+  await blFilter("lost");
   check("By page: the Lost chip goes back to page 1 with the lost ones", /^1–25 of 77 links$/.test(await range("bl-links")), await range("bl-links"));
-  await page.click('[data-bl-filter="all"]'); await wait(400);
+  await blFilter("all");
   await page.click('[data-bl-sort="authority"]'); await wait(400);
-  const auths = await page.locator("#bl-table tbody tr td:nth-child(7)").evaluateAll((c) => c.slice(0, 5).map((x) => parseFloat(x.textContent.trim()) || 0)); // "45 DA" since 2026-11-17: the number, then the tool that scored it
+  const auths = await page.locator("#bl-table tbody tr td[data-label='Authority']").evaluateAll((c) => c.slice(0, 5).map((x) => parseFloat(x.textContent.trim()) || 0)); // "45 DA" since 2026-11-17: the number, then the tool that scored it
   check("By page: Authority sorts biggest first, focus on the heading", auths.every((n, i) => !i || auths[i - 1] >= n) && auths[0] >= 80 && (await page.evaluate(() => document.activeElement?.dataset.blSort)) === "authority", auths.join(","));
   check("By page: the sorted heading says so", (await page.locator('th:has([data-bl-sort="authority"])').getAttribute("aria-sort")) === "descending");
   await page.click('[data-bl-sort="authority"]'); await wait(300);
@@ -128,7 +141,7 @@ const day = (n) => new Date(Date.UTC(2026, 10, 10) - n * 864e5).toISOString().re
   await page.keyboard.press("Escape"); await wait(300);
 
   // ---- By site ----
-  await page.click('[data-vd-view="website"]'); await wait(500);
+  await blPick("data-vd-view", "website", 500);
   await drive("By site", "bl-sites", "#bl-sites tbody tr", 305, "sites", "made-up-2", 111);
   await page.click('[data-bls-sort="authority"]'); await wait(400);
   const siteAuth = await page.locator("#bl-sites tbody tr td:nth-child(5)").evaluateAll((c) => c.slice(0, 5).map((x) => Number(x.textContent.trim()) || 0));
@@ -142,7 +155,7 @@ const day = (n) => new Date(Date.UTC(2026, 10, 10) - n * 864e5).toISOString().re
   await page.click('[data-vd-domain=""]'); await wait(400);
 
   // ---- Found but never logged ----
-  await page.click('[data-bl-tab="found"]'); await wait(500);
+  await blPick("data-bl-tab", "found", 500);
   check("Found: 40 made-up links, with a search", (await range("bl-found")) === "1–25 of 40 links" && (await page.locator('[data-tp-search][data-tp-key="bl-found"]').count()) === 1, await range("bl-found"));
   await foot("bl-found").locator('[data-tp-step="next"]').click(); await wait(400);
   check("Found: Next shows 26–40", (await range("bl-found")) === "26–40 of 40 links", await range("bl-found"));
@@ -153,7 +166,7 @@ const day = (n) => new Date(Date.UTC(2026, 10, 10) - n * 864e5).toISOString().re
   await shot("3-found");
 
   // ---- Mediators ----
-  await page.click('[data-bl-tab="mediators"]'); await wait(800);
+  await blPick("data-bl-tab", "mediators", 800);
   await drive("Mediators", "bl-mediators", "#md-table tbody tr", 42, "mediators", "agency 35", 1);
   await page.click('[data-md-sort="links"]'); await wait(400);
   const links = await page.locator("#md-table tbody tr td:nth-child(5)").evaluateAll((c) => c.slice(0, 3).map((x) => Number(x.textContent.trim())));
@@ -161,7 +174,7 @@ const day = (n) => new Date(Date.UTC(2026, 10, 10) - n * 864e5).toISOString().re
   await shot("4-mediators");
 
   // ---- Reclaim ----
-  await page.click('[data-bl-tab="reclaim"]'); await wait(600);
+  await blPick("data-bl-tab", "reclaim", 600);
   await drive("Reclaim", "bl-reclaim", "#rc-table tbody tr", 60, "pages", "other-3", 9);
   await page.click('[data-rc-sort="sites"]'); await wait(400);
   const sites = await page.locator("#rc-table tbody tr td:nth-child(4)").evaluateAll((c) => c.slice(0, 5).map((x) => parseInt(x.firstChild.textContent, 10)));
@@ -169,7 +182,7 @@ const day = (n) => new Date(Date.UTC(2026, 10, 10) - n * 864e5).toISOString().re
   await shot("5-reclaim");
 
   // ---- To do ----
-  await page.click('[data-bl-section="todo"]'); await wait(600);
+  await page.click('.tabs.sections [data-bl-section="todo"]'); await wait(600);
   await drive("To do", "bl-todo", "#td-table tbody tr[id^=todo-]", 61, "links", "made-up-30", 10);
   await page.click('[data-td-sent-filter="sent"]'); await wait(400);
   check("To do: Sent shows the sent ones only, from page 1", (await range("bl-todo")) === "1–25 of 30 links" && (await page.locator('#td-table [data-td-sent] option[value="sent"]:checked').count()) === 25, await range("bl-todo"));
@@ -183,7 +196,7 @@ const day = (n) => new Date(Date.UTC(2026, 10, 10) - n * 864e5).toISOString().re
   await page.click('[data-td-sent-filter=""]'); await wait(300);
 
   // ---- In consideration ----
-  await page.click('[data-bl-section="consideration"]'); await wait(500);
+  await page.click('.tabs.sections [data-bl-section="consideration"]'); await wait(500);
   const already = await page.evaluate(() => window.PROSPECTS.filter((p) => p.site === "site-one.example").length); // what other flows left on this test world
   await page.evaluate(() => {
     for (let i = 0; i < 260; i++) window.PROSPECTS.push({ id: `made-up-p${i}`, url: `https://prospect-${i}.example/page`, domain: `prospect-${i}.example`, authority: (i * 11) % 95, pageAuthority: (i * 5) % 60, spam: i % 17, file: i % 2 ? "semrush.csv" : "ubersuggest.csv", site: "site-one.example", stage: "new" });
@@ -243,7 +256,7 @@ const day = (n) => new Date(Date.UTC(2026, 10, 10) - n * 864e5).toISOString().re
   const fr = (await range("bl-links"));
   check("French: the footer and the search are in French", /^1–25 sur 305 liens$/.test(fr) && (await page.locator('[data-tp-search][data-tp-key="bl-links"]').getAttribute("placeholder")) === "Rechercher un lien", fr);
   await shot("10-french");
-  await page.click('[data-bl-section="todo"]'); await wait(400);
+  await page.click('.tabs.sections [data-bl-section="todo"]'); await wait(400);
   check("French: To do's search and chips", (await page.locator('[data-tp-search][data-tp-key="bl-todo"]').getAttribute("placeholder")) === "Rechercher un site ou un intermédiaire" && /À envoyer/.test(await page.locator(".td-sent-chips").innerText()));
   await go("health/links?site=site-one.example");
   await page.evaluate(() => { window.UI.state.lang = "fr"; window.UI.render(); }); await wait(600);

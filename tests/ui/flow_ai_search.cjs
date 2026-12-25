@@ -1,6 +1,6 @@
 // AI search, driven by hand like a normal user: the answer, the chips, the tabs, folded rows of 1, the sources panel, the
 // split Refresh, the AI list, Make a task then Open task, Google Analytics failing then fixed with Refresh, an old Clarity
-// download, no AI Overview checks, 390 px, dark mode and French. Made-up sites only (tests/ui/seed_ai_search.py).
+// download, no AI Overview checks, 390 px and French. These are the fuller screens, asked for by this flow's own address (?simple=0); the screen people get is in flow_ai_search_simple.cjs. Made-up sites only (tests/ui/seed_ai_search.py).
 // Needs: DB_NAME_TEST=test_aisearch2ui_test .venv/bin/python tests/ui/app_server.py --port 8247 --slow 0
 // Usage: DB_NAME_TEST=test_aisearch2ui_test SCREENS_URL=http://127.0.0.1:8247/ node tests/ui/flow_ai_search.cjs [folder for screenshots]
 const path = require("path");
@@ -15,11 +15,10 @@ const fails = [];
 const check = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) fails.push(what); };
 const settle = (page, ms = 1200) => page.waitForTimeout(ms);
 
-async function start({ width = 1440, height = 1000, theme = "light", lang = "en", host = "site-one.example" } = {}) {
+async function start({ width = 1440, height = 1000, lang = "en", host = "site-one.example" } = {}) {
   const run = await open({ width: Math.max(width, 1200), height }); // the site menu is picked wide, then the window narrows
   const { page } = run;
-  await page.goto("about:blank"); await page.goto(`${ROOT}#ai`); await settle(page, 1800);
-  if (theme === "dark") { await menu(page, "theme"); await settle(page, 300); await page.keyboard.press("Escape"); }
+  await page.goto("about:blank"); await page.goto(`${ROOT}?simple=0#ai`); await settle(page, 1800);
   if (lang === "fr") { await menu(page, "lang"); await settle(page, 300); await page.keyboard.press("Escape"); }
   if (host) {
     await page.click("#site-switch"); await settle(page, 300);
@@ -102,8 +101,8 @@ const text = (page, sel) => page.locator(sel).first().innerText().catch(() => ""
   check(!run.problems.filter((p) => !p.includes("404")).length, `no page errors: ${run.problems.join(" | ")}`);
   await run.browser.close();
 
-  // ---- narrow, dark, French ----
-  for (const [opts, name] of [[{ width: 390, height: 2600 }, "after-390.png"], [{ theme: "dark", height: 1700 }, "after-dark.png"], [{ lang: "fr", height: 1700 }, "after-fr.png"]]) {
+  // ---- narrow, French ----
+  for (const [opts, name] of [[{ width: 390, height: 2600 }, "after-390.png"], [{ lang: "fr", height: 1700 }, "after-fr.png"]]) {
     run = await start(opts); page = run.page;
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     check(wide <= 1, `${name}: no sideways scroll (${wide})`);

@@ -67,7 +67,7 @@ async function run(lang, width, height) {
   const live = await page.$('#bl-table tbody tr[data-bl] .vd-tag.vd-counts, #bl-table tbody tr[data-bl] .vd-tag.vd-weak');
   if (live) {
     const row = await live.evaluateHandle((el) => el.closest("tr"));
-    await row.click();
+    await (await live.evaluateHandle((el) => el.closest("td"))).click({ position: { x: 3, y: 3 } }); // the row's middle is a link now, so press the tag's own cell
     await page.waitForSelector("#vd-answer", { timeout: 10000 });
     await settle(800);
     const panel = await page.evaluate(() => {

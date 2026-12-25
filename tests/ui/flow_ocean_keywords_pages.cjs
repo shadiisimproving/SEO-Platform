@@ -22,11 +22,13 @@ async function waitFor(page, sel, ms = 20000) { try { await page.waitForSelector
   const go = async (hash) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(1200); };
   check(await page.evaluate(() => document.documentElement.dataset.brand === "ocean"), "the new design is on");
 
-  // Keywords: four number cards, the position ladder and the biggest moves, then the table as before.
+  // Keywords: one summary line, the table at once, and the ladder and biggest moves behind "Charts and moves".
   await go(`#keywords${q}`);
+  check(await waitFor(page, "#kw-tiles.okp-strip"), "Keywords: the summary line");
+  check(await waitFor(page, "#kw-table") && !(await page.isVisible("#okp-ladder")), "Keywords: the charts start folded, the table is there");
+  await page.click("#okp-more-btn"); await page.waitForTimeout(600);
   check(await waitFor(page, "#okp-ladder"), "Keywords: the position ladder");
   check(await has(page, "#okp-moves"), "Keywords: the biggest moves");
-  check(await count(page, "#kw-tiles.okp-kpis .okp-kpi") >= 3, "Keywords: the number cards");
   check(await waitFor(page, "#kw-table"), "Keywords: the table is still there");
   check(await has(page, "[data-filter]") && await has(page, "#kw-filter") && await has(page, "#kwr-refresh"), "Keywords: chips, Filter and Refresh are still there");
   await page.screenshot({ path: `${shots}/ocean-keywords.png` });
@@ -80,16 +82,10 @@ async function waitFor(page, sel, ms = 20000) { try { await page.waitForSelector
   }
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // The old design: none of the new parts.
+  // The old design is gone (owner, 2026-12-24): asking for it changes nothing.
   await page.goto(`${base}?new=0&brand=0&simple=1#keywords${q}`);
   await waitFor(page, "#kw-table");
-  check(await page.evaluate(() => !document.documentElement.dataset.brand), "old design: the new look is off");
-  check(!(await has(page, "[class*='okp-'], [id^='okp-']")) && await has(page, "#kw-tiles.tiles"), "old design: Keywords as before");
-  for (const h of ["#pages", "#content", "#map", "#health/test", "#health/uptime", "#health/links"]) {
-    await go(`${h}${q}`); await page.waitForTimeout(2000);
-    check(!(await has(page, "[class*='okp-'], [id^='okp-'], [data-okp]")), `old design: ${h} as before`);
-  }
-  await page.screenshot({ path: `${shots}/old-health.png` });
+  check(await page.evaluate(() => document.documentElement.dataset.brand === "ocean"), "?new=0&brand=0 no longer switches the old design on");
 
   const errors = problems.filter((p) => p.startsWith("pageerror"));
   check(!errors.length, `no page errors${errors.length ? ` (${errors.join(" | ")})` : ""}`);

@@ -1,6 +1,6 @@
 // Today and Keywords after the UI critique of 2026-11-12 (track 1), used the way a person uses them:
 //   Today: a domain or certificate ending soon is first and above the cut, each row says why (icon + word), Mark seen says
-//   what it does, a verdict badge instead of a sentence repeating the cards, Connect Google names the site, Leads says what
+//   what it does, a heading and a count instead of a sentence repeating the cards, Connect Google names the site, Leads says what
 //   the dashed line is.
 //   Keywords: the cost of a check said once and on the button, new keywords say which tool is checking them, a Refresh ends
 //   with what moved and a button that shows those keywords, Add keywords has one country and one language picker and its
@@ -25,36 +25,30 @@ const many = (page, sel, fn) => page.locator(sel).evaluateAll(fn);
   // ---- Today ------------------------------------------------------------------------------------------
   {
     const { browser, page, problems } = await open({ width: 1440, height: 900 });
-    await page.goto(`${BASE}#today`); await page.waitForSelector(".today-verdict", { timeout: 20000 }); await settle(page, 1500);
-    const rows = await many(page, "[data-row]", (els) => els.map((li) => ({ t: li.querySelector(".t")?.textContent || "", why: li.querySelector(".today-why")?.textContent.trim() || "", crit: !!li.querySelector(":scope > span .crit, :scope > span.crit, :scope > span > svg.crit") })));
+    await page.goto(`${BASE}#today`); await page.waitForSelector("#cb-todo", { timeout: 20000 }); await settle(page, 1500);
+    const rows = await many(page, "#cb-todo ol.cb-todo-list li[data-row]", (els) => els.map((li) => ({ t: li.querySelector(".cb-t")?.textContent || "", why: li.querySelector(".cb-w")?.textContent.trim() || "", crit: li.classList.contains("cb-sev-crit") })));
     check(/domain name expires|certificate expires/.test(rows[0]?.t || ""), `Today: a domain or certificate ending soon is first: ${rows[0]?.t}`);
-    check(rows[0]?.why === "Site could go offline", `Today: its reason says so with a word: ${rows[0]?.why}`);
-    check(rows.every((r) => r.why), "Today: every row says why it is there");
+    check(/Site could go offline/.test(rows[0]?.why || "") && rows[0]?.crit, `Today: its reason says so with a word: ${rows[0]?.why}`);
+    check(rows.length > 0 && rows.every((r) => r.why), "Today: every row says why it is there");
     const all = await page.evaluate(async () => (await window.COMP.api("GET", "today")).todo);
     const crit = all.filter((x) => x.severity === "crit").map((x) => x.title);
     const shownTitles = rows.map((r) => r.t);
-    check(crit.every((title) => shownTitles.some((t) => t.startsWith(title.split(":")[0]) || t.includes(title))), `Today: every serious row is above Show all (${crit.length})`);
-    const seen = await one(page, "[data-row] .ack", (b) => ({ text: b.textContent.trim(), label: b.getAttribute("aria-label") }));
+    check(crit.every((title) => shownTitles.some((t) => t.startsWith(title.split(":")[0]) || t.includes(title))), `Today: every serious row is above All N (${crit.length})`);
+    const seen = await one(page, "#cb-todo [data-row] .cb-seen", (b) => ({ text: b.textContent.trim(), label: b.getAttribute("aria-label") }));
     check(seen.text === "Mark seen" && seen.label.startsWith("Mark seen:"), `Today: the seen button says what it does: ${JSON.stringify(seen)}`);
-    const head = await one(page, ".today-answer", (x) => x.textContent.replace(/\s+/g, " ").trim());
-    check(/Urgent: \d|To do|All clear/.test(head) && !/ are (up|down) /.test(head), `Today: a verdict badge, not a sentence repeating the cards: ${head}`);
-    const leads = await one(page, ".today-num", (x) => x.innerText.replace(/\n+/g, " | "));
-    check(/in the period before/.test(leads) && /Dashed: the period before/.test(leads), `Today: Leads says what it is compared with: ${leads.slice(0, 140)}`);
+    // The verdict badge went with the old layout: the list's own heading and the menu's count say it, and no sentence repeats the cards.
+    const said = await page.evaluate(() => ({ h2: document.querySelector("#cb-todo h2")?.textContent.trim(), count: document.querySelector('#sidebar .nav-item[data-area="today"] .count')?.textContent.trim() || "", body: document.querySelector("#page").innerText }));
+    check(said.h2 === "Do these first" && /^\d+$/.test(said.count) && !/ are (up|down) /.test(said.body), `Today: a heading and a count, not a sentence repeating the cards: ${said.h2} / ${said.count}`);
+    const leads = await one(page, ".cb-kpi", (x) => x.innerText.replace(/\n+/g, " | "));
+    const legend = await one(page, "#cb-hero .cb-legend", (x) => x.innerText.replace(/\s+/g, " ").trim());
+    check(/was \|? ?\d/.test(leads) && /This period/.test(legend) && /Period before/.test(legend), `Today: Leads says what it is compared with: ${leads.slice(0, 140)} / ${legend}`);
     const connect = await page.$("[data-today-connect]");
     if (connect) {
-      const name = await connect.getAttribute("aria-label");
+      const name = (await connect.innerText()).replace(/\s+/g, " ").trim();
       check(/\.example: connect Google|\d+ sites: connect Google/.test(name), `Today: Connect Google names the site: ${name}`);
     }
     await page.screenshot({ path: `${OUT}/today-1440.png`, fullPage: true });
     check(!problems.filter((p) => !/404/.test(p)).length, `Today: no page errors ${problems.join(" ")}`);
-    await browser.close();
-  }
-  {
-    const { browser, page } = await open({ width: 1440, height: 900 });
-    await page.goto(`${BASE}?simple=1#today`); await page.waitForSelector(".today-verdict", { timeout: 20000 }); await settle(page, 1500);
-    const chip = await one(page, "#topbar", (x) => x.textContent);
-    check(/sources OK|connect Google/.test(chip), "Today (simple): the sources chip is there");
-    await page.screenshot({ path: `${OUT}/today-1440-simple.png`, fullPage: true });
     await browser.close();
   }
 

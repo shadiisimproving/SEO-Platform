@@ -1,6 +1,7 @@
 // Backlinks → In consideration and "Filter a backlink CSV", the way a hurried person uses it: upload a tool's export, read
 // what was kept, flagged and left out, pick some, undo, add all, remove, turn one into a real backlink, and the plain errors
 // for bad files. The top boxes count real backlinks only, so they never move when prospects come and go.
+// Runs on the app as it opens today: the simpler Backlinks screen (lists behind Filter, Import CSV behind the Add arrow).
 // Made-up data only. Replaces flow_prospects.js (sample screens, a Playwright page passed in) on 2026-11-10.
 //   DB_NAME_TEST=test_fixc_test .venv/bin/python tests/ui/app_server.py --port 8283
 //   node tests/ui/flow_prospects.cjs [base url] [folder for screenshots]
@@ -29,7 +30,7 @@ const check = (name, ok, extra) => { console.log(`${ok ? "ok  " : "FAIL"} ${name
   const openTool = async () => { await page.locator("#cleaner-open").click(); await wait(400); };
   const stat = async (label) => { const el = page.locator(".clean-stat", { has: page.locator(".lab", { hasText: label }) }).first(); return Number((await el.locator(".n").innerText()).replace(/\D/g, "")); };
   const rows = () => page.locator("#pr-table tbody tr[data-pr-row], #pr-table tbody tr:has([data-prospect-remove])").count();
-  const toSection = async (id) => { await page.locator(`[data-bl-section="${id}"]`).click(); await wait(500); };
+  const toSection = async (id) => { await page.locator(`.tabs.sections [data-bl-section="${id}"]`).click(); await wait(500); };
   try {
     await go("backlinks?site=site-one.example");
     // Start from an empty In consideration, and without the backlinks an earlier run of this flow made from the test file,
@@ -44,10 +45,16 @@ const check = (name, ok, extra) => { console.log(`${ok ? "ok  " : "FAIL"} ${name
     await go("backlinks?site=site-one.example");
     const before = await tiles();
     console.log("     boxes:", before);
-    check("Done is the first section", (await page.locator('[data-bl-section="done"]').getAttribute("aria-selected")) === "true");
-    const subTabs = await page.locator(".content .tabs:not(.sections) .tab").allInnerTexts();
-    check("Done keeps All backlinks, Mediators and Links you didn't add", /All backlinks/.test(subTabs[0]) && subTabs.some((x) => /Mediators/.test(x)) && subTabs.some((x) => /Links you didn.t add|Found but never logged/.test(x)), subTabs.join(" | "));
-    check("Done has Import CSV and no filter tool", (await page.locator("#bulk-open").count()) === 1 && (await page.locator("#cleaner-open").count()) === 0);
+    check("Done is the first section", (await page.locator('.tabs.sections [data-bl-section="done"]').getAttribute("aria-selected")) === "true");
+    // The simpler screen keeps the lists behind Filter (they were a second row of tabs) and Import CSV behind the Add arrow.
+    await page.click("#bl-filter-btn"); await page.waitForSelector("#popover.bl-pop");
+    const subTabs = await page.locator("#popover.bl-pop [data-bl-tab]").allInnerTexts();
+    await page.keyboard.press("Escape"); await wait(300);
+    await page.click("#bl-add-more"); await wait(300);
+    const importCsv = await page.locator('#popover [data-bl-add="bulk-open"]').count();
+    await page.keyboard.press("Escape"); await wait(300);
+    check("Done keeps All backlinks, Mediators and Links you didn't add", /All (back)?links/.test(subTabs[0]) && subTabs.some((x) => /Mediators/.test(x)) && subTabs.some((x) => /Links you didn.t add|Found but never logged/.test(x)), subTabs.join(" | "));
+    check("Done has Import CSV and no filter tool", importCsv === 1 && (await page.locator("#cleaner-open").count()) === 0);
 
     // In consideration: the note, the button, and nothing from Done.
     await toSection("consideration");
@@ -150,7 +157,7 @@ const check = (name, ok, extra) => { console.log(`${ok ? "ok  " : "FAIL"} ${name
     check("the draft comes back", (await page.locator("#bl-target").inputValue()) === "/guide/");
     await page.locator("#bl-anchor").fill("guide investir");
     await page.locator("#bl-save").click(); await wait(2500);
-    check("saving lands on Done", (await page.locator('[data-bl-section="done"]').getAttribute("aria-selected")) === "true");
+    check("saving lands on Done", (await page.locator('.tabs.sections [data-bl-section="done"]').getAttribute("aria-selected")) === "true");
     check("the backlink is in Done", (await page.locator("#bl-table").innerText()).includes(firstUrl));
     check("now the boxes count it", (await tiles()) !== before, await tiles());
     await toSection("consideration");

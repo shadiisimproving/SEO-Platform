@@ -1,4 +1,4 @@
-// Insights → What changed after the 2026-11-17 rework (part 1, no AI): Pages then Searches, the folded "Small or uncertain",
+// Insights → Falling (What changed before the simpler screens) after the 2026-11-17 rework (part 1, no AI): Pages then Searches, the folded "Small or uncertain",
 // and a page row's panel with every section, in English and French, at desktop and phone width. Screenshots to look at.
 //   DB_NAME_TEST=test_x_test DB_POOL_SIZE=2 .venv/bin/python tests/ui/what_changed_server.py --port 8291
 // Run: node tests/ui/flow_insights_what_changed.cjs reports/what-changed http://127.0.0.1:8291/
@@ -12,7 +12,7 @@ const check = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) 
 const step = async (name, fn) => { try { await fn(); } catch (e) { check(false, `${name}: ${e.message.split("\n")[0]}`); } };
 
 async function run(width, height, tag) {
-  const { browser, page, problems } = await open({ width, height, url: `${BASE}?simple=1&flow=${Date.now()}#insights` });
+  const { browser, page, problems } = await open({ width, height, url: `${BASE}?flow=${Date.now()}#insights` });
   const text = (sel) => page.locator(sel).first().innerText({ timeout: 3000 }).catch(() => "");
   const count = (sel) => page.locator(sel).count();
   const shot = (name, full = false) => page.screenshot({ path: `${out}/${tag}-${name}.png`, fullPage: full });
@@ -24,7 +24,7 @@ async function run(width, height, tag) {
 
   // The account menu sits in the side menu, closed at phone width: pressed from the page itself.
   const setLang = async () => { await page.evaluate(() => document.querySelector("#acct-btn")?.click()); await page.waitForTimeout(300); await page.evaluate(() => document.querySelector('#popover [data-mock="lang"]')?.click()); };
-  const openTab = async () => { await page.click('[data-in-tab="changed"]'); await page.waitForTimeout(1000); };
+  const openTab = async () => { await page.click('[data-in-tab="falling"]'); await page.waitForTimeout(1000); };
   const pageRow = (name) => page.locator('[data-in-block="pages"] tbody tr', { hasText: name }).first();
 
   await step(`${tag}: the two blocks`, async () => {
@@ -55,7 +55,12 @@ async function run(width, height, tag) {
     check((await page.locator("[data-in-fold]").getAttribute("aria-expanded")) === "true", "the fold says it's open");
     const small = await text('[data-in-block="small"]');
     check(small.includes("/scarves/") && /Could be chance|Peut-être le hasard/.test(small), "the scarves drop is there, marked Could be chance");
-    check((await text('[data-in-block="gains"]')).includes("/gloves/"), "the gain is there");
+    // Gains are information, not a loss: since the three tabs they wait under "smaller findings" with the other small rows.
+    await page.click("[data-in-small]");
+    await page.waitForTimeout(600);
+    check((await text("#in-smaller")).includes("/gloves/"), "the gain is under the smaller findings");
+    await page.click("[data-in-small]");
+    await page.waitForTimeout(400);
     await page.locator('[data-in-block="small"]').scrollIntoViewIfNeeded();
     await shot("02-folded");
     await page.click("[data-in-fold]");

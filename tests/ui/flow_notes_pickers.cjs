@@ -1,5 +1,6 @@
 // The Notes panel's "Or about" row: a note on any page, keyword or competitor, picked from a list or typed, and on all my sites.
 // Run against the demo world: DB_NAME_TEST=test_x_test .venv/bin/python tests/ui/app_server.py --port 8263
+// node tests/ui/flow_notes_pickers.cjs http://127.0.0.1:8263/ [site host, site-one.example when left out]
 const { open } = require("./pw.cjs");
 const fs = require("fs");
 const path = require("path");
@@ -16,6 +17,7 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   await call("POST", "tasks", { title: `Rewrite the guide ${RUN}` }); // for all sites, so it's listed on each
   const site = { host: process.argv[3] || "site-one.example" }; // the demo world's first site
   await page.goto("about:blank"); await page.goto(`${BASE}#keywords?site=${site.host}`); await page.waitForTimeout(2200);
+  await page.waitForFunction((h) => window.UI?.siteHostPicked?.() === h, site.host, { timeout: 15000 }).catch(() => {});
 
   await page.keyboard.press("n"); await page.waitForTimeout(800);
   const chips = await page.$$eval("#panel [data-note-panel-pick]", (els) => els.map((e) => e.textContent.trim()));

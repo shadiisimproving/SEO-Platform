@@ -101,7 +101,9 @@ const slowAnswer = async (page, pattern, change, ms = 1200) => {
       await wait(page, 300);
       await page.selectOption("#ht-site", String(A.real));
       await wait(page, 700);
-      check("Health: no similar test says so, rather than calling it the first", (await page.textContent("#main")).includes("Not compared") && (await changeTip()).includes("can't be compared"));
+      // The ocean look's health card says "Not compared" under the score; the old card's (i) with the reason went with it.
+      const none = await page.textContent("#main");
+      check("Health: no similar test says so, rather than calling it the first", none.includes("Not compared") && !none.includes("First test: nothing to compare yet"), none.slice(0, 200));
       await page.unrouteAll();
     }
   } else check("Health: the site picker is on screen", false);
@@ -160,6 +162,8 @@ const slowAnswer = async (page, pattern, change, ms = 1200) => {
   await page.route(/\/api\/metrics\/content/, (route) => route.fulfill({ json: contentAnswer }));
   await fresh(page, "content");
   await pickInMenu(page, "all");
+  await wait(page, 600);
+  await page.click('[data-lv-ptab="content:pages"]'); // Content opens on its Content tracker; the pages are its All pages tab
   await wait(page, 600);
   const rows = await tableRows(page);
   check("Content on All sites: each row names its site", rows.some((r) => r.includes(A.host)) && rows.some((r) => r.includes(B.host)), rows.slice(0, 4));

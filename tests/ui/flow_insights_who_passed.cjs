@@ -13,7 +13,7 @@ const check = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) 
 const step = async (name, fn) => { try { await fn(); } catch (e) { check(false, `${name}: ${e.message.split("\n")[0]}`); } };
 
 async function run(width, height, tag, lang, { follow = false, first = false } = {}) {
-  const { browser, page, problems } = await open({ width, height, url: `${BASE}?simple=1&flow=${Date.now()}#insights` });
+  const { browser, page, problems } = await open({ width, height, url: `${BASE}?flow=${Date.now()}#insights` });
   const text = (sel) => page.locator(sel).first().innerText({ timeout: 3000 }).then((x) => x.replace(/\s+/g, " ")).catch(() => "");
   const count = (sel) => page.locator(sel).count();
   const shot = (name, full = false) => page.screenshot({ path: `${out}/${tag}-${name}.png`, fullPage: full });

@@ -91,10 +91,6 @@ class DemoTool:
         return Answer(self.name, country, depth, results, state, [f"https://{c}" for c in cited], 1)
 
 
-class DemoToolTwo(DemoTool):
-    name = "Bright Data"
-
-
 def page_html(title: str, description: str = "", h1: str = "", headings: tuple = (), words: int = 300, extra: str = "", lang: str = "en", links_to: tuple = ()) -> str:
     body = " ".join(["coffee beans roast grinder subscription delivery"] * (words // 6))
     heads = "".join(f"<h2>{h}</h2><p>{body[:220]}</p>" for h in headings)
