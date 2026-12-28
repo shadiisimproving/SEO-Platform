@@ -224,9 +224,9 @@ const toAll = async (page) => { await page.evaluate(() => { window.UI.pickSite("
   const noChecks = await page.$eval("#cs-keywords", (x) => ({ title: x.querySelector(".empty h3")?.textContent.trim(), buttons: x.querySelectorAll(".empty button, .empty a").length }));
   check("no checks says so in one box, with no second instruction", noChecks.title === "No ranking check yet" && noChecks.buttons === 0, noChecks);
   await low(page, "moves");
-  // One short line ("2 not watched"), and its (i) names them.
-  const notWatched = await page.$eval("#cs-moves", (x) => ({ line: x.querySelector(".cs-moves-note")?.textContent.trim() || "", named: x.querySelector(".cs-moves-note")?.innerHTML.includes("cafe-monde.example") }));
-  check("a blocked rival is counted and named when nothing moved", notWatched.line.startsWith("2 not watched") && notWatched.named, notWatched);
+  // 2026-12-28: the list is ranking changes. Which sites can't be read belongs with their page edits, in each profile.
+  const noMoves = await page.$eval("#cs-moves", (x) => ({ title: x.querySelector(".empty h3")?.textContent.trim() || "", note: Boolean(x.querySelector(".cs-moves-note")) }));
+  check("no ranking move says so in one box, with no line about sites not read", noMoves.title === "No ranking moved in this period" && !noMoves.note, noMoves);
   await shot(page, "no-data");
   await page.unrouteAll({ behavior: "ignoreErrors" });
 

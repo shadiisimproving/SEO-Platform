@@ -46,13 +46,14 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   const first = await page.evaluate(() => ({
     tab: document.querySelector("#cs-low-tabs [aria-selected=true]")?.dataset.csLow,
     heads: [...document.querySelectorAll("#cs-moves-list thead th")].map((th) => th.textContent.trim()).filter(Boolean),
-    ...(() => { const row = document.querySelector("#cs-moves-list a.cs-line-title")?.closest("tr"); return { link: row?.querySelector("a.cs-line-title")?.textContent.trim(), owner: row?.querySelector(".cs-line-host")?.textContent.replace(/\s+/g, " ").trim() }; })(),
+    ...(() => { const row = document.querySelector("#cs-moves-list tr.cs-line"); return { link: row?.querySelector(".cs-rk-word")?.textContent.trim(), owner: row?.querySelector(".cs-rk-date")?.textContent.replace(/\s+/g, " ").trim() }; })(),
     rows: document.querySelectorAll("#cs-moves-list tbody tr").length,
     tiles: Boolean(document.querySelector("#cs-tiles")), table: Boolean(document.querySelector("#cs-rivals-table")),
   }));
-  check("Changes is the tab open first", first.tab === "moves", first.tab);
-  check("the table has no Competitor column", !first.heads.includes("Competitor") && first.heads.includes("Their page"), first.heads.join(" | "));
-  check("a page row shows its title as the link, with the site and path under it", Boolean(first.link) && /\.example/.test(first.owner || "") && /\//.test(first.owner || ""), `${first.link} / ${first.owner}`);
+  // 2026-12-28: the list is ranking changes, one row per keyword (flow_ranking_changes.cjs); their page edits are in each profile.
+  check("Ranking changes is the tab open first", first.tab === "moves", first.tab);
+  check("the table is by keyword, with the ranking's last check", first.heads.includes("Keyword") && first.heads.includes("Last checked") && !first.heads.includes("Their page"), first.heads.join(" | "));
+  check("a row names its keyword and the day it was last checked", Boolean(first.link) && /\d{4}/.test(first.owner || ""), `${first.link} / ${first.owner}`);
   check("the number cards and the old Competitors table are gone", !first.tiles && !first.table);
   // The new design (2026-11-26) puts its four number cards and two charts above the bench (#cbm-top, ocean-market.js), so
   // Changes starts under them: what must hold is that nothing else sits between them and the bench.
@@ -64,10 +65,10 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   await page.click(`[data-cs-pick="${one.id}"]`); await settle();
   const picked = await page.evaluate((id) => ({
     pressed: document.querySelector(`[data-cs-pick="${id}"]`)?.getAttribute("aria-pressed"), on: document.querySelector(`[data-cs-card="${id}"]`)?.classList.contains("on"),
-    chip: document.querySelector(".cs-mv-who")?.textContent.trim(), owners: [...document.querySelectorAll("#cs-moves-list .cs-line-host")].map((o) => o.textContent),
+    chip: document.querySelector(".cs-mv-who")?.textContent.trim(), owners: [...document.querySelectorAll("#cs-moves-list .cs-rk-rivals")].map((o) => o.textContent),
     rows: document.querySelectorAll("#cs-moves-list tbody tr").length, focus: document.activeElement?.dataset?.csPick,
   }), one.id);
-  check("pressing a card shows only that competitor's changes", picked.pressed === "true" && picked.on && picked.owners.length > 0 && picked.owners.every((o) => /rival-one/.test(o)), JSON.stringify({ ...picked, owners: picked.owners.length }));
+  check("pressing a card shows only the keywords where that competitor moved", picked.pressed === "true" && picked.on && picked.owners.length > 0 && picked.owners.every((o) => /rival-one/.test(o)), JSON.stringify({ ...picked, owners: picked.owners.length }));
   check("a chip says who is shown, and the focus stays on the card", /rival-one/.test(picked.chip || "") && picked.focus === String(one.id), `${picked.chip} / ${picked.focus}`);
   await page.screenshot({ path: OUT + "2-one-competitor.png" });
   await page.click(".cs-mv-who"); await settle();
@@ -75,9 +76,9 @@ const check = (name, ok, extra = "") => { if (!ok) bad += 1; console.log(`${ok ?
   check("the chip's × shows everyone again", back.rows === allRows && !back.chip && back.on === 0, JSON.stringify(back));
 
   // ---- kind and period buttons ---------------------------------------------------------------------------------------
-  await page.click('[data-cs-mv-kind="new"]'); await settle();
-  const added = await page.evaluate(() => [...document.querySelectorAll("#cs-moves-list tbody tr.cs-line .cs-what")].map((k) => k.textContent.trim()));
-  check("Added shows only added pages", added.length > 0 && added.every((w) => /^New page/.test(w)), added.join(", "));
+  await page.click('[data-cs-mv-kind="mine"]'); await settle();
+  const added = await page.evaluate(() => [...document.querySelectorAll("#cs-moves-list tbody tr.cs-line .cs-rk-me")].map((k) => Boolean(k.querySelector(".rd-up, .rd-down"))));
+  check("You moved shows only keywords where my position changed", added.length > 0 && added.every(Boolean), added.join(", "));
   await page.click('[data-cs-mv-kind="all"]'); await settle();
   const before = asked.length;
   await page.click('[data-cs-mv-days-btn="7"]'); await settle(1500);

@@ -699,3 +699,55 @@ a.cs-line-title:hover { color: var(--accent-text); text-decoration: underline; t
   .cs-lines-plain td.cs-line-vs::before { content: attr(data-label) " " !important; display: inline !important; font-size: 12px; color: var(--muted); margin-inline-end: 6px; }
   .cs-lines-plain .cs-vs { display: inline-grid; vertical-align: middle; }
 }
+
+/* Ranking changes (2026-12-28): one row per keyword. Keyword, my move, the competitors that moved, the ranking's last check. */
+.cs-rk th.cs-rk-h-me { width: 120px; }
+.cs-rk th.cs-rk-h-rivals { width: 38%; }
+.cs-rk th.cs-rk-h-rivals > * { display: inline-flex; vertical-align: middle; }
+.cs-rk th.cs-rk-h-when { width: 128px; }
+.cs-rk-word { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; line-height: 20px; }
+.cs-rk-edit { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin-top: 2px; font-size: 12px; line-height: 18px; color: var(--accent-text); text-decoration: none; }
+.cs-rk-edit span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-rk-edit:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.cs-rk-edit svg { flex: none; width: 12px; height: 12px; }
+.cs-rk .cs-net-move { font-size: 13px; }
+.cs-rk-me .cs-net-move { font-size: 14px; }
+.cs-rk-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.cs-rk-them { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.cs-rk-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text-2); }
+.cs-rk-date { display: block; font-size: 13px; white-space: nowrap; }
+.cs-rk-ago { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.cs-rk-fresh { font-size: 12.5px; color: var(--muted); }
+.cs-mv-head .cs-days { margin-inline-start: auto; }
+.cs-rk-box h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.cs-rk-net td { vertical-align: middle; }
+.cs-rk-who { display: inline-flex; align-items: center; gap: 6px; }
+.cs-rk-net :is(th, td) { text-align: start; }
+.cs-rk-net :is(th, td):first-child { width: 40%; }
+.cs-rk-open { padding: 0; border: 0; background: none; font: inherit; color: var(--text); cursor: pointer; text-align: start; }
+.cs-rk-open:hover { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.cs-rk-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.cs-rk-url { display: block; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--muted); }
+.cs-rk-edits { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.cs-rk-edits li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.cs-rk-edit-kind::first-letter { text-transform: uppercase; }
+@media (max-width: 760px) {
+  .cs-rk tr.cs-line { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .cs-rk td.cs-rk-kw { grid-column: 1; }
+  .cs-rk td.cs-rk-me { grid-column: 2; grid-row: 1; align-self: center; }
+  .cs-rk td.cs-line-go { grid-column: 3; grid-row: 1; }
+  .cs-rk td.cs-rk-rivals, .cs-rk td.cs-rk-when { grid-column: 1 / -1; }
+  .cs-rk td.cs-rk-when > span { display: inline; }
+  .cs-lines.cs-rk tr.cs-line > td.cs-rk-when::before { content: attr(data-label) " " !important; display: inline !important; font-size: 12px; color: var(--muted); margin-inline-end: 6px; }
+  .cs-rk-ago { margin-inline-start: 6px; }
+}
+@media (max-width: 760px) {
+  .cs-rk tr.cs-line > td, .cs-rk-box, .cs-rk-box :is(th, td, h3, p) { text-align: start; }
+  html[data-simple="1"] #cs-moves .cs-rk .cs-net { display: table !important; width: 100%; }
+  html[data-simple="1"] #cs-moves .cs-rk .cs-net thead { display: table-header-group !important; position: static; }
+  html[data-simple="1"] #cs-moves .cs-rk .cs-net tbody { display: table-row-group !important; }
+  html[data-simple="1"] #cs-moves .cs-rk .cs-net tr { display: table-row !important; height: auto; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  html[data-simple="1"] #cs-moves .cs-rk .cs-net :is(td, th) { display: table-cell !important; position: static; padding: 6px 8px 6px 0; grid-area: auto; width: auto; border-radius: 0; }
+  html[data-simple="1"] #cs-moves .cs-rk .cs-net :is(td, th)::before { content: none !important; }
+  .cs-rk-url { max-width: 110px; }
+}

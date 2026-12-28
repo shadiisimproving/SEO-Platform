@@ -386,7 +386,11 @@ def moves(engine: Engine, site_id: int | None = None, days: int = MOVE_DAYS) -> 
     events.sort(key=lambda e: e["at"], reverse=True)
     events = events[:MOVE_ROWS]
     _attach_my_pages(engine, sites, events)
+    rankings = _ranking_changes(engine, sites, tracked, found, history, cutoff)
     return {
+        # rankings: one row per keyword whose ranking moved in the period, mine or a competitor's (owner, 2026-12-28: the
+        # Competitors screen lists ranking changes, each with when it was last checked and my own edits before the move).
+        "rankings": rankings[:RANKING_ROWS], "rankings_total": len(rankings),
         # total: what "Changes" counts. Their page changes, plus ranking moves only from a fresh Google check (expert test
         # 2026-12-05, M5: 1,621 of 1,886 "changes" were DuckDuckGo moves). Rank moves keep their own count (rank_moves) and
         # tab; all: every row there is, for "N of M" when the list is cut at MOVE_ROWS.
@@ -395,6 +399,86 @@ def moves(engine: Engine, site_id: int | None = None, days: int = MOVE_DAYS) -> 
         "blocked": sorted(r["host"] for r in found if crawls[r["id"]]["status"] == "blocked"),
         "not_started": sorted(r["host"] for r in found if crawls[r["id"]]["status"] != "blocked" and not crawls[r["id"]].get("baseline_done")),
     }
+
+
+RANKING_ROWS = 500
+MY_EDIT_ROWS = 5000
+
+
+def _ranking_changes(engine: Engine, sites: list[dict], tracked: dict[int, set[int]], found: list[dict], history: list[store.Check], cutoff) -> list[dict]:
+    """Per keyword, where I and each competitor stood at the start of the period and where we stand in the latest check.
+
+    Only two checks of the same tool, place and depth are compared (as everywhere). The start is the last check before the
+    period began, else the first one inside it. A keyword whose latest check is older than the period has no move in it.
+    A keyword checked by two tools speaks through the one checked last. `checked_at` is that latest check: the ranking's
+    last update. `my_edits` are the changes the page reader saw on my ranking page between the two checks."""
+    hosts = {s["id"]: s["host"] for s in sites}
+    series: dict[tuple, list[store.Check]] = {}
+    for check in history:  # oldest first
+        if tracked.get(check.keyword_id):
+            series.setdefault((check.target_id, check.tool, check.real_location, check.depth), []).append(check)
+    newest: dict[int, list[store.Check]] = {}
+    for checks in series.values():
+        held = newest.get(checks[-1].keyword_id)
+        if held is None or checks[-1].checked_at > held[-1].checked_at:
+            newest[checks[-1].keyword_id] = checks
+    rows = []
+    for checks in newest.values():
+        last = checks[-1]
+        if len(checks) < 2 or last.checked_at < cutoff:
+            continue
+        before = [c for c in checks[:-1] if c.checked_at < cutoff]
+        first = before[-1] if before else checks[0]
+        mine_all = tracked[last.keyword_id]
+        was, _ = _best_of_mine(first, mine_all, hosts)
+        now, now_site = _best_of_mine(last, mine_all, hosts)
+        moved = []
+        for rival in found:
+            if not mine_all & _site_ids(rival):
+                continue
+            theirs_was, theirs_now = first.best_on(rival["host"]), last.best_on(rival["host"])
+            a, b = theirs_was.position if theirs_was else None, theirs_now.position if theirs_now else None
+            if a != b:
+                moved.append({"id": rival["id"], "host": rival["host"], "display": rival["display"], "from": a, "to": b, "url": (theirs_now or theirs_was).url, "site_id": min(mine_all & _site_ids(rival))})
+        mine = {"from": was.position if was else None, "to": now.position if now else None, "url": (now or was).url if (now or was) else None,
+                "host": hosts[now_site] if now_site else hosts[min(mine_all)], "site_id": now_site or min(mine_all)}
+        if mine["from"] == mine["to"] and not moved:
+            continue
+        # The competitors that passed me, or that I passed, lead; then the biggest moves.
+        moved.sort(key=lambda r: (-_places(r["from"], r["to"], last.depth), r["host"]))
+        rows.append({
+            "keyword_id": last.keyword_id, "keyword": last.keyword, "country": last.country, "engine": last.engine, "tool": last.tool, "location": last.real_location,
+            "depth": last.depth, "checked_at": _iso(last.checked_at), "since": _iso(first.checked_at), "mine": mine, "rivals": moved, "my_edits": [],
+        })
+    _attach_my_edits(engine, sites, rows)
+    # My own moves first, the biggest first; then the keywords where only competitors moved, the most movers first.
+    rows.sort(key=lambda r: (-_places(r["mine"]["from"], r["mine"]["to"], r["depth"]), -len(r["rivals"]), r["keyword"].casefold(), r["country"]))
+    return rows
+
+
+def _places(a: int | None, b: int | None, depth: int) -> int:
+    """How far a ranking moved, in places; coming into or falling out of the results checked counts from just past them."""
+    out = (depth or 10) + 1
+    return abs((a if a is not None else out) - (b if b is not None else out))
+
+
+def _attach_my_edits(engine: Engine, sites: list[dict], rows: list[dict]) -> None:
+    """Each row gets the edits seen on my ranking page between its two checks, newest first: what I changed before the move."""
+    held = [r for r in rows if r["mine"]["url"]]
+    if not held or not sites:
+        return
+    marks = ",".join(str(int(s["id"])) for s in sites)
+    with engine.connect() as conn:
+        found = conn.execute(text(
+            "SELECT e.id, e.kind, e.detected_at, e.changed_words, p.url FROM sites s JOIN domains d ON d.host = s.host "
+            "JOIN change_events e ON e.domain_id = d.id JOIN pages p ON p.id = e.page_id "
+            f"WHERE s.id IN ({marks}) AND e.hidden = 0 AND e.detected_at >= :since ORDER BY e.detected_at DESC, e.id DESC LIMIT :n"
+        ), {"since": min(r["since"] for r in held)[:19].replace("T", " "), "n": MY_EDIT_ROWS}).mappings().all()
+    by_page: dict[str, list[dict]] = {}
+    for e in found:
+        by_page.setdefault(_path_key(e["url"]), []).append({"id": e["id"], "kind": e["kind"], "at": _iso(e["detected_at"]), "changed_words": e["changed_words"], "url": e["url"]})
+    for row in held:
+        row["my_edits"] = [e for e in by_page.get(_path_key(row["mine"]["url"]), []) if row["since"] <= e["at"] <= row["checked_at"]]
 
 
 FRESH_GOOGLE_DAYS = 7  # a Google check this recent can put its ranking moves in the Changes total

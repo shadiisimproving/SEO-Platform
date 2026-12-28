@@ -2426,6 +2426,33 @@ def test_a_ranking_move_says_where_it_was_checked_and_where_i_stood(world):
     assert {"country", "device", "location", "depth", "language"} <= set(move)
 
 
+def test_ranking_changes_list_each_keyword_once_with_its_last_check_and_my_edits_before_the_move(world):
+    """Owner, 2026-12-28: the Competitors screen lists ranking changes, with the ranking's last update and my own edits."""
+    add_rival(world)
+    seed(world.engine, world.own, "word", ["https://x.example/a", "https://me.example/page", "https://rival.example/a"])
+    add_page_change(world, "me.example", kind="content")
+    seed(world.engine, world.own, "word", ["https://rival.example/a", "https://x.example/a", "https://me.example/page"])
+    seed(world.engine, world.own, "still", ["https://me.example/a", "https://rival.example/a"])
+    seed(world.engine, world.own, "still", ["https://me.example/a", "https://rival.example/a"])
+    answer = collective.moves(world.engine)
+    [row] = answer["rankings"]  # "still" didn't move for anyone: not listed
+    assert answer["rankings_total"] == 1 and row["keyword"] == "word" and row["checked_at"] >= row["since"]
+    assert (row["mine"]["from"], row["mine"]["to"], row["mine"]["host"]) == (2, 3, "me.example")
+    [rival] = row["rivals"]
+    assert (rival["host"], rival["from"], rival["to"]) == ("rival.example", 3, 1)
+    assert [e["kind"] for e in row["my_edits"]] == ["content"]
+
+
+def test_a_ranking_last_checked_before_the_period_has_no_change_in_it(world):
+    add_rival(world)
+    seed(world.engine, world.own, "word", ["https://me.example/a", "https://rival.example/a"])
+    seed(world.engine, world.own, "word", ["https://rival.example/a", "https://me.example/a"])
+    with world.engine.begin() as conn:
+        conn.execute(text("UPDATE serp_checks SET checked_at = UTC_TIMESTAMP(3) - INTERVAL 40 DAY"))
+    assert collective.moves(world.engine)["rankings"] == []
+    assert len(collective.moves(world.engine, days=90)["rankings"]) == 1
+
+
 def test_who_is_moving_can_look_further_back_but_only_over_the_periods_offered(world):
     add_rival(world)
     add_page_change(world, "rival.example")

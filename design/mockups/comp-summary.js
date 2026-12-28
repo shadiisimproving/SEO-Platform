@@ -21,7 +21,7 @@
   const cardsOnTop = () => simple() && Boolean(window.OceanMarket?.on?.());
   /* 2026-11-16, the owner's benchmark screenshot: competitors as cards down the left, their changes on the right, so the
      changes come first and a card is the competitor filter. The number cards and the Competitors table went. */
-  const LOW = [["moves", "Changes"], ["keywords", "They beat you on"], ["links", "Shared links"]];
+  const LOW = [["moves", "Ranking changes"], ["keywords", "They beat you on"], ["links", "Shared links"]]; // Changes until 2026-12-28: their page edits are in each profile
   const FIND_FROM = 11; // more than 10 rows, as on every table: a search box shows from this many rows, or while a search is on
 
   const fill = (words, values) => t(words).replace(/\{(\w+)\}/g, (all, name) => (name in values ? values[name] : all));
@@ -875,7 +875,97 @@
     const on = S.mvSort === id;
     return `<th scope="col" class="${cls}"${on ? ` aria-sort="${S.mvDir === 1 ? "descending" : "ascending"}"` : ""}><button type="button" class="cs-sort${on ? " on" : ""}" data-cs-mv-sort="${id}"${MV_TIPS[id] ? ` data-tip="${attr(MV_TIPS[id])}"` : ""}>${on ? UI.icon(S.mvDir === 1 ? "arrow-down" : "arrow-up") : ""}<span>${esc(t(label))}</span></button></th>`;
   }
+  /* Ranking changes (2026-12-28, the owner on the page-edit list: "these are not the important stuff I want to see with
+     the competitors", then "with last update on the ranking" and "if I made any edit on my site that makes any change in
+     the ranking I need to see"). One row per keyword whose ranking moved in the period: where I went, which competitors
+     moved, when the ranking was last checked, and under the keyword the edits seen on my page between the two checks.
+     Their page edits are in each competitor's profile (Open on its card). The server builds the rows (collective.moves,
+     "rankings"): two checks of the same tool, place and depth, the start of the period against the latest. */
+  const RK_KINDS = [["all", "All"], ["mine", "You moved"], ["edited", "After your edit"]];
+  const RK_SHOWN = 2; // competitors named on the row; the rest are under it
+  const rkKey = (r) => `rk:${r.keyword_id}|${r.country || ""}|${r.engine || ""}`;
+  const rkPlace = (n, depth) => (n === null || n === undefined ? `>${UI.num(depth || 10)}` : `#${UI.num(n)}`);
+  const rkDir = (m, depth) => { const out = (depth || 10) + 1, a = m.from ?? out, b = m.to ?? out; return a === b ? 0 : b < a ? 1 : -1; };
+  function rkMove(m, depth) {
+    const dir = rkDir(m, depth);
+    if (!dir) return `<span class="cs-net-move tabular cs-net-same">${esc(rkPlace(m.to, depth))}</span>`;
+    const words = fill(dir > 0 ? "Up from {from} to {to}" : "Down from {from} to {to}", { from: rkPlace(m.from, depth), to: rkPlace(m.to, depth) });
+    return `<span class="cs-net-move tabular rd-${dir > 0 ? "up" : "down"}" role="img" aria-label="${attr(words)}"><span class="cs-net-from">${esc(rkPlace(m.from, depth))}</span>${UI.icon("arrow-right")}<b>${esc(rkPlace(m.to, depth))}</b></span>`;
+  }
+  const rkIs = { all: () => true, mine: (r) => rkDir(r.mine, r.depth) !== 0, edited: (r) => r.my_edits.length > 0 };
+  const rkText = (r) => [r.keyword, r.mine.url, ...r.rivals.flatMap((a) => [a.host, a.display, a.url])].filter(Boolean).join(" ");
+  const rkRivals = (r) => (S.mvRival ? [...r.rivals].sort((a, b) => (String(b.id) === S.mvRival) - (String(a.id) === S.mvRival)) : r.rivals);
+  function rkEditLine(r) {
+    if (!r.my_edits.length) return "";
+    const when = COMP.ago(r.my_edits[0].at);
+    return `<a class="cs-rk-edit" href="#pages?page=${encodeURIComponent(r.mine.url)}">${UI.icon("pencil")}<span>${esc(r.my_edits.length === 1 ? fill("You edited your page {when}", { when }) : fill("You edited your page {n} times, last {when}", { n: UI.num(r.my_edits.length), when }))}</span></a>`;
+  }
+  function rankingDetail(r) {
+    const kindWord = (e) => t(EDIT_WORDS[e.kind] || { content: "text", new_page: "New page", page_gone: "Page removed", redirect: "Moved to another address" }[e.kind] || e.kind);
+    const edits = r.my_edits.length ? `<div class="cs-rk-part"><h3>${esc(t("Your edits before this move"))}</h3><ul class="cs-rk-edits">${r.my_edits.map((e) => `<li><span class="cs-rk-edit-kind">${esc(kindWord(e))}</span>${e.changed_words ? `<span class="cs-what-sub">${esc(fill(e.changed_words === 1 ? "{n} word changed" : "{n} words changed", { n: UI.num(e.changed_words) }))}</span>` : ""}<span class="cs-what-sub">${esc(UI.fmtDateOnly(e.at))}</span></li>`).join("")}</ul></div>` : "";
+    const line = (a) => `<tr><td><span class="cs-rk-who">${UI.siteLogo(a.host, 16)}<button type="button" class="cs-rk-open" data-cs-open="${esc(a.id)}"${a.site_id ? ` data-cs-site="${esc(a.site_id)}"` : ""} dir="auto" data-tip="${attr("Open the profile: their page edits are there")}">${esc(a.display || a.host)}</button></span></td><td>${rkMove(a, r.depth)}</td><td class="cs-rk-page">${a.url ? COMP.link(a.url, COMP.changePath(a.url), "cs-rk-url") : RD.quiet()}</td></tr>`;
+    const you = `<tr class="cs-rk-you"><td><span class="cs-rk-who">${UI.siteLogo(r.mine.host, 16)}<b>${esc(t("You"))}</b></span></td><td>${rkMove(r.mine, r.depth)}</td><td class="cs-rk-page">${r.mine.url ? `<a class="cs-rk-url" href="#pages?page=${encodeURIComponent(r.mine.url)}" dir="auto">${esc(COMP.changePath(r.mine.url))}</a>` : RD.quiet()}</td></tr>`;
+    return `<div class="cs-detail-box cs-rk-box">
+      <table class="cs-net cs-rk-net" data-tt-off><thead><tr><th scope="col">${esc(t("Site"))}</th><th scope="col">${esc(t("Position"))}</th><th scope="col">${esc(t("Page"))}</th></tr></thead><tbody>${you}${rkRivals(r).map(line).join("")}</tbody></table>
+      ${edits}
+      <p class="cs-net-note">${fillHtml("From {since} to the last check, {when}, with {tool}.", { since: esc(UI.fmtDateOnly(r.since)), when: esc(UI.fmtDateOnly(r.checked_at)), tool: whereHtml(r) })}</p>
+    </div>`;
+  }
+  function rankingRow(r) {
+    const key = rkKey(r), open = S.mvOpen.has(key), rivals = rkRivals(r);
+    const them = rivals.length
+      ? rivals.slice(0, RK_SHOWN).map((a) => `<span class="cs-rk-them">${UI.siteLogo(a.host, 16)}<span class="cs-rk-name" dir="auto">${esc(a.display || a.host)}</span>${rkMove(a, r.depth)}</span>`).join("") + (rivals.length > RK_SHOWN ? `<span class="cs-story-more">${esc(fill("+{n} more", { n: UI.num(rivals.length - RK_SHOWN) }))}</span>` : "")
+      : RD.quiet();
+    return `<tr class="cs-line${open ? " open" : ""}" data-cs-line="${esc(key)}">
+      <td class="cs-rk-kw" data-label="${attr("Keyword")}"><span class="cs-rk-word" dir="auto">${window.KeywordLink ? KeywordLink.html(r.keyword || "", { id: r.keyword_id, host: r.mine.host }) : esc(r.keyword || "")}</span>${rkEditLine(r)}</td>
+      <td class="cs-rk-me" data-label="${attr("You")}">${rkMove(r.mine, r.depth)}</td>
+      <td class="cs-rk-rivals" data-label="${attr("Competitors")}"><span class="cs-rk-list">${them}</span></td>
+      <td class="cs-rk-when" data-label="${attr("Last checked")}" data-sort="${esc(r.checked_at)}"><span class="cs-rk-date">${esc(UI.fmtDateOnly(r.checked_at))}</span><span class="cs-rk-ago">${esc(COMP.ago(r.checked_at))}</span></td>
+      <td class="cs-line-go"><button type="button" class="icon-btn cs-line-chev" data-cs-detail="${esc(key)}" aria-expanded="${open}" aria-label="${attr("Details")}">${UI.icon(open ? "chevron-up" : "chevron-down")}</button></td>
+    </tr>${open ? `<tr class="cs-detail-row"><td colspan="5">${rankingDetail(r)}</td></tr>` : ""}`;
+  }
+  function rankingsHtml() {
+    const title = "Ranking changes";
+    if (S.errors.moves) return failedCard("moves", title);
+    const d = S.data.moves;
+    if (!d) return `<div class="cs-mv-head"><h2 tabindex="-1">${esc(t(title))}</h2></div>${COMP.loading()}`;
+    const all = d.rankings || [];
+    const pickedRival = S.mvRival ? allRivals().find((r) => String(r.id) === S.mvRival) : null;
+    if (S.mvRival && !pickedRival) S.mvRival = "";
+    const forRival = S.mvRival ? all.filter((r) => r.rivals.some((a) => String(a.id) === S.mvRival)) : all;
+    const searched = forRival.filter((r) => TP.matches(PAGES.moves, rkText(r)));
+    if (!rkIs[S.mvKind]) S.mvKind = "all";
+    const shown = searched.filter(rkIs[S.mvKind]);
+    const kinds = RK_KINDS.filter(([id]) => id === "all" || id === S.mvKind || searched.some(rkIs[id]));
+    const kindSeg = kinds.length < 2 ? "" : `<div class="seg cs-seg cs-kinds" role="group" aria-label="${attr("Filter the ranking changes")}">${kinds.map(([id, label]) => `<button type="button" data-cs-mv-kind="${id}" aria-pressed="${S.mvKind === id}">${esc(t(label))}<span class="cs-seg-n tabular">${UI.num(searched.filter(rkIs[id]).length)}</span></button>`).join("")}</div>`;
+    const daySeg = `<div class="seg cs-seg cs-days" role="group" aria-label="${attr("Period")}">${BENCH_DAYS.map(([n, label]) => `<button type="button" data-cs-mv-days-btn="${n}" aria-pressed="${S.mvDays === n}">${esc(t(label))}</button>`).join("")}</div>`;
+    const whoChip = pickedRival ? `<button type="button" class="cs-mv-who" data-cs-pick="${esc(pickedRival.id)}" data-cs-pick-host="${esc(pickedRival.host)}" aria-label="${attr(fill("Showing only {rival}: show all competitors", { rival: pickedRival.display || pickedRival.host }))}">${UI.siteLogo(pickedRival.host, 16)}<span dir="auto">${esc(pickedRival.display || pickedRival.host)}</span>${UI.icon("x")}</button>` : "";
+    // The ranking's last update, said once beside the title: every row can only be as fresh as the newest check.
+    const newest = S.data.keywords?.coverage?.newest || all.reduce((best, r) => (r.checked_at > best ? r.checked_at : best), "");
+    const fresh = newest ? `<span class="cs-rk-fresh">${esc(fill("Rankings last checked {when}", { when: COMP.ago(newest) }))}</span>` : "";
+    const finder = all.length >= FIND_FROM || TP.state(PAGES.moves).q ? TP.search(PAGES.moves, t("Search keywords, competitors")) : "";
+    const head = `<div class="cs-mv-head"><h2 tabindex="-1">${esc(t(title))}${shown.length ? `<span class="n-badge">${UI.num(shown.length)}</span>` : ""}</h2>${whoChip}${fresh}${daySeg}</div>
+      <div class="cs-mv-bar">${finder}${kindSeg}<div class="cs-mv-end"></div></div>`;
+    const days = d.days || S.mvDays;
+    if (!all.length) {
+      const stale = newest && (Date.now() - new Date(newest).getTime()) / 86400000 > days;
+      return `${head}${COMP.empty(t(stale ? "No ranking check in this period" : "No ranking moved in this period"), stale ? fill("Rankings were last checked {when}. Pick a longer period, or run a check in Keywords.", { when: COMP.ago(newest) }) : t("A keyword shows here when you or a competitor changed position between two checks."))}`;
+    }
+    const none = pickedRival && !forRival.length
+      ? COMP.empty(fill("No ranking change from {rival} in this period", { rival: pickedRival.display || pickedRival.host }), t("Try a longer period, or show all competitors."))
+      : TP.state(PAGES.moves).q ? noneFound(t("No ranking change matches."), PAGES.moves) : COMP.empty(t("Nothing matches these filters"), t("Show all ranking changes."));
+    if (!shown.length) return `${head}<div class="cs-pages">${none}</div>`;
+    const page = TP.view(PAGES.moves, shown);
+    const capped = (d.rankings_total || 0) > all.length ? fill("{sent} of {total}, your biggest moves first", { sent: UI.num(all.length), total: UI.num(d.rankings_total) }) : null;
+    return `${head}<div class="cs-pages"><div class="table-wrap"><table class="data cs-lines cs-rk" id="cs-moves-list" data-tt-arrange-off>
+        <thead><tr><th scope="col" class="cs-rk-h-kw">${t("Keyword")}</th><th scope="col" class="cs-rk-h-me">${t("You")}</th><th scope="col" class="cs-rk-h-rivals">${t("Competitors")}${UI.info([t("The competitors whose position changed on this keyword, the biggest move first. Each one's page edits are in its profile.")])}</th><th scope="col" class="cs-rk-h-when">${t("Last checked")}</th><th scope="col" class="cs-lh-go"><span class="sr">${t("Details")}</span></th></tr></thead>
+        <tbody>${page.rows.map(rankingRow).join("")}</tbody>
+      </table></div>${TP.footer(PAGES.moves, page, { noun: t("keywords"), capped })}</div>`;
+  }
   function benchMovesHtml() {
+    return rankingsHtml();
+  }
+  function pageChangesHtml() { // not shown since 2026-12-28 (their page edits are in each profile): the list this tab held before
     const title = "Changes";
     if (S.errors.moves) return failedCard("moves", title);
     const d = S.data.moves;
@@ -1370,6 +1460,18 @@
     "{n} behind": "{n} derrière", "{n} ahead": "{n} devant", "Everything about their page": "Tout sur leur page", "Open their page": "Ouvrir leur page", "They're ahead": "Ils sont devant", "Sort": "Trier", "Where you're behind": "Là où vous êtes derrière", "Newest first": "Les plus récents", "Most keywords moved": "Le plus de mots-clés déplacés", "Only where they're ahead": "Seulement là où ils sont devant", "Show the competitor cards": "Afficher les fiches des concurrents", "Hide the competitor cards": "Masquer les fiches des concurrents", "Beside your {page}": "Face à votre {page}", "Open your page": "Ouvrir votre page", "You vs them": "Vous et eux",
     "On how many of this row's keywords their page is above yours, and on how many yours is above theirs, in the latest check.": "Sur combien de mots-clés de cette ligne leur page est au-dessus de la vôtre, et sur combien la vôtre est au-dessus, au dernier contrôle.", "{n} unchanged": "{n} inchangés", "All {n} keywords": "Les {n} mots-clés", "Ahead": "Devant", "From the start of the period to now. {n} moves seen in all.": "Du début de la période à maintenant. {n} mouvements vus au total.", "Behind on {n}": "Derrière sur {n}", "Ahead on {n}": "Devant sur {n}", "{n} up": "{n} en hausse", "{n} down": "{n} en baisse", "{n} keyword back where it was": "{n} mot-clé revenu à sa place", "{n} keywords back where they were": "{n} mots-clés revenus à leur place", "Your page": "Votre page", "click": "clic", "clicks": "clics", "No page of yours beside it": "Aucune de vos pages en face",
     "The page of yours that ranks beside theirs, on how many of this row's keywords you are behind or ahead of them, and your page's Google clicks in the last 28 days against the 28 before.": "Votre page classée face à la leur, le nombre de mots-clés de cette ligne où vous êtes derrière ou devant eux, et les clics Google de votre page sur les 28 derniers jours par rapport aux 28 précédents.",
+    "Ranking changes": "Changements de classement", "You moved": "Vous avez bougé", "After your edit": "Après votre modification", "Last checked": "Dernière vérification",
+    "Rankings last checked {when}": "Classements vérifiés {when}", "Search keywords, competitors": "Rechercher mots-clés, concurrents", "Filter the ranking changes": "Filtrer les changements de classement",
+    "You edited your page {when}": "Vous avez modifié votre page {when}", "You edited your page {n} times, last {when}": "Vous avez modifié votre page {n} fois, la dernière {when}",
+    "Your edits before this move": "Vos modifications avant ce mouvement", "{n} word changed": "{n} mot modifié", "{n} words changed": "{n} mots modifiés", "text": "texte",
+    "From {since} to the last check, {when}, with {tool}.": "Du {since} à la dernière vérification, le {when}, avec {tool}.", "Up from {from} to {to}": "En hausse de {from} à {to}", "Down from {from} to {to}": "En baisse de {from} à {to}",
+    "No ranking check in this period": "Aucune vérification de classement sur cette période", "No ranking moved in this period": "Aucun classement n'a bougé sur cette période",
+    "Rankings were last checked {when}. Pick a longer period, or run a check in Keywords.": "Les classements ont été vérifiés {when}. Choisissez une période plus longue, ou lancez une vérification dans Mots-clés.",
+    "A keyword shows here when you or a competitor changed position between two checks.": "Un mot-clé apparaît ici quand vous ou un concurrent avez changé de position entre deux vérifications.",
+    "No ranking change from {rival} in this period": "Aucun changement de classement de {rival} sur cette période", "No ranking change matches.": "Aucun changement de classement ne correspond.", "Show all ranking changes.": "Affichez tous les changements de classement.",
+    "{sent} of {total}, your biggest moves first": "{sent} sur {total}, vos plus grands mouvements d'abord", "Site": "Site", "Position": "Position", "Page": "Page",
+    "The competitors whose position changed on this keyword, the biggest move first. Each one's page edits are in its profile.": "Les concurrents dont la position a changé sur ce mot-clé, le plus grand mouvement d'abord. Les modifications de pages de chacun sont dans son profil.",
+    "Open the profile: their page edits are there": "Ouvrir le profil : leurs modifications de pages y sont",
     "Changes": "Changements", "Added": "Ajoutées", "Edited": "Modifiées", "Edited|pages": "Modifiées", "Rankings": "Classements",
     "7 days": "7 jours", "30 days": "30 jours", "3 months": "3 mois", "1 year": "1 an", "Seen on": "Repéré le",
     "added in 30 days": "ajoutées en 30 j", "edited in 30 days": "modifiées en 30 j", "{n} page": "{n} page", "{n} pages": "{n} pages",

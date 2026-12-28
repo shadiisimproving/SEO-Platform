@@ -67,7 +67,21 @@
     const d = st.data.moves;
     let body;
     if (!d) body = `<p class="cb-s">${t("Loading…")}</p>`;
-    else {
+    else if (d.rankings) {
+      /* Ranking moves, not page edits (2026-12-28, the owner: page edits "are not the important stuff"; those are in each
+         profile). Each competitor's biggest move first, so one busy site can't fill the card; then the rest by size. */
+      const out = (r) => (r.depth || 10) + 1, size = (m) => Math.abs((m.a.from ?? out(m.r)) - (m.a.to ?? out(m.r)));
+      const place = (n, r) => (n === null || n === undefined ? `>${num(r.depth || 10)}` : `#${num(n)}`);
+      const flat = d.rankings.flatMap((r) => r.rivals.map((a) => ({ r, a }))).sort((x, y) => size(y) - size(x));
+      const seen = new Set(), first = [];
+      flat.forEach((m) => { if (!seen.has(m.a.id)) { seen.add(m.a.id); first.push(m); } });
+      const list = first.concat(flat.filter((m) => !first.includes(m))).slice(0, 6);
+      const up = flat.filter((m) => (m.a.to ?? out(m.r)) < (m.a.from ?? out(m.r))).length, down = flat.length - up;
+      const row = ({ r, a }) => `<li>${logo(a.host, 16)}<span class="cb-x" dir="auto"><b>${esc(a.display || a.host || "")}</b> ${kwLink(r.keyword || "", r.keyword_id, r.mine?.host)} <em>${esc(place(a.from, r))} → ${esc(place(a.to, r))}</em></span><button type="button" class="btn btn-small" data-cs-open="${a.id}"${a.site_id ? ` data-cs-site="${a.site_id}"` : ""}>${t("Open")}</button></li>`;
+      body = `<div class="cbm-chips">${[["Went up", "cb-up", up], ["Went down", "cb-down", down]].map(([l, c, n]) => `<span class="cbm-chip ${c}">${icon(c === "cb-up" ? "arrow-up" : "arrow-down")}${esc(t(l))} <b>${num(n)}</b></span>`).join("")}</div>
+        ${list.length ? `<ul class="cb-feed">${list.map(row).join("")}</ul>` : `<p class="cb-s">${t("No ranking moved in this period.")}</p>`}`;
+      return card("cbm-moved", "Competitors moved", fill("last {n} days", { n: num(st.moveDays) }), `<button type="button" class="cb-more" data-cs-jump="moves">${t("All ranking changes")}${icon("chevron-right")}</button>`, body, "cbm-moved-card");
+    } else {
       const edits = d.moves.filter((e) => !isMove(e) && !e.minor);
       // The newest edit of each competitor first, so one busy site can't fill the card; then the rest by date.
       const pool = edits.length ? edits : d.moves, seen = new Set(), first = [];
@@ -123,7 +137,7 @@
         extra: rivals && rivals.length ? `<span class="cbm-logos" aria-hidden="true">${rivals.slice(0, 8).map((r) => logo(r.host, 20)).join("")}${rivals.length > 8 ? `<em>+${num(rivals.length - 8)}</em>` : ""}</span>` : "" })}
       ${kpi({ label: "They beat you on", value: kw, sub: kw === undefined ? t("None checked yet") : d.keywords ? (d.keywords.coverage?.tracked_rows > (d.keywords.coverage?.keywords || 0) ? esc(t("of {n} different keywords").replace("{n}", num(d.keywords.coverage.keywords))) : `${t("keywords")} · ${t("of")} <b>${num(d.keywords.coverage?.keywords || 0)}</b> ${t("tracked")}`) : "", attrs: 'data-cs-jump="keywords"', tone: kw ? "cbm-them-t" : "",
         extra: d.keywords && d.keywords.coverage?.keywords ? `<span class="cb-share cbm-share-them" aria-hidden="true"><i class="now" style="width:${pct(kw || 0, d.keywords.coverage.keywords)}%"></i></span>` : "" })}
-      ${kpi({ label: "Changes", value: mv, sub: d.moves ? `${fill("last {n} days", { n: num(st.moveDays) })}${d.moves.rank_moves && d.moves.rank_moves.total > d.moves.rank_moves.counted ? ` · ${fill("+{n} ranking moves", { n: num(d.moves.rank_moves.total - d.moves.rank_moves.counted) })}` : ""}` : "", attrs: 'data-cs-jump="moves"', extra: mv ? mini(st.line) : "" })}
+      ${d.moves?.rankings ? kpi({ label: "Ranking changes", value: d.moves.rankings_total, sub: `${t("keywords")} · ${fill("last {n} days", { n: num(st.moveDays) })}`, attrs: 'data-cs-jump="moves"' }) : kpi({ label: "Changes", value: mv, sub: d.moves ? `${fill("last {n} days", { n: num(st.moveDays) })}${d.moves.rank_moves && d.moves.rank_moves.total > d.moves.rank_moves.counted ? ` · ${fill("+{n} ranking moves", { n: num(d.moves.rank_moves.total - d.moves.rank_moves.counted) })}` : ""}` : "", attrs: 'data-cs-jump="moves"', extra: mv ? mini(st.line) : "" })}
       ${kpi({ label: "Shared links", value: links, sub: f ? `${t("good domains")} · <b>${num(f.shared)}</b> ${t("link to 2+")}` : "", attrs: 'data-cs-jump="links"',
         extra: f && f.found ? `<span class="cbm-split-sm">${split([[f.good, "good", "Good ones"], [f.flagged, "spam", "Flagged as spam"], [f.old, "old", "Old links"]])}</span>` : "" })}
     </div>`;
@@ -242,6 +256,7 @@
     "You vs them": "Vous contre eux", "keywords both of you rank for": "mots-clés où vous êtes tous deux classés", "You ahead": "Vous devant", "They're ahead": "Eux devant",
     "keywords where you're ahead": "mots-clés où vous êtes devant", "where they are": "où ils le sont", "{n} more in They beat you on": "{n} de plus dans Ils vous battent sur",
     "You ahead on {a}, {rival} ahead on {b}": "Vous devant sur {a}, {rival} devant sur {b}", "No keyword checked against them yet.": "Aucun mot-clé encore comparé avec eux.",
+    "Ranking changes": "Changements de classement", "All ranking changes": "Tous les changements de classement", "No ranking moved in this period.": "Aucun classement n'a bougé sur cette période.",
     "Competitors moved": "Mouvements des concurrents", "Page edits": "Pages modifiées", "Went up": "En hausse", "Went down": "En baisse", "All changes": "Tous les changements",
     "No changes in this period.": "Aucun changement sur cette période.", "last {n} days": "{n} derniers jours", "changes": "changements", "added": "a ajouté", "redirected": "a redirigé",
     "removed": "a retiré", "changed": "a modifié", "changed content on": "a modifié le contenu de", "changed structured data on": "a modifié les données structurées de",
